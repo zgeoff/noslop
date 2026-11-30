@@ -33,7 +33,14 @@ function setupTest() {
     cpSync(join(repoDir, '.claude', file), join(project, '.claude', file));
   }
 
-  symlinkSync(join(repoDir, '.claude/skills'), join(project, '.claude/skills'));
+  // the gate skips a skill no skills folder holds; HOME below keeps the user's own skills out
+  mkdirSync(join(project, '.claude/skills/code-style'), { recursive: true });
+
+  writeFileSync(
+    join(project, '.claude/skills/code-style/SKILL.md'),
+    '---\nname: code-style\n---\n',
+  );
+
   symlinkSync(join(repoDir, 'node_modules'), join(project, 'node_modules'));
   writeFileSync(transcriptPath, '');
 
@@ -62,7 +69,7 @@ function setupTest() {
     project,
     transcriptPath,
     bashCommands,
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: project },
+    env: { PATH: process.env['PATH'], HOME: directory, CLAUDE_PROJECT_DIR: project },
   };
 }
 
