@@ -43,7 +43,7 @@ jobs:
       checks: read
       statuses: read
       actions: read
-    uses: zgeoff/tools/.github/workflows/repo-sync.yml@3c23a77f165bf3c69c026bb035bfaed14ee0f9d1 # main
+    uses: zgeoff/tools/.github/workflows/repo-sync.yml@8b89f902ff84855c6391c3ce18996ce33bff281d # main
     with:
       ref: ${{ github.event.client_payload.sha }}
       # pre-push-baseline keeps the scripts this repo still runs when tools retires the entry.
