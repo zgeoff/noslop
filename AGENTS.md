@@ -5,8 +5,8 @@ the decision records, and `docs/architecture/` describes the code as it is built
 
 ## Required reading
 
-The rules a task needs are not repeated here. Load the skill for the work before starting it. The
-skills are in `.agents/skills/`, and `.claude/skills` links to that folder.
+The rules a task needs are not repeated here. Load the skill for the work before starting it, from
+your agent's own install.
 
 | Skill           | Load before                                                                        |
 | --------------- | ---------------------------------------------------------------------------------- |
