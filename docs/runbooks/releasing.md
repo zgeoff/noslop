@@ -76,9 +76,11 @@ Nothing merges a release pull request on its own, so each release waits for a ma
    it shows no checks: check out the branch and run `bun run check` yourself. Expect every script to
    pass.
 3. Merge the pull request.
-4. Expect a new `main` workflow run. Once its test jobs pass, its `release` job tags
-   `@noslop/cli@<version>` and its `publish-release` job publishes that version. The log of the
-   publish step ends with `published @noslop/cli@<version>`.
+4. Expect a new `main` workflow run. Its `pack` job builds the CLI with no credentials and uploads
+   the tarball. Once its test jobs pass, its `release` job tags `@noslop/cli@<version>`, and its
+   `publish-release` job downloads the tarball and publishes that version. That job installs nothing
+   and runs no package script while it can publish. The log of the publish step ends with
+   `published @noslop/cli@<version>`.
 5. Check the registry:
 
    ```bash
