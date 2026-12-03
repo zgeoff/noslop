@@ -120,9 +120,9 @@ which holds the workflow scope:
    gh pr edit <pr number> --repo zgeoff/noslop --remove-label 'autorelease: pending' --add-label 'autorelease: tagged'
    ```
 
-4. Tagging by hand starts no run. Rerun the failed `main` run, or merge another commit to `main`.
-   The `publish-release` job of that passed run publishes the version, since it publishes each
-   version that npm lacks, and the next run of the release job passes.
+4. Tagging by hand starts no run. Rerun the failed `Main` run. Its `publish-release` job publishes
+   the tagged version when npm lacks it. A run of a later commit publishes only the version in its
+   own tarball, so it never publishes the tagged version.
 
 ## Republish a release that failed to publish
 
@@ -130,9 +130,13 @@ A release can tag and then fail in its publish step, such as on an npm outage. R
 `main` run. Its `publish-release` job publishes the version in that run's tarball when npm lacks it,
 and prints `skipping @noslop/cli@<version>: already published` when npm holds it.
 
-A later run publishes only the version in its own tarball. When a version bump lands on `main` after
-a failed publish, the next run publishes the newer version, and the older version stays unpublished
-until you rerun the failed run.
+A later run publishes only the version in its own tarball. Once npm holds a newer version, a rerun
+of the older run fails too: npm refuses to publish a version older than `latest` without a dist-tag.
+Publish the older version by hand from its tag, with a dist-tag that names it:
+
+```bash
+npm publish <tarball> --tag v<version> --access public
+```
 
 1. Watch the run:
 
