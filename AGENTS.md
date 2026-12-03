@@ -114,15 +114,14 @@ Before you commit, grep the diff for `sk-ant`, `GOCSPX`, `AGE-SECRET-KEY`, `ops_
 
 - Bun is pinned in `.bun-version`. `bun run format` fixes formatting, and `bun run check` runs every
   check that CI runs.
-- CI runs the shared Bun pull-request workflow from zgeoff/tools on each pull request and each push
-  to `main`. The `BUN_CHECK_SCRIPTS` repo variable holds its script list:
-  `audit deadcode format:check lint:full typecheck boundaries prose test`. A change to that list
+- CI runs the shared checks of zgeoff/tools on each pull request and each push to `main`. They run
+  the audit and the docs checks, then each script that `.github/ci.yml` lists. A change to that list
   changes `bun run check` in the same commit.
 - `lint:full` adds the type-aware rules and fails on an unused disable directive. With `TSRS_FAST=1`
   set, oxlint runs the type-aware rules through `tsrs-lint`, which ships in the `tsrs` package, and
   `typecheck` runs `tsrs --fast`. `lint:full` runs in CI and in `bun run check`, never in a git
   hook.
 - lefthook runs oxlint, oxfmt, format-codemod and gitleaks before a commit, and commitlint on the
-  message. Before a push it runs boundaries, the prose check and the package-types check, then the
+  message. Before a push it runs boundaries, the docs checks and the package-types check, then the
   shared pre-push baseline: the format check and typecheck over the whole tree, and lint and the
   tests over what the branch changes.

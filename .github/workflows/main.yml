@@ -57,13 +57,11 @@ jobs:
         run: bun install --frozen-lockfile
       - name: Install the model CLI
         run: bun add --global @openai/codex@0.173.0
-      - name: Sign in to the model CLI
-        env:
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-        run: printenv OPENAI_API_KEY | codex login --with-api-key
       - name: Run the model-api journeys
         env:
           NOSLOP_MODEL_API_ADAPTER: codex
+          # codex exec reads its API key from this variable, so no sign-in step runs
+          CODEX_API_KEY: ${{ secrets.OPENAI_API_KEY }}
         run: bun run test:model-api
 
   # The release jobs run only on a push to main, and only after every test job passed or was

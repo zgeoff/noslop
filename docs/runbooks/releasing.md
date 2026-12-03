@@ -3,10 +3,8 @@
 release-please and the `main` workflow release `@noslop/cli` to npm. The workflow's release job
 calls the shared release-please workflow of `zgeoff/tools` at the repo's sync tag, with its merge
 input off. release-please opens a release pull request after a releasable commit lands on `main`. In
-the common case, merging that pull request starts a run that tags the release at once and, once its
-checks pass, publishes the CLI with npm provenance.
-[Merge a release pull request](#merge-a-release-pull-request) covers the run that publishes from a
-dispatch instead, and
+the common case, merging that pull request starts a run that, once every test job passes, tags the
+release and publishes the CLI with npm provenance.
 [Recover a release blocked by a workflow change](#recover-a-release-blocked-by-a-workflow-change)
 covers a tag that GitHub refuses. This runbook covers only the steps the workflow leaves to a
 maintainer: the one-time setup before the first automated release, merging each release pull
@@ -46,7 +44,7 @@ first version goes out from a maintainer's machine, and CI publishes every later
    organization or user: zgeoff
    repository:           noslop
    workflow filename:    main.yml
-   environment:          (leave empty)
+   environment:          release
    ```
 
    Expect the publisher listed on the access page.
@@ -77,10 +75,9 @@ Nothing merges a release pull request on its own, so each release waits for a ma
    it shows no checks: check out the branch and run `bun run check` yourself. Expect every script to
    pass.
 3. Merge the pull request.
-4. Expect a new `main` workflow run. Its release job tags `@noslop/cli@<version>`, and once its
-   checks pass, its `publish-release` job publishes that version, or a dispatched run publishes it,
-   as the paragraph after these steps says. The log of the publish step ends with
-   `published @noslop/cli@<version>`.
+4. Expect a new `main` workflow run. Once its test jobs pass, its `release` job tags
+   `@noslop/cli@<version>` and its `publish-release` job publishes that version. The log of the
+   publish step ends with `published @noslop/cli@<version>`.
 5. Check the registry:
 
    ```bash
@@ -89,10 +86,10 @@ Nothing merges a release pull request on its own, so each release waits for a ma
 
    Expect the version you released.
 
-npm provenance records the commit of the run that publishes. A run publishes only when the tag is on
-its own commit and its checks passed. When another merge landed first, or the run's checks failed or
-were cancelled, the `pick-release-ship` job logs `ship=dispatch`, and the `dispatch-release` job
-starts a `workflow_dispatch` run of `main` at the tag. That run checks the tag and publishes it.
+npm provenance records the commit of the run that publishes, which is the commit the run tested.
+When another merge landed first, the tag names the release pull request's merge commit and the
+package holds the newer tested commit. A run whose tests failed or were cancelled releases nothing,
+and the next run that passes publishes the version when npm lacks it.
 
 ## Recover a release blocked by a workflow change
 
@@ -120,38 +117,20 @@ which holds the workflow scope:
    gh pr edit <pr number> --repo zgeoff/noslop --remove-label 'autorelease: pending' --add-label 'autorelease: tagged'
    ```
 
-4. Publish from the tag with the steps in
-   [Republish a release that failed to publish](#republish-a-release-that-failed-to-publish),
-   starting at step 2. Expect the next run of the release job to pass.
+4. Expect the next passed run of `main` to publish the version, since its `publish-release` job
+   publishes each version that npm lacks. Expect the next run of the release job to pass.
 
 ## Republish a release that failed to publish
 
-A release can tag and then fail in its publish step, such as on an npm outage. Rerun the publish at
-the tag:
+A release can tag and then fail in its publish step, such as on an npm outage. Rerun the failed run,
+or merge the next commit to `main`. The `publish-release` job of the next passed run publishes the
+version when npm lacks it, and prints `skipping @noslop/cli@<version>: already published` when npm
+holds it.
 
-1. Find the release tag, `@noslop/cli@<version>`:
-
-   ```bash
-   git fetch --tags
-   git tag --list '@noslop/cli@*'
-   ```
-
-2. Dispatch the `main` workflow at that tag:
-
-   ```bash
-   gh workflow run main.yml --repo zgeoff/noslop --ref @noslop/cli@<version>
-   ```
-
-   The dispatched run skips the release job, and once its checks pass, it publishes the CLI from the
-   tag.
-
-3. Watch the run:
+1. Watch the run:
 
    ```bash
    gh run watch --repo zgeoff/noslop
    ```
 
-   Expect the publish step to publish the version, or to print
-   `skipping @noslop/cli@<version>: already published` when npm holds that version.
-
-4. Run `npm view @noslop/cli version`. Expect the version of the tag.
+2. Run `npm view @noslop/cli version`. Expect the version of the tag.
