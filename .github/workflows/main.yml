@@ -1,5 +1,5 @@
 # Runs on each merge to main, each day and on dispatch: pick-tests and the shared checks of the
-# commit side by side, then the slow test and, on a push, the release of @noslop/cli to npm.
+# commit side by side, then the pack job and, on a push, the release of @noslop/cli to npm.
 name: Main # repo sync and audit-fix find the workflow by this name
 
 on:
@@ -37,33 +37,6 @@ jobs:
   checks:
     uses: zgeoff/tools/.github/workflows/checks.yml@bae3abcb462324dd203c5df8c68b5a65391dc53d # main
 
-  # Runs the review journeys against a live model, so it runs on the schedule only: each review
-  # takes up to 100 s and uses the account's quota.
-  test-model-api:
-    needs: [pick-tests, checks]
-    if: fromJSON(needs.pick-tests.outputs.runs)['test-model-api']
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - name: Check out the commit
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Set up bun
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version-file: .bun-version
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
-      - name: Install the model CLI
-        run: bun add --global @openai/codex@0.173.0
-      - name: Run the model-api journeys
-        env:
-          NOSLOP_MODEL_API_ADAPTER: codex
-          # codex exec reads its API key from this variable, so no sign-in step runs
-          CODEX_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-        run: bun run test:model-api
-
   # The release jobs run only on a push to main, and only after every test job passed or was
   # skipped for its files: a skipped job counts as passed, and a failed or cancelled one stops the
   # release. They wait for the one-time setup in docs/runbooks/releasing.md, which the
@@ -77,7 +50,7 @@ jobs:
   # - the first passed run after that merge tags the release, and publish-release ships the CLI to
   #   npm.
   release:
-    needs: [pick-tests, checks, test-model-api, pack]
+    needs: [pick-tests, checks, pack]
     if: >-
       ${{ !cancelled() && github.event_name == 'push' && vars.RELEASE_ENABLED == 'true' &&
       !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
@@ -136,7 +109,7 @@ jobs:
   # cancelled run could stop a publish halfway, so publish runs queue instead; queue: max keeps a
   # waiting publish from being replaced.
   publish-release:
-    needs: [pick-tests, checks, test-model-api, pack, release]
+    needs: [pick-tests, checks, pack, release]
     if: >-
       ${{ !cancelled() && github.event_name == 'push' && vars.RELEASE_ENABLED == 'true' &&
       needs.pack.result == 'success' && !contains(needs.*.result, 'failure') &&

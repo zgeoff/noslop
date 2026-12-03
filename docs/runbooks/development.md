@@ -113,8 +113,7 @@ rollback and an injection sink, and one seeds a test that inserts a row outside 
    Expect `2 pass` and `0 fail`. Each review calls the model, so each can run for up to 100 s, and
    both use that account's quota. Without the variable, the lane fails.
 
-CI runs the lane once a day, in the `test-model-api` job of the `main` workflow, with the codex
-adapter and the `OPENAI_API_KEY` secret.
+CI does not run this lane.
 
 ## Build the npm package
 
