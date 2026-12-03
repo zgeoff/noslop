@@ -126,10 +126,13 @@ which holds the workflow scope:
 
 ## Republish a release that failed to publish
 
-A release can tag and then fail in its publish step, such as on an npm outage. Rerun the failed run,
-or merge the next commit to `main`. The `publish-release` job of the next passed run publishes the
-version when npm lacks it, and prints `skipping @noslop/cli@<version>: already published` when npm
-holds it.
+A release can tag and then fail in its publish step, such as on an npm outage. Rerun the failed
+`main` run. Its `publish-release` job publishes the version in that run's tarball when npm lacks it,
+and prints `skipping @noslop/cli@<version>: already published` when npm holds it.
+
+A later run publishes only the version in its own tarball. When a version bump lands on `main` after
+a failed publish, the next run publishes the newer version, and the older version stays unpublished
+until you rerun the failed run.
 
 1. Watch the run:
 
