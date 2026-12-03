@@ -1,6 +1,6 @@
 # Releasing
 
-release-please and the `main` workflow release `@noslop/cli` to npm. The workflow's release job
+release-please and the `Main` workflow release `@noslop/cli` to npm. The workflow's release job
 calls the shared release-please workflow of `zgeoff/tools` at the repo's sync tag, with its merge
 input off. release-please opens a release pull request after a releasable commit lands on `main`. In
 the common case, merging that pull request starts a run that, once every test job passes, tags the
@@ -60,7 +60,7 @@ first version goes out from a maintainer's machine, and CI publishes every later
 
    Expect `gh variable list --repo zgeoff/noslop` to show `RELEASE_ENABLED` with the value `true`.
 
-6. Push or merge the next commit to `main`. Expect the `main` workflow's release job to run.
+6. Push or merge the next commit to `main`. Expect the `Main` workflow's release job to run.
 
 ## Merge a release pull request
 
@@ -92,8 +92,7 @@ Nothing merges a release pull request on its own, so each release waits for a ma
 npm provenance records the commit of the run that publishes, which is the commit the run tested.
 When another merge landed first, the tag names the release pull request's merge commit and the
 package holds the newer tested commit. A run whose tests failed or were cancelled releases nothing.
-The next run that passes publishes the version in its own tarball when npm lacks it, so when no
-version bump landed in between, it publishes the same version.
+The next `Main` run that passes publishes the version in its own tarball when npm lacks it.
 
 ## Recover a release blocked by a workflow change
 
@@ -121,28 +120,29 @@ which holds the workflow scope:
    gh pr edit <pr number> --repo zgeoff/noslop --remove-label 'autorelease: pending' --add-label 'autorelease: tagged'
    ```
 
-4. Tagging by hand starts no run. Rerun the failed `Main` run. Its `publish-release` job publishes
-   the tagged version when npm lacks it. A run of a later commit publishes only the version in its
-   own tarball, so it never publishes the tagged version.
+4. Tagging by hand starts no run. Publish the tagged version as
+   [Republish a release that failed to publish](#republish-a-release-that-failed-to-publish) says.
 
 ## Republish a release that failed to publish
 
-A release can tag and then fail in its publish step, such as on an npm outage. Rerun the failed
-`main` run. Its `publish-release` job publishes the version in that run's tarball when npm lacks it,
-and prints `skipping @noslop/cli@<version>: already published` when npm holds it.
+Each `Main` run publishes only the version in its own tarball, and only when npm lacks it. A release
+can tag and then fail to publish, such as on an npm outage. Pick the steps by what npm holds now:
 
-A later run publishes only the version in its own tarball. Once npm holds a newer version, a rerun
-of the older run fails too: npm refuses to publish a version older than `latest` without a dist-tag.
-Publish the older version by hand from its tag, with a dist-tag that names it:
+- **npm holds no newer version.** Rerun the failed `Main` run. Its `publish-release` job publishes
+  the version, or prints `skipping @noslop/cli@<version>: already published` when npm already holds
+  it. Then watch the run:
 
-```bash
-npm publish <tarball> --tag v<version> --access public
-```
+  ```bash
+  gh run watch --repo zgeoff/noslop
+  ```
 
-1. Watch the run:
+- **npm holds a newer version.** A rerun fails, because npm refuses a version older than `latest`
+  without a dist-tag. Download the tarball from the failed run's `cli-tarball` artifact, and publish
+  it from your machine under a dist-tag that names its version, so `latest` stays where it is:
 
-   ```bash
-   gh run watch --repo zgeoff/noslop
-   ```
+  ```bash
+  gh run download <run id> --repo zgeoff/noslop --name cli-tarball
+  npm publish <tarball> --tag v<version> --access public
+  ```
 
-2. Run `npm view @noslop/cli versions --json`. Expect the list to hold the version of the tag.
+Then run `npm view @noslop/cli versions --json`, and expect the list to hold the version.
