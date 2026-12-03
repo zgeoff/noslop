@@ -41,7 +41,7 @@ jobs:
   # takes up to 100 s and uses the account's quota.
   test-model-api:
     needs: [pick-tests, checks]
-    if: ${{ !cancelled() && fromJSON(needs.pick-tests.outputs.runs)['test-model-api'] }}
+    if: fromJSON(needs.pick-tests.outputs.runs)['test-model-api']
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
