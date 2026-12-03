@@ -10,3 +10,4 @@ scripts:
   - check:package-types
 slow-tests:
   test-model-api: daily
+  pack: always

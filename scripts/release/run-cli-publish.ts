@@ -1,13 +1,12 @@
-import { join } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import type { RunProgram } from '../run-program.ts';
 
 export interface CLIPublishOptions {
-  // The built package, as the CLI package build writes it.
-  readonly directory: string;
+  // The packed tarball of the built package, as the pack job uploads it.
+  readonly tarball: string;
 
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly runProgram: RunProgram;
-  readonly readText: (path: string) => Promise<string>;
 }
 
 export interface CLIPublishResult {
@@ -19,17 +18,26 @@ export interface CLIPublishResult {
 }
 
 // A version npm holds already is skipped, so a rerun after a failed step publishes nothing twice.
-export async function runCLIPublish(
-  options: Readonly<CLIPublishOptions>,
-): Promise<CLIPublishResult> {
-  const manifestText = await options.readText(join(options.directory, 'package.json'));
+// The step installs nothing and runs no package script: it reads the manifest from the tarball and
+// publishes the tarball itself.
+export function runCLIPublish(options: Readonly<CLIPublishOptions>): CLIPublishResult {
+  // An absolute path, because npm reads a relative `dir/name.tgz` as a GitHub shorthand.
+  const tarball = resolve(options.tarball);
+  const cwd = dirname(tarball);
+
+  const manifestText = runChecked(options, cwd, [
+    'tar',
+    '-xOf',
+    tarball,
+    'package/package.json',
+  ]).stdout;
 
   const manifest = parseManifest(manifestText);
   const spec = `${manifest.name}@${manifest.version}`;
 
   // npm view exits non-zero for a version the registry lacks.
   const view = options.runProgram(['npm', 'view', spec, 'version'], {
-    cwd: options.directory,
+    cwd,
     env: options.env,
   });
 
@@ -37,20 +45,30 @@ export async function runCLIPublish(
     return { published: false, spec, log: '' };
   }
 
-  const tarball = runChecked(options, ['bun', 'pm', 'pack', '--quiet']).stdout.trim();
-
   // npm publishes, not bun: trusted publishing (OIDC) needs npm 11.5.1 or later, which node 24
-  // bundles, and bun publish has no OIDC support (oven-sh/bun#15601).
-  const publish = runChecked(options, [
+  // bundles, and bun publish has no OIDC support (oven-sh/bun#15601). --ignore-scripts keeps the
+  // package's own lifecycle scripts off while the job holds the OIDC token.
+  const publish = runChecked(options, cwd, [
     'npm',
     'publish',
-    `./${tarball}`,
+    tarball,
     '--provenance',
     '--access',
     'public',
+    '--ignore-scripts',
   ]);
 
   return { published: true, spec, log: publish.stdout + publish.stderr };
+}
+
+function runChecked(options: Readonly<CLIPublishOptions>, cwd: string, argv: readonly string[]) {
+  const result = options.runProgram(argv, { cwd, env: options.env });
+
+  if (result.exitCode !== 0) {
+    throw new Error(`${argv.join(' ')} exited with ${result.exitCode}: ${result.stderr.trim()}`);
+  }
+
+  return result;
 }
 
 interface Manifest {
@@ -73,14 +91,4 @@ function parseManifest(text: string): Manifest {
   }
 
   return { name: manifest.name, version: manifest.version };
-}
-
-function runChecked(options: Readonly<CLIPublishOptions>, argv: readonly string[]) {
-  const result = options.runProgram(argv, { cwd: options.directory, env: options.env });
-
-  if (result.exitCode !== 0) {
-    throw new Error(`${argv.join(' ')} exited with ${result.exitCode}: ${result.stderr.trim()}`);
-  }
-
-  return result;
 }

@@ -49,7 +49,8 @@
     "test:related": "rig related",
     "build:cli": "bun scripts/write-cli-package.ts",
     "schema:config": "bun scripts/write-config-schema.ts",
-    "ci:publish-cli": "bun scripts/release/run-publish-cli-step.ts apps/cli/dist",
+    "pack:cli": "bun pm pack --cwd apps/cli/dist --destination ../../../dist/cli-tarball --ignore-scripts --quiet",
+    "ci:publish-cli": "bun scripts/release/run-publish-cli-step.ts",
     "check:docs": "chex prose length links readmes skill",
     "check:package-types": "bun scripts/run-package-types-check.ts"
   },

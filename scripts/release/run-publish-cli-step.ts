@@ -6,27 +6,26 @@ import { runCLIPublish } from './run-cli-publish.ts';
 export interface PublishCLIStepOptions {
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly runProgram: RunProgram;
-  readonly readText: (path: string) => Promise<string>;
   readonly writeStdout: (text: string) => void;
   readonly writeStderr: (text: string) => void;
 }
 
-const usage = 'usage: run-publish-cli-step.ts <package directory>';
+const usage = 'usage: run-publish-cli-step.ts <tarball>';
 
-export async function runPublishCLIStep(
+export function runPublishCLIStep(
   argv: readonly string[],
   options: Readonly<PublishCLIStepOptions>,
-): Promise<number> {
-  const directory = parseDirectory(argv);
+): number {
+  const tarball = parseTarball(argv);
 
-  if (directory === undefined) {
+  if (tarball === undefined) {
     options.writeStderr(`${usage}\n`);
 
     return 1;
   }
 
   try {
-    const result = await runCLIPublish({ ...options, directory });
+    const result = runCLIPublish({ ...options, tarball });
 
     const outcome = result.published
       ? `published ${result.spec}\n`
@@ -43,7 +42,7 @@ export async function runPublishCLIStep(
 }
 
 // parseArgs throws on an option the script does not declare, such as --help.
-function parseDirectory(argv: readonly string[]): string | undefined {
+function parseTarball(argv: readonly string[]): string | undefined {
   try {
     const parsed = parseArgs({ args: [...argv], options: {}, allowPositionals: true });
 
@@ -54,10 +53,9 @@ function parseDirectory(argv: readonly string[]): string | undefined {
 }
 
 if (import.meta.main) {
-  const exitCode = await runPublishCLIStep(process.argv.slice(2), {
+  const exitCode = runPublishCLIStep(process.argv.slice(2), {
     env: process.env,
     runProgram,
-    readText: (path) => Bun.file(path).text(),
     writeStdout: (text) => {
       process.stdout.write(text);
     },

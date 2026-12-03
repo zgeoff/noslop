@@ -2,15 +2,28 @@ import { expect, mock, test } from 'bun:test';
 import type { ProgramResult, RunProgram } from '../run-program.ts';
 import { runCLIPublish } from './run-cli-publish';
 
-test('it packs and publishes a version npm lacks, with provenance', async () => {
+interface TestOptions {
+  readonly tarball?: string;
+  readonly manifest?: ProgramResult;
+  readonly npmView?: ProgramResult;
+  readonly publish?: ProgramResult;
+}
+
+function setupTest(options: Readonly<TestOptions> = {}) {
+  const tarball = options.tarball ?? '/work/cli-tarball/noslop-cli-2.0.1.tgz';
+
   const answers: Readonly<Record<string, ProgramResult>> = {
-    'npm view @demo/cli@2.0.1 version': {
+    [`tar -xOf ${tarball} package/package.json`]: options.manifest ?? {
+      exitCode: 0,
+      stdout: JSON.stringify({ name: '@demo/cli', version: '2.0.1' }),
+      stderr: '',
+    },
+    'npm view @demo/cli@2.0.1 version': options.npmView ?? {
       exitCode: 1,
       stdout: '',
       stderr: 'npm error code E404\n',
     },
-    'bun pm pack --quiet': { exitCode: 0, stdout: 'demo-cli-2.0.1.tgz\n', stderr: '' },
-    'npm publish ./demo-cli-2.0.1.tgz --provenance --access public': {
+    [`npm publish ${tarball} --provenance --access public --ignore-scripts`]: options.publish ?? {
       exitCode: 0,
       stdout: '+ @demo/cli@2.0.1\n',
       stderr: '',
@@ -22,98 +35,85 @@ test('it packs and publishes a version npm lacks, with provenance', async () => 
       answers[argv.join(' ')] ?? { exitCode: 127, stdout: '', stderr: 'command not found\n' },
   );
 
-  const readText = mock(() =>
-    Promise.resolve(JSON.stringify({ name: '@demo/cli', version: '2.0.1' })),
-  );
-
-  const result = await runCLIPublish({
-    directory: '/work/cli/dist',
-    env: { PATH: '/usr/bin' },
+  return {
+    tarball,
     runProgram,
-    readText,
-  });
+    publish: () => runCLIPublish({ tarball, env: { PATH: '/usr/bin' }, runProgram }),
+  };
+}
 
-  expect(result).toStrictEqual({
+test('it publishes the tarball of a version npm lacks, with provenance and no scripts', () => {
+  const ctx = setupTest();
+
+  expect(ctx.publish()).toStrictEqual({
     published: true,
     spec: '@demo/cli@2.0.1',
     log: '+ @demo/cli@2.0.1\n',
   });
 
-  expect(readText).toHaveBeenCalledExactlyOnceWith('/work/cli/dist/package.json');
+  const programOptions = { cwd: '/work/cli-tarball', env: { PATH: '/usr/bin' } };
 
-  expect(runProgram.mock.calls).toStrictEqual([
+  expect(ctx.runProgram.mock.calls).toStrictEqual([
+    [['tar', '-xOf', ctx.tarball, 'package/package.json'], programOptions],
+    [['npm', 'view', '@demo/cli@2.0.1', 'version'], programOptions],
     [
-      ['npm', 'view', '@demo/cli@2.0.1', 'version'],
-      { cwd: '/work/cli/dist', env: { PATH: '/usr/bin' } },
-    ],
-    [['bun', 'pm', 'pack', '--quiet'], { cwd: '/work/cli/dist', env: { PATH: '/usr/bin' } }],
-    [
-      ['npm', 'publish', './demo-cli-2.0.1.tgz', '--provenance', '--access', 'public'],
-      { cwd: '/work/cli/dist', env: { PATH: '/usr/bin' } },
+      ['npm', 'publish', ctx.tarball, '--provenance', '--access', 'public', '--ignore-scripts'],
+      programOptions,
     ],
   ]);
 });
 
-test('it skips a version npm holds already', async () => {
-  const answers: Readonly<Record<string, ProgramResult>> = {
-    'npm view @demo/cli@2.0.1 version': { exitCode: 0, stdout: '2.0.1\n', stderr: '' },
-  };
+test('it runs no bun program, so nothing packs or installs while it holds the token', () => {
+  const ctx = setupTest();
 
-  const runProgram = mock<RunProgram>(
-    (argv) =>
-      answers[argv.join(' ')] ?? { exitCode: 127, stdout: '', stderr: 'command not found\n' },
-  );
+  ctx.publish();
 
-  const result = await runCLIPublish({
-    directory: '/work/cli/dist',
-    env: { PATH: '/usr/bin' },
-    runProgram,
-    readText: () => Promise.resolve(JSON.stringify({ name: '@demo/cli', version: '2.0.1' })),
-  });
+  expect(ctx.runProgram.mock.calls.map(([argv]) => argv[0])).not.toContain('bun');
+});
 
-  expect(result).toStrictEqual({ published: false, spec: '@demo/cli@2.0.1', log: '' });
-  expect(runProgram).toHaveBeenCalledOnce();
+test('it resolves a relative tarball path before it reads or publishes it', () => {
+  const ctx = setupTest();
+
+  expect(() =>
+    runCLIPublish({
+      tarball: 'dist/cli-tarball/noslop-cli-2.0.1.tgz',
+      env: { PATH: '/usr/bin' },
+      runProgram: ctx.runProgram,
+    }),
+  ).toThrow(/^tar -xOf \/.*\/dist\/cli-tarball\/noslop-cli-2\.0\.1\.tgz package\/package\.json/u);
+});
+
+test('it skips a version npm holds already', () => {
+  const ctx = setupTest({ npmView: { exitCode: 0, stdout: '2.0.1\n', stderr: '' } });
+
+  expect(ctx.publish()).toStrictEqual({ published: false, spec: '@demo/cli@2.0.1', log: '' });
+  expect(ctx.runProgram).toHaveBeenCalledTimes(2);
 });
 
 test('it fails with npm stderr when the publish fails', () => {
-  const answers: Readonly<Record<string, ProgramResult>> = {
-    'npm view @demo/cli@2.0.1 version': {
-      exitCode: 1,
-      stdout: '',
-      stderr: 'npm error code E404\n',
-    },
-    'bun pm pack --quiet': { exitCode: 0, stdout: 'demo-cli-2.0.1.tgz\n', stderr: '' },
-    'npm publish ./demo-cli-2.0.1.tgz --provenance --access public': {
-      exitCode: 1,
-      stdout: '',
-      stderr: 'npm error code E403\n',
-    },
-  };
+  const ctx = setupTest({ publish: { exitCode: 1, stdout: '', stderr: 'npm error code E403\n' } });
 
-  const runProgram = mock<RunProgram>(
-    (argv) =>
-      answers[argv.join(' ')] ?? { exitCode: 127, stdout: '', stderr: 'command not found\n' },
+  expect(() => ctx.publish()).toThrowWithMessage(
+    Error,
+    /npm publish .* exited with 1: npm error code E403/u,
   );
+});
 
-  expect(
-    runCLIPublish({
-      directory: '/work/cli/dist',
-      env: { PATH: '/usr/bin' },
-      runProgram,
-      readText: () => Promise.resolve(JSON.stringify({ name: '@demo/cli', version: '2.0.1' })),
-    }),
-  ).rejects.toThrowWithMessage(Error, /npm publish .* exited with 1: npm error code E403/u);
+test('it fails when the tarball holds no readable manifest', () => {
+  const ctx = setupTest({
+    manifest: { exitCode: 2, stdout: '', stderr: 'tar: not found in archive\n' },
+  });
+
+  expect(() => ctx.publish()).toThrowWithMessage(
+    Error,
+    /tar -xOf .* exited with 2: tar: not found in archive/u,
+  );
 });
 
 test('it refuses a package manifest without a version', () => {
-  const runProgram = mock<RunProgram>(() => ({ exitCode: 0, stdout: '', stderr: '' }));
+  const ctx = setupTest({
+    manifest: { exitCode: 0, stdout: JSON.stringify({ name: '@demo/cli' }), stderr: '' },
+  });
 
-  expect(
-    runCLIPublish({
-      directory: '/work/cli/dist',
-      env: { PATH: '/usr/bin' },
-      runProgram,
-      readText: () => Promise.resolve(JSON.stringify({ name: '@demo/cli' })),
-    }),
-  ).rejects.toThrowWithMessage(Error, /holds no name and version/u);
+  expect(() => ctx.publish()).toThrowWithMessage(Error, /holds no name and version/u);
 });
