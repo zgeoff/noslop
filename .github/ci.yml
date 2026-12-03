@@ -1,0 +1,12 @@
+# The repo's CI settings: the package scripts every PR and every main run must pass, and the slow
+# tests of the main run.
+scripts:
+  - deadcode
+  - format:check
+  - lint:full
+  - typecheck
+  - boundaries
+  - test
+  - check:package-types
+slow-tests:
+  test-model-api: daily

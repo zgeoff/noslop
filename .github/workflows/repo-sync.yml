@@ -43,12 +43,12 @@ jobs:
       checks: read
       statuses: read
       actions: read
-    uses: zgeoff/tools/.github/workflows/repo-sync.yml@2ef947b6471234189f17ad87b34919ccad783562 # main
+    uses: zgeoff/tools/.github/workflows/repo-sync.yml@bae3abcb462324dd203c5df8c68b5a65391dc53d # main
     with:
       ref: ${{ github.event.client_payload.sha }}
       # pre-push-baseline keeps the scripts this repo still runs when tools retires the entry.
       skip: memory-cap, pre-push-baseline
-      include: hook-start, workflow-bun-pr, workflow-audit-fix, knip-runner
+      include: hook-start, workflow-pr, workflow-audit-fix, knip-runner
     secrets:
       REPO_SYNC_APP_CLIENT_ID: ${{ secrets.REPO_SYNC_APP_CLIENT_ID }}
       REPO_SYNC_APP_PRIVATE_KEY: ${{ secrets.REPO_SYNC_APP_PRIVATE_KEY }}

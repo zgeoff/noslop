@@ -1,54 +1,88 @@
-# Runs the shared Bun checks on every push to main, with the script list that
-# the BUN_CHECK_SCRIPTS repo variable sets for pull requests, then releases
-# @noslop/cli through the shared release-please job and publishes it to npm.
-name: main
+# Runs on each merge to main, each day and on dispatch: the shared checks of the commit, after
+# pick-tests, then the slow test and, on a push, the release of @noslop/cli to npm.
+name: Main # repo sync and audit-fix find the workflow by this name
 
 on:
   push:
     branches: [main]
-  # Publishes the CLI at the dispatched ref once its checks pass: the run that
-  # dispatch-release starts at a tag, and the recovery path for a release that
-  # tagged but failed to publish. It skips the release job, and a version npm
-  # holds already is skipped.
+  schedule:
+    - cron: '41 4 * * *'
   workflow_dispatch:
+    inputs:
+      tests:
+        description: Space-separated slow-test job names; empty runs every test but the daily ones
+        type: string
+        default: ''
+
+# Pushes queue in one group and never cancel, so every merge reaches its tests and a release never
+# stops halfway. The schedule and each dispatch get a group of their own, so neither replaces a
+# waiting push run.
+concurrency:
+  group:
+    ${{ github.event_name == 'push' && 'main-run-push' || format('main-run-{0}', github.run_id) }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
 
 jobs:
-  checks:
-    # Keyed by commit and never cancelled, so every push to main is tested. A
-    # publish run dispatched at a release tag shares the tagged commit's sha, so
-    # its checks wait for that commit's push run rather than cancel it.
-    concurrency:
-      group: checks-${{ github.sha }}
-      cancel-in-progress: false
-    # GitHub checks the called workflow's job permissions even for its skipped
-    # gitleaks job, which asks for pull-requests: write
+  pick-tests:
     permissions:
       contents: read
-      pull-requests: write
-    uses: zgeoff/tools/.github/workflows/bun-checks.yml@2ef947b6471234189f17ad87b34919ccad783562 # main
+      actions: read # reads past runs to find the base
+    uses: zgeoff/tools/.github/workflows/pick-tests.yml@bae3abcb462324dd203c5df8c68b5a65391dc53d # main
     with:
-      scripts: ${{ vars.BUN_CHECK_SCRIPTS }}
-      # the pull request that landed the commits already scanned them
-      gitleaks: false
+      only: ${{ inputs.tests }}
 
-  # A release takes two runs of the release job, through the shared
-  # release-please job in zgeoff/tools (docs/runbooks/releasing.md):
-  # - after a releasable commit lands on main, release-please opens or updates
-  #   the release PR, and the shared job's sync command repairs its lockfile
-  #   and formatting. A maintainer merges the PR by hand, so merge stays off.
-  # - the run of that merge's push tags the release, and publish-release ships
-  #   the CLI to npm through OIDC once the run's checks pass.
+  checks:
+    uses: zgeoff/tools/.github/workflows/checks.yml@bae3abcb462324dd203c5df8c68b5a65391dc53d # main
+
+  # Runs the review journeys against a live model, so it runs on the schedule only: each review
+  # takes up to 100 s and uses the account's quota.
+  test-model-api:
+    needs: [pick-tests, checks]
+    if: ${{ !cancelled() && fromJSON(needs.pick-tests.outputs.runs)['test-model-api'] }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out the commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Install the model CLI
+        run: bun add --global @openai/codex@0.173.0
+      - name: Sign in to the model CLI
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: printenv OPENAI_API_KEY | codex login --with-api-key
+      - name: Run the model-api journeys
+        env:
+          NOSLOP_MODEL_API_ADAPTER: codex
+        run: bun run test:model-api
+
+  # The release jobs run only on a push to main, and only after every test job passed or was
+  # skipped for its files: a skipped job counts as passed, and a failed or cancelled one stops the
+  # release. They wait for the one-time setup in docs/runbooks/releasing.md, which the
+  # RELEASE_ENABLED repo variable marks done.
   #
-  # The release job waits for no checks: the release PR passed its own, and
-  # the tag must land while the merge commit is still main's head, as the
-  # release App's token cannot tag a commit behind a workflow change. The
-  # release waits for its one-time setup, which the RELEASE_ENABLED repo
-  # variable marks done.
+  # A release takes two runs of the release job, through the shared release-please job in
+  # zgeoff/tools (docs/runbooks/releasing.md):
+  # - after a releasable commit lands on main, release-please opens or updates the release PR, and
+  #   the shared job's sync command repairs its lockfile and formatting. A maintainer merges the PR
+  #   by hand, so merge stays off.
+  # - the first passed run after that merge tags the release, and publish-release ships the CLI to
+  #   npm.
   release:
-    if: github.event_name == 'push' && vars.RELEASE_ENABLED == 'true'
+    needs: [pick-tests, checks, test-model-api]
+    if: >-
+      ${{ !cancelled() && github.event_name == 'push' && vars.RELEASE_ENABLED == 'true' &&
+      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
     concurrency:
       group: release
       cancel-in-progress: false
@@ -56,7 +90,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    uses: zgeoff/tools/.github/workflows/release-please.yml@2ef947b6471234189f17ad87b34919ccad783562 # main
+    uses: zgeoff/tools/.github/workflows/release-please.yml@bae3abcb462324dd203c5df8c68b5a65391dc53d # main
     with:
       app-id: ${{ vars.RELEASE_APP_ID }}
       merge: false
@@ -65,40 +99,15 @@ jobs:
     secrets:
       app-private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
 
-  # Picks whether this run publishes, dispatches a run at its tag, or ships
-  # nothing. It runs after a failed or skipped need too, since a tag whose
-  # checks failed or were cancelled still needs its dispatch.
-  pick-release-ship:
-    needs: [checks, release]
-    if: ${{ !cancelled() && vars.RELEASE_ENABLED == 'true' }}
-    concurrency:
-      group: pick-release-ship
-      cancel-in-progress: false
-      queue: max
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      ship: ${{ steps.pick.outputs.ship }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version-file: .bun-version
-      - name: Pick the release ship
-        id: pick
-        env:
-          RELEASES_CREATED: ${{ needs.release.outputs.releases_created }}
-          RELEASE_OUTPUTS: ${{ needs.release.outputs.release-outputs }}
-          CHECKS_RESULT: ${{ needs.checks.result }}
-        run: bun run --silent ci:pick-release-ship
-
-  # A cancelled run could stop a publish halfway, so publish runs queue
-  # instead; queue: max keeps a waiting publish from being replaced.
+  # Publishes the CLI as built from the commit this run tested, when npm lacks its version, so a
+  # failed publish is retried by the next passed push run. A cancelled run could stop a publish
+  # halfway, so publish runs queue instead; queue: max keeps a waiting publish from being replaced.
   publish-release:
-    needs: [pick-release-ship]
-    if: ${{ !cancelled() && needs.pick-release-ship.outputs.ship == 'here' }}
+    needs: [pick-tests, checks, test-model-api, release]
+    if: >-
+      ${{ !cancelled() && github.event_name == 'push' && vars.RELEASE_ENABLED == 'true' &&
+      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
+    environment: release
     concurrency:
       group: publish-release
       cancel-in-progress: false
@@ -107,11 +116,11 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
-      # npm's trusted publishing takes the job's OIDC token, so no npm token
-      # exists anywhere in this repository
+      # npm's trusted publishing takes the job's OIDC token, so no npm token exists anywhere in
+      # this repository
       id-token: write
     steps:
-      - name: Check out the release
+      - name: Check out the tested commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -130,24 +139,3 @@ jobs:
         run: bun run build:cli
       - name: Publish the CLI
         run: bun run --silent ci:publish-cli
-
-  # npm provenance records the run's commit, so the run at the tag checks and
-  # publishes it. A dispatch is the one GITHUB_TOKEN event that starts a
-  # workflow.
-  dispatch-release:
-    needs: [release, pick-release-ship]
-    if: ${{ !cancelled() && needs.pick-release-ship.outputs.ship == 'dispatch' }}
-    concurrency:
-      group: dispatch-release
-      cancel-in-progress: false
-      queue: max
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      actions: write
-    steps:
-      - name: Dispatch the publish run at the release tag
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.release.outputs.tag }}
-        run: gh workflow run main.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG"
