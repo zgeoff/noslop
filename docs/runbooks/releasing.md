@@ -4,7 +4,8 @@ release-please and the `main` workflow release `@noslop/cli` to npm. The workflo
 calls the shared release-please workflow of `zgeoff/tools` at the repo's sync tag, with its merge
 input off. release-please opens a release pull request after a releasable commit lands on `main`. In
 the common case, merging that pull request starts a run that, once every test job passes, tags the
-release and publishes the CLI with npm provenance.
+release and publishes the CLI with npm provenance. The shared release job doesn't yet check that the
+release pull request's merge commit is the tested commit or an ancestor of it.
 [Recover a release blocked by a workflow change](#recover-a-release-blocked-by-a-workflow-change)
 covers a tag that GitHub refuses. This runbook covers only the steps the workflow leaves to a
 maintainer: the one-time setup before the first automated release, merging each release pull
@@ -117,8 +118,9 @@ which holds the workflow scope:
    gh pr edit <pr number> --repo zgeoff/noslop --remove-label 'autorelease: pending' --add-label 'autorelease: tagged'
    ```
 
-4. Expect the next passed run of `main` to publish the version, since its `publish-release` job
-   publishes each version that npm lacks. Expect the next run of the release job to pass.
+4. Tagging by hand starts no run. Rerun the failed `main` run, or merge another commit to `main`.
+   The `publish-release` job of that passed run publishes the version, since it publishes each
+   version that npm lacks, and the next run of the release job passes.
 
 ## Republish a release that failed to publish
 
