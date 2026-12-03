@@ -30,12 +30,12 @@ jobs:
     permissions:
       contents: read
       actions: read # reads past runs to find the base
-    uses: zgeoff/tools/.github/workflows/pick-tests.yml@bae3abcb462324dd203c5df8c68b5a65391dc53d # main
+    uses: zgeoff/tools/.github/workflows/pick-tests.yml@2ef947b6471234189f17ad87b34919ccad783562 # main
     with:
       only: ${{ inputs.tests }}
 
   checks:
-    uses: zgeoff/tools/.github/workflows/checks.yml@bae3abcb462324dd203c5df8c68b5a65391dc53d # main
+    uses: zgeoff/tools/.github/workflows/checks.yml@2ef947b6471234189f17ad87b34919ccad783562 # main
 
   # The release jobs run only on a push to main, and only after every test job passed or was
   # skipped for its files: a skipped job counts as passed, and a failed or cancelled one stops the
@@ -61,7 +61,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    uses: zgeoff/tools/.github/workflows/release-please.yml@bae3abcb462324dd203c5df8c68b5a65391dc53d # main
+    uses: zgeoff/tools/.github/workflows/release-please.yml@2ef947b6471234189f17ad87b34919ccad783562 # main
     with:
       app-id: ${{ vars.RELEASE_APP_ID }}
       merge: false
