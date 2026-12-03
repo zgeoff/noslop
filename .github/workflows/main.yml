@@ -97,10 +97,13 @@ jobs:
     secrets:
       app-private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
 
-  # Builds and packs the CLI with no credentials, so package code never runs beside a token that
-  # can publish. The publish job downloads this tarball and installs nothing.
+  # Builds and packs the CLI with no credentials, when pick-tests picked it, so package code never
+  # runs beside a token that can publish. The publish job downloads this tarball and installs
+  # nothing.
   pack:
     needs: [pick-tests, checks]
+    if: >-
+      ${{ needs.pick-tests.result == 'success' && fromJSON(needs.pick-tests.outputs.runs)['pack'] }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -128,14 +131,16 @@ jobs:
           if-no-files-found: error
 
   # Publishes the tarball that pack built from the commit this run tested, when npm lacks its
-  # version. It installs nothing and runs no package script while it holds the OIDC token. So a
-  # failed publish is retried by the next passed push run. A cancelled run could stop a publish
-  # halfway, so publish runs queue instead; queue: max keeps a waiting publish from being replaced.
+  # version. It installs nothing and runs no package script while it holds the OIDC token. A failed
+  # publish is retried by rerunning that run, since a later run publishes only its own version. A
+  # cancelled run could stop a publish halfway, so publish runs queue instead; queue: max keeps a
+  # waiting publish from being replaced.
   publish-release:
     needs: [pick-tests, checks, test-model-api, pack, release]
     if: >-
       ${{ !cancelled() && github.event_name == 'push' && vars.RELEASE_ENABLED == 'true' &&
-      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
+      needs.pack.result == 'success' && !contains(needs.*.result, 'failure') &&
+      !contains(needs.*.result, 'cancelled') }}
     environment: release
     concurrency:
       group: publish-release
