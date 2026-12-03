@@ -5,8 +5,8 @@ noslop reviews pull requests that coding agents write. Find the decision records
 
 ## Required reading
 
-The rules a task needs are not repeated here. Load the skill for the work before starting it. The
-skills are in `.agents/skills/`, and `.claude/skills` links to that folder.
+The rules a task needs are not repeated here. Load the skill for the work before starting it, from
+your agent's own install.
 
 | Skill           | Load before                                                                        |
 | --------------- | ---------------------------------------------------------------------------------- |
@@ -19,10 +19,9 @@ skills are in `.agents/skills/`, and `.claude/skills` links to that folder.
 
 When you write or edit a skill:
 
-1. Load the `skill-writing`, `cold-read` and `deslop` skills from `.agents/skills/`. repo-sync
-   delivers them there at the `zgeoff/skills` commit that `zgeoff/tools` pins, so install none of
-   them yourself.
-2. Do every step in the "Check it" section of `.agents/skills/skill-writing/SKILL.md`.
+1. Load the `skill-writing`, `cold-read` and `deslop` skills from your agent's own install. This
+   repo keeps no copy of them.
+2. Do every step in the "Check it" section of the `skill-writing` skill.
 3. Fill in the `## Checks` section of the repo's PR template as step 4 of "Check it" says. Add no
    `##` heading of your own, because the PR-body check fails on a heading the template doesn't have.
 

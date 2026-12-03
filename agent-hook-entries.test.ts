@@ -33,11 +33,26 @@ function setupTest() {
     cpSync(join(repoDir, '.claude', file), join(project, '.claude', file));
   }
 
-  symlinkSync(join(repoDir, '.claude/skills'), join(project, '.claude/skills'));
+  // the gate skips a skill no skills folder holds; HOME below keeps the user's own skills out
+  mkdirSync(join(project, '.claude/skills/code-style'), { recursive: true });
+
+  writeFileSync(
+    join(project, '.claude/skills/code-style/SKILL.md'),
+    '---\nname: code-style\n---\n',
+  );
+
   symlinkSync(join(repoDir, 'node_modules'), join(project, 'node_modules'));
   writeFileSync(transcriptPath, '');
 
-  Bun.spawnSync(['git', 'init', '--quiet'], { cwd: project });
+  // the user's git config, such as an init template, must not change which files git reports
+  const env = {
+    PATH: process.env['PATH'],
+    HOME: directory,
+    GIT_CONFIG_NOSYSTEM: '1',
+    CLAUDE_PROJECT_DIR: project,
+  };
+
+  Bun.spawnSync(['git', 'init', '--quiet'], { cwd: project, env });
 
   const settingsText = readFileSync(join(project, '.claude/settings.json'), 'utf8');
   const commandSchema = z.object({ type: z.literal('command'), command: z.string() });
@@ -62,7 +77,7 @@ function setupTest() {
     project,
     transcriptPath,
     bashCommands,
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: project },
+    env,
   };
 }
 
