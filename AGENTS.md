@@ -115,8 +115,8 @@ Before you commit, grep the diff for `sk-ant`, `GOCSPX`, `AGE-SECRET-KEY`, `ops_
 - Bun is pinned in `.bun-version`. `bun run format` fixes formatting, and `bun run check` runs every
   check that CI runs.
 - CI runs the shared checks of zgeoff/tools on each pull request and each push to `main`. They run
-  the audit and the docs checks, then each script that `.github/ci.yml` lists. A change to that list
-  changes `bun run check` in the same commit.
+  the audit and the docs checks, then each script that `.github/ci.yml` lists. When you change that
+  list, change `bun run check` in the same commit.
 - `lint:full` adds the type-aware rules and fails on an unused disable directive. With `TSRS_FAST=1`
   set, oxlint runs the type-aware rules through `tsrs-lint`, which ships in the `tsrs` package, and
   `typecheck` runs `tsrs --fast`. `lint:full` runs in CI and in `bun run check`, never in a git

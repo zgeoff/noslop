@@ -3,8 +3,8 @@
 release-please and the `Main` workflow release `@noslop/cli` to npm. The workflow's release job
 calls the shared release-please workflow of `zgeoff/tools` at the repo's sync tag, with its merge
 input off. release-please opens a release pull request after a releasable commit lands on `main`. In
-the common case, merging that pull request starts a run that, once every test job passes, tags the
-release and publishes the CLI with npm provenance. The shared release job doesn't yet check that the
+the common case, merging that pull request starts a run that tags the release and publishes the CLI
+with npm provenance once every test job passes. The shared release job doesn't check that the
 release pull request's merge commit is the tested commit or an ancestor of it.
 [Recover a release blocked by a workflow change](#recover-a-release-blocked-by-a-workflow-change)
 covers a tag that GitHub refuses. This runbook covers only the steps the workflow leaves to a
@@ -76,7 +76,7 @@ Nothing merges a release pull request on its own, so each release waits for a ma
    it shows no checks: check out the branch and run `bun run check` yourself. Expect every script to
    pass.
 3. Merge the pull request.
-4. Expect a new `main` workflow run. Its `pack` job builds the CLI with no credentials and uploads
+4. Expect a new `Main` workflow run. Its `pack` job builds the CLI with no credentials and uploads
    the tarball. Once its test jobs pass, its `release` job tags `@noslop/cli@<version>`, and its
    `publish-release` job downloads the tarball and publishes that version. That job installs nothing
    and runs no package script while it can publish. The log of the publish step ends with
@@ -90,7 +90,7 @@ Nothing merges a release pull request on its own, so each release waits for a ma
    Expect the version you released.
 
 npm provenance records the commit of the run that publishes, which is the commit the run tested.
-When another merge landed first, the tag names the release pull request's merge commit and the
+When another merge landed first, the tag points at the release pull request's merge commit, and the
 package holds the newer tested commit. A run whose tests failed or were cancelled releases nothing.
 The next `Main` run that passes publishes the version in its own tarball when npm lacks it.
 
@@ -120,8 +120,8 @@ which holds the workflow scope:
    gh pr edit <pr number> --repo zgeoff/noslop --remove-label 'autorelease: pending' --add-label 'autorelease: tagged'
    ```
 
-4. Tagging by hand starts no run. Publish the tagged version as
-   [Republish a release that failed to publish](#republish-a-release-that-failed-to-publish) says.
+4. Tagging by hand starts no run, so publish the tagged version with the steps in
+   [Republish a release that failed to publish](#republish-a-release-that-failed-to-publish).
 
 ## Republish a release that failed to publish
 
