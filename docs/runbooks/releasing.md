@@ -91,8 +91,9 @@ Nothing merges a release pull request on its own, so each release waits for a ma
 
 npm provenance records the commit of the run that publishes, which is the commit the run tested.
 When another merge landed first, the tag names the release pull request's merge commit and the
-package holds the newer tested commit. A run whose tests failed or were cancelled releases nothing,
-and the next run that passes publishes the version when npm lacks it.
+package holds the newer tested commit. A run whose tests failed or were cancelled releases nothing.
+The next run that passes publishes the version in its own tarball when npm lacks it, so when no
+version bump landed in between, it publishes the same version.
 
 ## Recover a release blocked by a workflow change
 
@@ -144,4 +145,4 @@ npm publish <tarball> --tag v<version> --access public
    gh run watch --repo zgeoff/noslop
    ```
 
-2. Run `npm view @noslop/cli version`. Expect the version of the tag.
+2. Run `npm view @noslop/cli versions --json`. Expect the list to hold the version of the tag.
