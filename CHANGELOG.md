@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.4.31](https://github.com/zgeoff/noslop/compare/@noslop/cli@0.4.30...@noslop/cli@0.4.31) (2026-12-05)
+
+### Bug Fixes
+
+- **deps:** drop the duplicate @zgeoff/std entry from bun.lock
+  ([#400](https://github.com/zgeoff/noslop/issues/400))
+  ([b55f09f](https://github.com/zgeoff/noslop/commit/b55f09ff76d5fd2a0ea1c1777fc780ec3a77907f))
+- **deps:** update cross-spawn to clear the audit
+  ([#464](https://github.com/zgeoff/noslop/issues/464))
+  ([ac84186](https://github.com/zgeoff/noslop/commit/ac84186b5544c0a38a8e2017a74eab959b573b4b))
+- **deps:** update cross-spawn to fix advisories
+  ([#463](https://github.com/zgeoff/noslop/issues/463))
+  ([87c4f25](https://github.com/zgeoff/noslop/commit/87c4f25a39c37a5e1fcf847960ab3f0063b347d3))
+- **github:** accept text after the sha of a fixed reply
+  ([#345](https://github.com/zgeoff/noslop/issues/345))
+  ([f57f3ab](https://github.com/zgeoff/noslop/commit/f57f3abb5ca2996d00740817da3acf4de700bd5c))
+- **instructions:** skip code-block and link-only lines in the repeated-rule check
+  ([#371](https://github.com/zgeoff/noslop/issues/371))
+  ([caf8ce5](https://github.com/zgeoff/noslop/commit/caf8ce5ecf3076030ac91c48eb0ddb207cc6496a))
+
 ## [0.4.30](https://github.com/zgeoff/noslop/compare/@noslop/cli@0.4.29...@noslop/cli@0.4.30) (2026-11-17)
 
 ### Features
