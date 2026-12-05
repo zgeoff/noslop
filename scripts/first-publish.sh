@@ -35,6 +35,4 @@ Now let CI release later versions:
        environment:          release
   3. In the repo's Settings -> Actions -> General, check "Allow GitHub Actions
      to create and approve pull requests".
-  4. Set the RELEASE_ENABLED repo variable:
-       gh variable set RELEASE_ENABLED --repo zgeoff/noslop --body true
 EOF

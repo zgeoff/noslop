@@ -30,30 +30,29 @@ jobs:
     permissions:
       contents: read
       actions: read # reads past runs to find the base
-    uses: zgeoff/tools/.github/workflows/pick-tests.yml@2ef947b6471234189f17ad87b34919ccad783562 # main
+    uses: zgeoff/tools/.github/workflows/pick-tests.yml@7664a868fab07d6d559da05822d89b360bfe2acf # main
     with:
       only: ${{ inputs.tests }}
 
   checks:
-    uses: zgeoff/tools/.github/workflows/checks.yml@2ef947b6471234189f17ad87b34919ccad783562 # main
+    uses: zgeoff/tools/.github/workflows/checks.yml@7664a868fab07d6d559da05822d89b360bfe2acf # main
 
   # The release jobs run only on a push to main, and only after every test job passed or was
   # skipped for its files: a skipped job counts as passed, and a failed or cancelled one stops the
-  # release. They wait for the one-time setup in docs/runbooks/releasing.md, which the
-  # RELEASE_ENABLED repo variable marks done.
+  # release.
   #
   # A release takes two runs of the release job, through the shared release-please job in
   # zgeoff/tools (docs/runbooks/releasing.md):
   # - after a releasable commit lands on main, release-please opens or updates the release PR, and
   #   the shared job's sync command repairs its lockfile and formatting. A maintainer merges the PR
   #   by hand, so merge stays off.
-  # - the first passed run after that merge tags the release, and publish-release ships the CLI to
+  # - the first passed run after that merge tags the release, and the publish job ships the CLI to
   #   npm.
   release:
     needs: [pick-tests, checks, pack]
     if: >-
-      ${{ !cancelled() && github.event_name == 'push' && vars.RELEASE_ENABLED == 'true' &&
-      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
+      ${{ !cancelled() && github.event_name == 'push' && !contains(needs.*.result, 'failure') &&
+      !contains(needs.*.result, 'cancelled') }}
     concurrency:
       group: release
       cancel-in-progress: false
@@ -61,7 +60,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    uses: zgeoff/tools/.github/workflows/release-please.yml@2ef947b6471234189f17ad87b34919ccad783562 # main
+    uses: zgeoff/tools/.github/workflows/release-please.yml@7664a868fab07d6d559da05822d89b360bfe2acf # main
     with:
       app-id: ${{ vars.RELEASE_APP_ID }}
       merge: false
@@ -71,8 +70,8 @@ jobs:
       app-private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
 
   # Builds and packs the CLI with no credentials, when pick-tests picked it, so package code never
-  # runs beside a token that can publish. The publish job downloads this tarball and installs
-  # nothing.
+  # runs beside a token that can publish. Its packed output lists the tarball with its SHA-256 for
+  # the publish job.
   pack:
     needs: [pick-tests, checks]
     if: >-
@@ -81,6 +80,8 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
+    outputs:
+      packed: ${{ steps.pack.outputs.packed }}
     steps:
       - name: Check out the commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -95,7 +96,8 @@ jobs:
       - name: Build the CLI package
         run: bun run build:cli
       - name: Pack the CLI package
-        run: bun run pack:cli
+        id: pack
+        run: bash scripts/pack-cli.sh
       - name: Upload the tarball
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -104,49 +106,21 @@ jobs:
           if-no-files-found: error
 
   # Publishes the tarball that pack built from the commit this run tested, when npm lacks its
-  # version. It installs nothing and runs no package script while it holds the OIDC token. A failed
-  # publish is retried by rerunning that run, since a later run publishes only its own version. A
-  # cancelled run could stop a publish halfway, so publish runs queue instead; queue: max keeps a
-  # waiting publish from being replaced.
-  publish-release:
-    needs: [pick-tests, checks, pack, release]
+  # version, through the shared publish workflow, whose job holds the OIDC token in the release
+  # environment and installs nothing. A failed publish fails the run, and the next passed push run
+  # tries again. queue: max keeps every waiting publish; the default replaces a waiting one.
+  publish:
+    needs: [release, pack]
     if: >-
-      ${{ !cancelled() && github.event_name == 'push' && vars.RELEASE_ENABLED == 'true' &&
-      needs.pack.result == 'success' && !contains(needs.*.result, 'failure') &&
-      !contains(needs.*.result, 'cancelled') }}
-    environment: release
+      ${{ !cancelled() && needs.release.result == 'success' && needs.pack.result == 'success' }}
     concurrency:
-      group: publish-release
+      group: publish
       cancel-in-progress: false
       queue: max
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
     permissions:
       contents: read
-      # npm's trusted publishing takes the job's OIDC token, so no npm token exists anywhere in
-      # this repository
       id-token: write
-    steps:
-      - name: Check out the tested commit
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Set up bun
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version-file: .bun-version
-          no-cache: true
-      # Trusted publishing needs npm 11.5.1 or later, which node 24 bundles.
-      - name: Set up node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 26
-      - name: Download the tarball
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: cli-tarball
-          path: cli-tarball
-      # Runs the repo's step script under bun with no install; it imports only node built-ins and
-      # relative modules.
-      - name: Publish the CLI
-        run: bun scripts/release/run-publish-cli-step.ts cli-tarball/*.tgz
+    uses: zgeoff/tools/.github/workflows/npm-publish.yml@7664a868fab07d6d559da05822d89b360bfe2acf # main
+    with:
+      artifact: cli-tarball
+      packed: ${{ needs.pack.outputs.packed }}

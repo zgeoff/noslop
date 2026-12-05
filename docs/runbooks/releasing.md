@@ -14,9 +14,8 @@ what the published package holds.
 
 ## One-time setup
 
-The release job in `.github/workflows/main.yml` runs only once the `RELEASE_ENABLED` repo variable
-is `true`. npm sets up trusted publishing only for a package that exists on the registry, so the
-first version goes out from a maintainer's machine, and CI publishes every later one.
+npm sets up trusted publishing only for a package that exists on the registry, so the first version
+goes out from a maintainer's machine, and CI publishes every later one.
 
 1. Sign in to npm as an account that can publish under the `@noslop` scope:
 
@@ -52,15 +51,7 @@ first version goes out from a maintainer's machine, and CI publishes every later
 
 4. In the repo's Settings, under Actions and then General, check "Allow GitHub Actions to create and
    approve pull requests". release-please needs it to open the release pull request.
-5. Turn the release job on:
-
-   ```bash
-   gh variable set RELEASE_ENABLED --repo zgeoff/noslop --body true
-   ```
-
-   Expect `gh variable list --repo zgeoff/noslop` to show `RELEASE_ENABLED` with the value `true`.
-
-6. Push or merge the next commit to `main`. Expect the `Main` workflow's release job to run.
+5. Push or merge the next commit to `main`. Expect the `Main` workflow's release job to run.
 
 ## Merge a release pull request
 
@@ -78,9 +69,9 @@ Nothing merges a release pull request on its own, so each release waits for a ma
 3. Merge the pull request.
 4. Expect a new `Main` workflow run. Its `pack` job builds the CLI with no credentials and uploads
    the tarball. Once its test jobs pass, its `release` job tags `@noslop/cli@<version>`, and its
-   `publish-release` job downloads the tarball and publishes that version. That job installs nothing
-   and runs no package script while it can publish. The log of the publish step ends with
-   `published @noslop/cli@<version>`.
+   `publish` job checks the tarball's SHA-256 and publishes that version. That job installs nothing
+   and runs no package script while it can publish. The log of its publish step ends with
+   `+ @noslop/cli@<version>`.
 5. Check the registry:
 
    ```bash
@@ -128,9 +119,9 @@ which holds the workflow scope:
 Each `Main` run publishes only the version in its own tarball, and only when npm lacks it. A release
 can tag and then fail to publish, such as on an npm outage. Pick the steps by what npm holds now:
 
-- **npm holds no newer version.** Rerun the failed `Main` run. Its `publish-release` job publishes
-  the version, or prints `skipping @noslop/cli@<version>: already published` when npm already holds
-  it. Then watch the run:
+- **npm holds no newer version.** Rerun the failed `Main` run. Its `publish` job publishes the
+  version, or prints `skipping @noslop/cli@<version>: already published` when npm already holds it.
+  Then watch the run:
 
   ```bash
   gh run watch --repo zgeoff/noslop
