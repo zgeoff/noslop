@@ -59,8 +59,8 @@ pre-push:
         # {files}
     - name: boundaries
       run: bun run boundaries
-    - name: prose
-      run: bun run prose
+    - name: docs
+      run: bun run check:docs
     - name: package-types
       run: bun run check:package-types
     # the baseline's test job runs rig related, which skips test:related, so

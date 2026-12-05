@@ -35,11 +35,11 @@ bun run check
 ```
 
 Expect each script to pass in turn: audit, dead code, the format check, the type-aware lint,
-typecheck, the dependency boundaries, the prose check, the tests and the package-types check. CI
-runs the same list, less the package-types check, on each pull request and each push to `main`, from
-the `BUN_CHECK_SCRIPTS` repo variable. When you change the variable's list, change the `check`
-script in `package.json` to match in the same pull request, so the two lists stay the same apart
-from the package-types check. `bun run format` fixes what the format check reports.
+typecheck, the dependency boundaries, the docs checks, the tests and the package-types check. CI
+runs the same checks on each pull request and each push to `main`. The shared checks of zgeoff/tools
+run the audit and the docs checks, and the scripts that `.github/ci.yml` lists run the rest. When
+you change that list, change the `check` script in `package.json` in the same pull request.
+`bun run format` fixes what the format check reports.
 
 Run one package's tests, or one file, with a path:
 
@@ -63,7 +63,7 @@ lefthook runs the hooks that `bun install` installed.
 - Before a commit, it fixes the staged files with oxlint and oxfmt, runs format-codemod on staged
   TypeScript, and scans the staged diff with gitleaks.
 - On the commit message, it runs commitlint.
-- Before a push, it runs the dependency boundaries, the prose check and the package-types check,
+- Before a push, it runs the dependency boundaries, the docs checks and the package-types check,
   then the format check and typecheck over the whole tree, then lint and the related tests over what
   the branch changes.
 
@@ -112,6 +112,8 @@ rollback and an injection sink, and one seeds a test that inserts a row outside 
 
    Expect `2 pass` and `0 fail`. Each review calls the model, so each can run for up to 100 s, and
    both use that account's quota. Without the variable, the lane fails.
+
+CI does not run this lane.
 
 ## Build the npm package
 
