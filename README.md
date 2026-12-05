@@ -20,47 +20,67 @@ DIY AI code review pipeline. Front loaded static analysis feeding multi-lens rev
 
 ## Install
 
-noslop runs on [Bun](https://bun.sh) and needs a signed-in Codex or Claude Code CLI on your `PATH`.
-Install the CLI, then review the current branch from inside a git repo:
+noslop runs on [Bun](https://bun.sh), and reviews through a signed-in Codex or Claude Code CLI on
+your `PATH`:
 
 ```bash
 bun add -g @noslop/cli
-noslop review
 ```
 
-To go on to a `review.json` and a review of each pull request, follow
-[Set up a repo](docs/guides/set-up-a-repo.md).
+## Usage
 
-## Supported model CLIs
+### Review your branch
 
-- Codex is the default, and each call runs read-only.
-- Claude Code runs each call with the read tools alone.
+```bash
+noslop review
+noslop review --adapter claude
+```
+
+### Review a pull request
+
+```bash
+noslop review --pr 41 --repo example-org/shop --report github
+noslop check --pr 41 --repo example-org/shop
+```
+
+### Answer a finding
+
+Reply to the finding's comment, and start with the answer:
+
+```text
+not-a-defect the caller already holds the lock
+
+Both callers take the lock in withStock before they reach this line.
+```
+
+### Bring your rules
+
+```markdown
+## Error handling
+
+Never swallow an error in a catch block. Rethrow it, or log it with the input that caused it.
+```
+
+```json
+{ "rules": "./rules.md" }
+```
 
 ## Features
 
-- **A static stage before any model**: one parse finds what code can decide and routes each lens to
-  its slice. See [the static stage](docs/architecture/review/static-stage.md).
-- **Lenses by trigger**: correctness on every change, every other lens only when the change calls
-  for it. See [routing and depth](docs/architecture/review/routing-and-depth.md).
-- **Depth by risk**: a small change gets a light review, and a change to a risk class a deep one.
-  See [routing and depth](docs/architecture/review/routing-and-depth.md#picking-the-depth).
-- **Findings you can check**: each finding anchors to the diff and carries a severity and a verdict.
-  See [findings](docs/architecture/review/findings.md).
-- **Your own rules**: the taste lenses read your rules files and cite each finding to a quote from
-  them. See [your own rules](docs/architecture/config/your-own-rules.md).
-- **A check of open findings**: the GitHub App posts inline comments and a check run that passes
-  once no finding is open, so a relay or a branch rule can gate the merge on it. See
-  [the GitHub App](docs/architecture/output/github-app.md).
-- **Measurement**: a store of every finding and its answer, and an eval harness that replays a
-  labelled corpus. See [the findings store](docs/architecture/measurement/store.md).
-
-## Configuration
-
-A repo works with no config. Set your rules files, stack patterns and risk classes in a root
-`review.json`, which can extend a shared config, and run `noslop config` to print the merged result.
-For how the merge works, read the [reviewer config](docs/architecture/config/review-config.md). For
-every key, see the [JSON Schema](docs/reference/review.schema.json).
+- **[Code before models](./docs/architecture/review/static-stage.md):** one parse finds what code
+  can decide, and sends each lens only its slice.
+- **[14 lenses, picked by the change](./docs/architecture/review/routing-and-depth.md):**
+  correctness runs on every code change, and every other lens waits for its trigger.
+- **[Depth by risk](./docs/architecture/review/routing-and-depth.md#picking-the-depth):** a small
+  change gets a light look, and a change to a risk class gets a deep one.
+- **[Quote the rule or drop it](./docs/architecture/config/your-own-rules.md):** a taste finding
+  must quote your rules file, and noslop drops it when the quote isn't there.
+- **[Every finding answered](./docs/architecture/output/github-app.md):** the `noslop` check run
+  passes once no finding is open, so a branch rule can gate the merge on it.
+- **[Read-only](./docs/architecture/review/adapters.md):** noslop never writes to your repo.
 
 ## Documentation
 
-Find the guides, the architecture docs and the decision records in the [docs index](docs/README.md).
+A repo works with no config. Read the [reviewer config](./docs/architecture/config/review-config.md)
+for `review.json`, and the [docs index](./docs/README.md) for the guides, the architecture and the
+decisions.
