@@ -107,9 +107,10 @@ jobs:
           if-no-files-found: error
 
   # Publishes the tarball that pack built from the commit this run tested, when npm lacks its
-  # version, through the shared publish workflow, whose job holds the OIDC token in the release
-  # environment and installs nothing. A failed publish fails the run, and the next passed push run
-  # tries again. queue: max keeps every waiting publish; the default replaces a waiting one.
+  # version and the version's tag points at that commit, through the shared publish workflow, whose
+  # job holds the OIDC token in the release environment and installs nothing. A failed publish
+  # fails the run: rerun its failed jobs. queue: max keeps every waiting publish; the default
+  # replaces a waiting one.
   publish:
     needs: [release, pack]
     if: >-

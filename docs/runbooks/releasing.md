@@ -5,8 +5,9 @@ calls the shared release-please workflow of `zgeoff/tools` at the repo's sync ta
 input on. release-please opens a release pull request after a releasable commit lands on `main`, and
 the release job merges it once every check on its head passes. In the common case, that merge starts
 a run that tags the release and publishes the CLI with npm provenance once every test job passes.
-The shared release job doesn't check that the release pull request's merge commit is the tested
-commit or an ancestor of it.
+The shared release job tags a merged release pull request only when its merge commit is the tested
+commit or an ancestor of it, and the publish job publishes a version only when its tag points at the
+commit the run tested.
 [Recover a release blocked by a workflow change](#recover-a-release-blocked-by-a-workflow-change)
 covers a tag that GitHub refuses. This runbook covers only the steps the workflow leaves to a
 maintainer: the one-time setup before the first automated release, merging a release pull request
@@ -57,8 +58,8 @@ goes out from a maintainer's machine, and CI publishes every later one.
 ## Merge a release pull request
 
 The release job leaves a release pull request open when one of its checks fails or GitHub reports it
-unmergeable, and each later push to `main` tries the merge again. With no release App, the job never
-merges it. To release such a pull request, merge it yourself:
+unmergeable, and the release job of each later push to `main` tries the merge again. With no release
+App, the job never merges it. To release such a pull request, merge it yourself:
 
 1. Find the open pull request from the `release-please--branches--main--components--@noslop/cli`
    branch. Its title holds the next version, and its changes bump the version and update the
@@ -67,8 +68,7 @@ merges it. To release such a pull request, merge it yourself:
 2. Check that the pull request passes the checks. When the `RELEASE_APP_ID` repo variable and the
    `RELEASE_APP_PRIVATE_KEY` secret are set, the pull request runs its checks like any other.
    Without them, release-please opens it with the workflow's own token, which starts no workflow, so
-   it shows no checks: check out the branch and run `bun run check` yourself. Expect every script to
-   pass.
+   it shows no checks: close the pull request and reopen it. Expect its checks to start.
 3. Merge the pull request.
 4. Expect a new `Main` workflow run. Its `pack` job builds the CLI with no credentials and uploads
    the tarball. Once its test jobs pass, its `release` job tags `@noslop/cli@<version>`, and its
@@ -83,18 +83,18 @@ merges it. To release such a pull request, merge it yourself:
 
    Expect the version you released.
 
-npm provenance records the commit of the run that publishes, which is the commit the run tested.
-When another merge landed first, the tag points at the release pull request's merge commit, and the
-package holds the newer tested commit. A run whose tests failed or were cancelled releases nothing.
-The next `Main` run that passes publishes the version in its own tarball when npm lacks it.
+The tag points at the release pull request's merge commit, and only the `Main` run of that commit
+publishes the version, so npm provenance records the commit the package holds. A run whose tests
+failed or were cancelled releases nothing. When the run of the merge commit released nothing, a
+later run that passes tags the release and publishes nothing, with a warning in its `publish` job.
+Rerun the `Main` run of the merge commit to publish the version.
 
 ## Recover a release blocked by a workflow change
 
 The release App's token has no Workflows permission, so GitHub refuses it a tag on a merge commit
-that a change to `.github/workflows/` has left behind the head of `main`. The shared job then fails
-before release-please runs, and its error holds the release pull request and the workflow files
-changed since its merge. It fails on every later run until you tag the release with your own token,
-which holds the workflow scope:
+that a change to `.github/workflows/` has left behind the head of `main`. release-please then fails
+to tag, with `Resource not accessible by integration`. It fails on every later run until you tag the
+release with your own token, which holds the workflow scope:
 
 1. Read the merge commit of the release pull request:
 
