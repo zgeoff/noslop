@@ -3,11 +3,11 @@
 release-please and the `Main` workflow release `@noslop/cli` to npm. The workflow's release job
 calls the shared release-please workflow of `zgeoff/tools` at the repo's sync tag, with its merge
 input on. release-please opens a release pull request after a releasable commit lands on `main`, and
-the release job merges it once every check on its head passes. In the common case, that merge starts
-a run that tags the release and publishes the CLI with npm provenance once every test job passes.
-The shared release job tags a merged release pull request only when its merge commit is the tested
-commit or an ancestor of it, and the publish job publishes a version only when its tag points at the
-commit the run tested.
+the release job, with the repo's release App set, merges it once every check on its head passes. In
+the common case, that merge starts a run that tags the release and publishes the CLI with npm
+provenance once every test job passes. The shared release job tags a merged release pull request
+only when its merge commit is the tested commit or an ancestor of it, and the publish job publishes
+a version only when its tag points at the commit the run tested.
 [Recover a release blocked by a workflow change](#recover-a-release-blocked-by-a-workflow-change)
 covers a tag that GitHub refuses. This runbook covers only the steps the workflow leaves to a
 maintainer: the one-time setup before the first automated release, merging a release pull request
@@ -122,9 +122,9 @@ later run until you tag the release with your own token, which holds the workflo
 Each `Main` run publishes only the version in its own tarball, and only when npm lacks it. A release
 can tag and then fail to publish, such as on an npm outage. Pick the steps by what npm holds now:
 
-- **npm holds no newer version.** Rerun the failed `Main` run. Its `publish` job publishes the
-  version, or prints `skipping @noslop/cli@<version>: already published` when npm already holds it.
-  Then watch the run:
+- **npm holds no newer version.** Rerun the `Main` run of the commit that the release's tag points
+  at. Its `publish` job publishes the version, or prints
+  `skipping @noslop/cli@<version>: already published` when npm already holds it. Then watch the run:
 
   ```bash
   gh run watch --repo zgeoff/noslop
