@@ -2,15 +2,16 @@
 
 release-please and the `Main` workflow release `@noslop/cli` to npm. The workflow's release job
 calls the shared release-please workflow of `zgeoff/tools` at the repo's sync tag, with its merge
-input off. release-please opens a release pull request after a releasable commit lands on `main`. In
-the common case, merging that pull request starts a run that tags the release and publishes the CLI
-with npm provenance once every test job passes. The shared release job doesn't check that the
-release pull request's merge commit is the tested commit or an ancestor of it.
+input on. release-please opens a release pull request after a releasable commit lands on `main`, and
+the release job merges it once every check on its head passes. In the common case, that merge starts
+a run that tags the release and publishes the CLI with npm provenance once every test job passes.
+The shared release job doesn't check that the release pull request's merge commit is the tested
+commit or an ancestor of it.
 [Recover a release blocked by a workflow change](#recover-a-release-blocked-by-a-workflow-change)
 covers a tag that GitHub refuses. This runbook covers only the steps the workflow leaves to a
-maintainer: the one-time setup before the first automated release, merging each release pull
-request, and the recoveries a failed release needs. [The CLI](../architecture/output/cli.md) covers
-what the published package holds.
+maintainer: the one-time setup before the first automated release, merging a release pull request
+that the release job left open, and the recoveries a failed release needs.
+[The CLI](../architecture/output/cli.md) covers what the published package holds.
 
 ## One-time setup
 
@@ -55,7 +56,9 @@ goes out from a maintainer's machine, and CI publishes every later one.
 
 ## Merge a release pull request
 
-Nothing merges a release pull request on its own, so each release waits for a maintainer.
+The release job leaves a release pull request open when one of its checks fails, when GitHub reports
+it unmergeable, or when the repo has no release App. Each later push to `main` tries the merge
+again. To release without waiting for that push, merge the pull request yourself:
 
 1. Find the open pull request from the `release-please--branches--main--components--@noslop/cli`
    branch. Its title holds the next version, and its changes bump the version and update the
