@@ -58,8 +58,8 @@ goes out from a maintainer's machine, and CI publishes every later one.
 ## Merge a release pull request
 
 The release job leaves a release pull request open when one of its checks fails or GitHub reports it
-unmergeable, and the release job of each later push to `main` tries the merge again. With no release
-App, the job never merges it. To release such a pull request, merge it yourself:
+unmergeable, and the next push to `main` whose run passes its tests tries the merge again. With no
+release App, the job never merges it. To release such a pull request, merge it yourself:
 
 1. Find the open pull request from the `release-please--branches--main--components--@noslop/cli`
    branch. Its title holds the next version, and its changes bump the version and update the
@@ -93,8 +93,8 @@ Rerun the `Main` run of the merge commit to publish the version.
 
 The release App's token has no Workflows permission, so GitHub refuses it a tag on a merge commit
 that a change to `.github/workflows/` has left behind the head of `main`. release-please then fails
-to tag, with `Resource not accessible by integration`. It fails on every later run until you tag the
-release with your own token, which holds the workflow scope:
+to tag, with a permission error such as `Resource not accessible by integration`. It fails on every
+later run until you tag the release with your own token, which holds the workflow scope:
 
 1. Read the merge commit of the release pull request:
 
