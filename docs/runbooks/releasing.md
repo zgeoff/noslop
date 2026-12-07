@@ -56,9 +56,9 @@ goes out from a maintainer's machine, and CI publishes every later one.
 
 ## Merge a release pull request
 
-The release job leaves a release pull request open when one of its checks fails, when GitHub reports
-it unmergeable, or when the repo has no release App. Each later push to `main` tries the merge
-again. To release without waiting for that push, merge the pull request yourself:
+The release job leaves a release pull request open when one of its checks fails or GitHub reports it
+unmergeable, and each later push to `main` tries the merge again. With no release App, the job never
+merges it. To release such a pull request, merge it yourself:
 
 1. Find the open pull request from the `release-please--branches--main--components--@noslop/cli`
    branch. Its title holds the next version, and its changes bump the version and update the
