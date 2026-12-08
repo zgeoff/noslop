@@ -44,8 +44,8 @@ jobs:
   # A release takes two runs of the release job, through the shared release-please job in
   # zgeoff/tools (docs/runbooks/releasing.md):
   # - after a releasable commit lands on main, release-please opens or updates the release PR, and
-  #   the shared job's sync command repairs its lockfile and formatting. A maintainer merges the PR
-  #   by hand, so merge stays off.
+  #   the shared job's sync command repairs its lockfile and formatting. The job then merges the PR
+  #   once every check on its head passes.
   # - the first passed run after that merge tags the release, and the publish job ships the CLI to
   #   npm.
   release:
@@ -63,7 +63,8 @@ jobs:
     uses: zgeoff/tools/.github/workflows/release-please.yml@c0ba1809021da352702df7f5c5949e22b11e15ce # main
     with:
       app-id: ${{ vars.RELEASE_APP_ID }}
-      merge: false
+      # below 1.0 a breaking change is a minor bump, so no release waits to batch several
+      merge: true
       # release-please names the branch after the root package's component
       release-branch: release-please--branches--main--components--@noslop/cli
     secrets:
@@ -106,9 +107,10 @@ jobs:
           if-no-files-found: error
 
   # Publishes the tarball that pack built from the commit this run tested, when npm lacks its
-  # version, through the shared publish workflow, whose job holds the OIDC token in the release
-  # environment and installs nothing. A failed publish fails the run, and the next passed push run
-  # tries again. queue: max keeps every waiting publish; the default replaces a waiting one.
+  # version and the version's tag points at that commit, through the shared publish workflow, whose
+  # job holds the OIDC token in the release environment and installs nothing. A failed publish
+  # fails the run: rerun its failed jobs. queue: max keeps every waiting publish; the default
+  # replaces a waiting one.
   publish:
     needs: [release, pack]
     if: >-
