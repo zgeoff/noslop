@@ -3,6 +3,16 @@
 noslop reviews pull requests that coding agents write. Find the decision records in
 `docs/decisions/` and the description of the code as built in `docs/architecture/`.
 
+## Vision
+
+Aim every design, build and review decision at these goals:
+
+- noslop is an AI code review that anyone can run on their own repo, with their own rules.
+- noslop aims for an effective, usable review, even when a more powerful one is possible.
+- Findings are rarely wrong, even when that means fewer of them.
+- A review is pleasant for a person to read and easy for an agent to act on.
+- noslop is cheap and fast to experiment with and tune.
+
 ## Required reading
 
 The rules a task needs are not repeated here. Load the skill for the work before starting it, from
