@@ -17,17 +17,17 @@
     ],
     "catalog": {
       "@faker-js/faker": "10.6.0",
-      "@logtape/logtape": "2.4.2",
-      "@msw/data": "1.1.8",
-      "@mswjs/interceptors": "0.45.11",
-      "@octokit/app": "16.1.4",
+      "@logtape/logtape": "2.4.3",
+      "@msw/data": "1.1.9",
+      "@mswjs/interceptors": "0.45.15",
+      "@octokit/app": "16.1.5",
       "@octokit/core": "7.0.8",
       "@octokit/types": "18.0.0",
       "@zgeoff/testing": "0.5.5",
-      "gunshi": "1.0.0-rc.4",
-      "kysely": "0.29.8",
-      "msw": "3.0.4",
-      "oxc-parser": "0.160.0",
+      "gunshi": "1.0.0-rc.13",
+      "kysely": "0.29.9",
+      "msw": "3.0.9",
+      "oxc-parser": "0.161.0",
       "ts-pattern": "5.9.2",
       "zod": "4.6.7"
     }
@@ -54,12 +54,12 @@
     "check:package-types": "bun scripts/run-package-types-check.ts"
   },
   "devDependencies": {
-    "@commitlint/cli": "21.2.4",
+    "@commitlint/cli": "21.3.0",
     "@noslop/contract": "workspace:*",
     "@noslop/runner": "workspace:*",
     "@stylistic/eslint-plugin": "5.10.0",
-    "@tsconfig/strictest": "2.0.8",
-    "@types/bun": "1.4.4",
+    "@tsconfig/strictest": "2.0.9",
+    "@types/bun": "1.4.5",
     "@zgeoff/agent-hooks": "0.3.19",
     "@zgeoff/bun-test-extended": "0.2.4",
     "@zgeoff/chex": "0.10.0",
@@ -68,21 +68,21 @@
     "@zgeoff/oxlint-config": "0.15.5",
     "@zgeoff/rig": "0.3.3",
     "@zgeoff/testing": "catalog:",
-    "knip": "6.44.1",
-    "lefthook": "2.2.2",
-    "oxfmt": "0.77.0",
-    "oxlint": "1.92.0",
-    "tsdown": "0.23.5",
+    "knip": "6.51.1",
+    "lefthook": "2.3.1",
+    "oxfmt": "0.81.0",
+    "oxlint": "1.96.0",
+    "tsdown": "0.23.8",
     "tsrs": "0.25.0-ts7.1.0-beta",
-    "turbo": "2.11.10",
+    "turbo": "2.11.13",
     "typescript": "7.0.2",
     "zod": "catalog:"
   },
   "overrides": {
-    "rolldown-plugin-dts": "0.30.0"
+    "rolldown-plugin-dts": "0.30.4"
   },
   "engines": {
     "node": ">=24"
   },
-  "packageManager": "bun@1.4.4"
+  "packageManager": "bun@1.4.5"
 }
