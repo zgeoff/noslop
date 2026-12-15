@@ -47,8 +47,16 @@ export interface CLIPackageManifest {
   peerDependencies: Record<string, string>;
 }
 
-export async function writeCLIPackage(outDir: string): Promise<CLIPackageManifest> {
-  const bunVersion = await Bun.file(join(REPO_DIR, '.bun-version')).text();
+// The declarations take about 300 MiB however few entries they cover, so a test of the rest of the
+// package passes a stand-in. The package-types check packs the real declarations and compiles
+// against them.
+type DeclarationWriter = (outDir: string, entryNames: readonly string[]) => Promise<void>;
+
+export async function writeCLIPackage(
+  outDir: string,
+  writeDeclarationFiles: DeclarationWriter = writeDeclarations,
+): Promise<CLIPackageManifest> {
+  const manifest = await readCLIManifest();
 
   const entryNames = Object.values(LIBRARY_ENTRIES).filter(
     (name) => ALIAS_ENTRIES[name] === undefined,
@@ -72,10 +80,21 @@ export async function writeCLIPackage(outDir: string): Promise<CLIPackageManifes
     external: [...EXTERNAL, ...LIBRARY_EXTERNAL],
   });
 
-  await writeDeclarations(outDir, entryNames);
+  await writeDeclarationFiles(outDir, entryNames);
   await writeAliasEntries(outDir);
 
-  const manifest: CLIPackageManifest = {
+  await Bun.write(join(outDir, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`);
+
+  await cp(join(REPO_DIR, 'README.md'), join(outDir, 'README.md'));
+  await cp(join(REPO_DIR, 'LICENSE'), join(outDir, 'LICENSE'));
+
+  return manifest;
+}
+
+export async function readCLIManifest(): Promise<CLIPackageManifest> {
+  const bunVersion = await Bun.file(join(REPO_DIR, '.bun-version')).text();
+
+  return {
     name: cliPackage.name,
     version: cliPackage.version,
     description: rootPackage.description,
@@ -98,13 +117,6 @@ export async function writeCLIPackage(outDir: string): Promise<CLIPackageManifes
     ),
     peerDependencies: { zod: ZOD_PEER_RANGE },
   };
-
-  await Bun.write(join(outDir, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`);
-
-  await cp(join(REPO_DIR, 'README.md'), join(outDir, 'README.md'));
-  await cp(join(REPO_DIR, 'LICENSE'), join(outDir, 'LICENSE'));
-
-  return manifest;
 }
 
 async function writeDeclarations(outDir: string, entryNames: readonly string[]): Promise<void> {

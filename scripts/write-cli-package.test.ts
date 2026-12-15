@@ -4,19 +4,26 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readTempPrefix } from '@noslop/runner';
 import rootPackage from '../package.json' with { type: 'json' };
-import { writeCLIPackage } from './write-cli-package';
+import { readCLIManifest, writeCLIPackage } from './write-cli-package';
 
 async function setupTest() {
   const directory = await mkdtemp(join(tmpdir(), `${readTempPrefix()}noslop-cli-package-`));
 
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
 
-  return { directory };
+  // The real declarations take about 300 MiB to build, over the unit lane's memory cap, and the
+  // package-types check compiles a project against them.
+  const writeEmptyDeclarations = async (outDir: string, entryNames: readonly string[]) => {
+    expect(outDir).toBe(directory);
+
+    await Promise.all(entryNames.map((name) => Bun.write(join(directory, `${name}.d.ts`), '')));
+  };
+
+  return { directory, writeEmptyDeclarations };
 }
 
 test('it builds a manifest that names the bundle, the subpath exports and no workspace dependency', async () => {
-  const ctx = await setupTest();
-  const manifest = await writeCLIPackage(ctx.directory);
+  const manifest = await readCLIManifest();
 
   expect(manifest).toMatchObject({
     name: '@noslop/cli',
@@ -39,8 +46,7 @@ test('it builds a manifest that names the bundle, the subpath exports and no wor
 });
 
 test('it pins the native parser at its catalog version and takes zod as a peer from a fixed floor', async () => {
-  const ctx = await setupTest();
-  const manifest = await writeCLIPackage(ctx.directory);
+  const manifest = await readCLIManifest();
 
   expect({
     dependencies: manifest.dependencies,
@@ -54,7 +60,7 @@ test('it pins the native parser at its catalog version and takes zod as a peer f
 test('it writes the bundles, their declarations, the manifest, the README and the LICENSE', async () => {
   const ctx = await setupTest();
 
-  await writeCLIPackage(ctx.directory);
+  await writeCLIPackage(ctx.directory, ctx.writeEmptyDeclarations);
 
   const files = await readdir(ctx.directory);
 
@@ -85,7 +91,7 @@ test('it writes the bundles, their declarations, the manifest, the README and th
 test('it bundles the lens prompts and leaves the native parser to npm', async () => {
   const ctx = await setupTest();
 
-  await writeCLIPackage(ctx.directory);
+  await writeCLIPackage(ctx.directory, ctx.writeEmptyDeclarations);
 
   const bundle = await Bun.file(join(ctx.directory, 'cli.js')).text();
 
