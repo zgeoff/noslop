@@ -94,6 +94,29 @@ export const githubCollections = {
     }),
   }),
 
+  // GitHub starts a thread with each review comment that replies to none, and the thread's first
+  // comment is that one.
+  reviewThreads: new Collection({
+    schema: z.object({
+      id: z.string().default(() => `PRRT_${faker.string.alphanumeric(16)}`),
+      owner: z.string().default('example'),
+      repo: z.string().default('app'),
+      number: z.int().default(1),
+      rootCommentID: z.int(),
+      isResolved: z.boolean().default(false),
+    }),
+  }),
+
+  // GitHub refuses a GraphQL mutation that the token lacks a permission for, such as
+  // resolveReviewThread without Contents write.
+  graphQLRefusals: new Collection({
+    schema: z.object({
+      mutation: z.string(),
+      type: z.string().default('FORBIDDEN'),
+      message: z.string().default('Resource not accessible by integration'),
+    }),
+  }),
+
   issueComments: new Collection({
     schema: z.object({
       id: z.int().default(() => faker.number.int({ min: 1, max: 2 ** 31 })),

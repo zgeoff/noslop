@@ -80,7 +80,13 @@ it posts anything.
 5. It edits the comment of each finding whose fix the review confirms: it strikes the heading
    through, names the commit the answer gives or the head for a bare `fixed`, and collapses the
    comment as posted under them, with the marker kept byte for byte. When a later review no longer
-   confirms the fix, the reporter restores the comment as posted.
+   confirms the fix, the reporter restores the comment as posted. The reporter resolves the review
+   thread of each struck comment that the App started, on every review, so a repo that requires
+   resolved threads before a merge accepts a confirmed fix. When it restores a comment, it
+   unresolves that thread. It leaves alone every thread a person started, even one that quotes a
+   finding's marker. GitHub refuses the resolve from an App without the Contents write permission.
+   The reporter then logs a warning, leaves the thread open, and goes on to the summary and the
+   check.
 6. It writes the summary comment, which it creates on the first review and edits in place after
    that. The summary opens with the count of the findings this review reports and a risk level: high
    with any P1 or risk-class finding, medium with any P2, and low otherwise. A review with a failed
