@@ -23,7 +23,7 @@
       "@octokit/app": "16.1.5",
       "@octokit/core": "7.0.8",
       "@octokit/types": "18.0.0",
-      "@zgeoff/testing": "0.5.7",
+      "@zgeoff/testing": "0.5.8",
       "gunshi": "1.0.0-rc.13",
       "kysely": "0.29.9",
       "msw": "3.0.10",
@@ -71,15 +71,12 @@
     "knip": "6.53.0",
     "lefthook": "2.3.2",
     "oxfmt": "0.82.0",
-    "oxlint": "1.97.0",
+    "oxlint": "1.92.0",
     "tsdown": "0.23.8",
     "tsrs": "0.25.0-ts7.1.0-beta",
     "turbo": "2.11.14",
     "typescript": "7.0.2",
     "zod": "catalog:"
-  },
-  "overrides": {
-    "rolldown-plugin-dts": "0.30.4"
   },
   "engines": {
     "node": ">=24"
