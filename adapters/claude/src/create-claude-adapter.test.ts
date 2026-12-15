@@ -138,6 +138,20 @@ test.each([
     expected: 'claude-opus-5-5',
   },
   {
+    case: 'the reported model that read most of its input from the cache',
+    model: 'opus',
+    modelUsage: {
+      'claude-haiku-5-5': { inputTokens: 500, outputTokens: 20 },
+      'claude-opus-5-5': {
+        inputTokens: 3,
+        cacheReadInputTokens: 9000,
+        cacheCreationInputTokens: 400,
+        outputTokens: 60,
+      },
+    },
+    expected: 'claude-opus-5-5',
+  },
+  {
     case: 'the first reported model when no model reports its tokens',
     model: null,
     modelUsage: { 'claude-sonnet-5-5': {}, 'claude-haiku-5-5': { costUSD: 0.01 } },

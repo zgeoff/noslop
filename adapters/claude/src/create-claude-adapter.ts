@@ -143,11 +143,26 @@ function pickReportedModel(modelUsage: Record<string, unknown>): string | null {
 
 const modelTokensSchema = z.looseObject({
   inputTokens: z.number().optional(),
+  cacheReadInputTokens: z.number().optional(),
+  cacheCreationInputTokens: z.number().optional(),
   outputTokens: z.number().optional(),
 });
 
+// Claude Code counts the cached input of a model apart from its new input, and a call's main model
+// reads most of its prompt from the cache
 function countModelTokens(usage: unknown): number {
   const parsed = modelTokensSchema.safeParse(usage);
 
-  return parsed.success ? (parsed.data.inputTokens ?? 0) + (parsed.data.outputTokens ?? 0) : 0;
+  if (!parsed.success) {
+    return 0;
+  }
+
+  const tokens = parsed.data;
+
+  return (
+    (tokens.inputTokens ?? 0) +
+    (tokens.cacheReadInputTokens ?? 0) +
+    (tokens.cacheCreationInputTokens ?? 0) +
+    (tokens.outputTokens ?? 0)
+  );
 }

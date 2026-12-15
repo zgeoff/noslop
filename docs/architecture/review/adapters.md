@@ -26,8 +26,8 @@ duration and the CLI's exit status.
 Each adapter records the model that ran from what the CLI reports, so a model the config names by an
 alias, such as `opus`, still records a model ID that a price list holds:
 
-- The Claude adapter takes the model in Claude Code's model use with the most input and output
-  tokens. When Claude Code reports none, it takes the model the call names.
+- The Claude adapter takes the model in Claude Code's model use with the most tokens, cached input
+  included. When Claude Code reports none, it takes the model the call names.
 - The Codex adapter takes the model that a Codex JSON event names. When no event names one, it takes
   the model the call names, then the model of the profile that the user's Codex config chooses, then
   that config's own model.
