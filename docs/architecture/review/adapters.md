@@ -23,19 +23,19 @@ A call request holds the prompt, the output schema, the effort, the model, the w
 the timeout. A call result holds the parsed output, the model that ran, the token counts, the
 duration and the CLI's exit status.
 
-Each adapter records the model that ran from what the CLI reports, so a model the config names by an
-alias, such as `opus`, still records a model ID that a price list holds:
+Each adapter records the model that ran from what the CLI reports, so when the config names a model
+by an alias, such as `opus`, the adapter still records a model ID that a price list holds:
 
-- The Claude adapter takes the model in Claude Code's model use with the most tokens, cached input
-  included. When Claude Code reports none, it takes the model the call names.
+- The Claude adapter takes the model with the most tokens, cached input included, from the per-model
+  usage that Claude Code reports. When Claude Code reports none, it takes the model the call names.
 - The Codex adapter takes the model that a Codex JSON event names. When no event names one, it takes
   the model the call names, then the model the user's Codex config names.
 
 The model is null when none of these names one, because Codex then runs its built-in default, which
 noslop cannot see. When the Codex adapter falls back to the configs, it records null if the repo's
-own `.codex/config.toml` names another model than the user's config. Codex runs that repo model when
-the user trusts the repo, and noslop cannot see that trust. A model that an event or the call names
-wins over both configs.
+own `.codex/config.toml` names a different model from the user's config. Codex runs that repo model
+when the user trusts the repo, and noslop cannot see that trust. A model that an event or the call
+names wins over both configs.
 
 A call counts its tokens 4 ways: the new input, the input read from the provider's prompt cache, the
 part of the new input written to that cache, and the output. New input is every input token the

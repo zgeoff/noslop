@@ -89,11 +89,11 @@ passes.
    - Leave its webhook off, because noslop acts only when a command runs.
    - Give it repository permissions for what it does: read contents, write pull requests, write
      issues, write checks, and read metadata.
-   - To let noslop resolve its own review thread when it confirms a fix, give it write contents in
-     place of read contents. GitHub requires that permission for the resolve. Write contents also
-     lets the App push to the repo, so decide whether you grant it. Without it, noslop leaves those
-     threads open and logs a warning, and a repo that requires resolved threads before a merge waits
-     for a person to resolve them.
+   - To let noslop resolve the review threads it started when it confirms a fix, give the App write
+     contents in place of read contents. GitHub requires that permission for the resolve. With write
+     contents, the App can also push to the repo, so decide whether you grant it. Without it, noslop
+     leaves those threads open and logs a warning. In a repo that requires resolved threads before a
+     merge, a person then has to resolve them before the pull request merges.
 2. Generate a private key for the App, and note the App's ID.
 3. Install the App on the repo, and note the installation ID from the installation's settings URL.
 4. On the machine or runner that reviews, [install the CLI](#install-the-cli), and give it `git` and
