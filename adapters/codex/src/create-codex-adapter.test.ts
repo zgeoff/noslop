@@ -396,28 +396,39 @@ test.each([
   {
     case: 'the config model when the call names none',
     config: 'model = "gpt-6-codex"\n',
+    repoConfig: '',
     stdout: '{"type":"thread.started"}\n',
     model: null,
     expected: 'gpt-6-codex',
   },
   {
-    case: "the chosen profile's model over the config model",
-    config: 'model = "gpt-6-codex"\nprofile = "deep"\n\n[profiles.deep]\nmodel = "gpt-6-pro"\n',
-    stdout: '{"type":"thread.started"}\n',
-    model: null,
-    expected: 'gpt-6-pro',
-  },
-  {
-    case: 'the config model when the chosen profile names none',
-    config:
-      'model = "gpt-6-codex"\nprofile = "deep"\n\n[profiles.deep]\napproval_policy = "never"\n',
+    case: 'the config model when the repo config names the same model',
+    config: 'model = "gpt-6-codex"\n',
+    repoConfig: 'model = "gpt-6-codex"\n',
     stdout: '{"type":"thread.started"}\n',
     model: null,
     expected: 'gpt-6-codex',
+  },
+  {
+    case: 'no model when the repo config names another model',
+    config: 'model = "gpt-6-codex"\n',
+    repoConfig: 'model = "gpt-6-pro"\n',
+    stdout: '{"type":"thread.started"}\n',
+    model: null,
+    expected: null,
+  },
+  {
+    case: 'the model of the call over a model the repo config names',
+    config: 'model = "gpt-6-codex"\n',
+    repoConfig: 'model = "gpt-6-pro"\n',
+    stdout: '{"type":"thread.started"}\n',
+    model: 'gpt-6-mini',
+    expected: 'gpt-6-mini',
   },
   {
     case: 'the model of the call over the config model',
     config: 'model = "gpt-6-codex"\n',
+    repoConfig: '',
     stdout: '{"type":"thread.started"}\n',
     model: 'gpt-6-mini',
     expected: 'gpt-6-mini',
@@ -425,6 +436,7 @@ test.each([
   {
     case: 'the model codex reports over the model of the call',
     config: 'model = "gpt-6-codex"\n',
+    repoConfig: '',
     stdout: '{"type":"thread.started","model":"gpt-6-codex-max"}\n',
     model: 'gpt-6-mini',
     expected: 'gpt-6-codex-max',
@@ -432,6 +444,7 @@ test.each([
   {
     case: 'the model codex reports on a finished turn',
     config: '',
+    repoConfig: '',
     stdout: '{"type":"thread.started"}\n{"type":"turn.completed","model":"gpt-6-codex-max"}\n',
     model: null,
     expected: 'gpt-6-codex-max',
@@ -439,6 +452,7 @@ test.each([
   {
     case: 'no model when nothing names one',
     config: 'developer_instructions = "Be brief."\n',
+    repoConfig: '',
     stdout: '{"type":"thread.started"}\n',
     model: null,
     expected: null,
@@ -447,6 +461,7 @@ test.each([
   const ctx = await setupTest();
 
   await Bun.write(join(ctx.directory, 'codex-home', 'config.toml'), row.config);
+  await Bun.write(join(ctx.directory, 'repo', '.codex', 'config.toml'), row.repoConfig);
 
   const stub = createStubModelCLI(ctx.directory, {
     outputFlag: '-o',
@@ -471,7 +486,7 @@ test.each([
       outputSchema: buildCallOutputSchema(['correctness']),
       effort: 'medium',
       model: row.model,
-      cwd: ctx.directory,
+      cwd: join(ctx.directory, 'repo'),
       timeoutMs: 10_000,
     },
     { tempDir: ctx.directory, logger: ctx.logger },
@@ -480,12 +495,12 @@ test.each([
   expect(result.model).toBe(row.expected);
 });
 
-test('it still turns off the MCP servers of a config whose model keys have another shape', async () => {
+test('it still turns off the MCP servers of a config whose model key has another shape', async () => {
   const ctx = await setupTest();
 
   await Bun.write(
     join(ctx.directory, 'codex-home', 'config.toml'),
-    'model = 5\nprofile = ["deep"]\nprofiles = "deep"\n\n[mcp_servers.notes]\ncommand = "notes-server"\n',
+    'model = 5\n\n[mcp_servers.notes]\ncommand = "notes-server"\n',
   );
 
   const stub = createStubModelCLI(ctx.directory, {

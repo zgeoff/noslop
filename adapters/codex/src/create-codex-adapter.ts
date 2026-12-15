@@ -154,7 +154,8 @@ async function runCodexCall<Output>(
 
   return {
     output,
-    model: findReportedModel(result.stdout) ?? call.model ?? findConfigModel(userConfig),
+    model:
+      findReportedModel(result.stdout) ?? call.model ?? findConfigModel(userConfig, repoConfig),
     tokens: countCodexTokens(result.stdout),
     durationMs: result.durationMs,
     exitCode: result.exitCode,
@@ -207,23 +208,12 @@ function findReportedModel(stdout: string): string | null {
 
 const modelKeySchema = z.looseObject({ model: z.string() });
 
-const profileKeysSchema = z.looseObject({
-  profile: z.string(),
-  profiles: z.record(z.string(), z.unknown()),
-});
+// with no model named for the call, Codex runs the user's config model, unless it trusts the repo,
+// whose own config can then name another; noslop cannot see that trust, so it records no model
+function findConfigModel(userConfig: object, repoConfig: object): string | null {
+  const user = modelKeySchema.safeParse(userConfig);
+  const repo = modelKeySchema.safeParse(repoConfig);
+  const model = user.success ? user.data.model : null;
 
-// with no model named for the call, Codex runs the model of the config's chosen profile, or else the
-// config's own model; each key is read on its own, so a key in another shape never drops the MCP
-// servers that noslop turns off
-function findConfigModel(config: object): string | null {
-  const keys = profileKeysSchema.safeParse(config);
-  const chosen: unknown = keys.success ? keys.data.profiles[keys.data.profile] : undefined;
-  const profile = modelKeySchema.safeParse(chosen);
-  const own = modelKeySchema.safeParse(config);
-
-  if (profile.success) {
-    return profile.data.model;
-  }
-
-  return own.success ? own.data.model : null;
+  return repo.success && repo.data.model !== model ? null : model;
 }

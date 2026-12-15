@@ -29,11 +29,12 @@ alias, such as `opus`, still records a model ID that a price list holds:
 - The Claude adapter takes the model in Claude Code's model use with the most tokens, cached input
   included. When Claude Code reports none, it takes the model the call names.
 - The Codex adapter takes the model that a Codex JSON event names. When no event names one, it takes
-  the model the call names, then the model of the profile that the user's Codex config chooses, then
-  that config's own model.
+  the model the call names, then the model the user's Codex config names.
 
-The model is null only when none of these names one. Codex then runs its built-in default, which
-noslop cannot see.
+The model is null when none of these names one, because Codex then runs its built-in default, which
+noslop cannot see. The Codex adapter also records null when the repo's own `.codex/config.toml`
+names another model than the user's config. Codex runs that repo model when the user trusts the
+repo, and noslop cannot see that trust.
 
 A call counts its tokens 4 ways: the new input, the input read from the provider's prompt cache, the
 part of the new input written to that cache, and the output. New input is every input token the
