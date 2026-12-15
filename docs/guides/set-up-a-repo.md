@@ -119,7 +119,8 @@ passes.
 7. Have your automation run that command on each push to the pull request. Each review covers only
    the commits since the last one.
 8. Have it run `noslop check --pr <number> --repo <owner/name>`, started the same way, after each
-   reply to a finding, so the check run updates with the new answers and no new review.
+   reply to a finding, so the check run updates with the new answers and no new review. A `fixed`
+   reply stays open until the next review, or a run with `--fixes-only`, confirms the fix.
 9. Make the `noslop` check required in the branch protection of the default branch, so a pull
    request merges only once every finding holds a valid answer.
 
