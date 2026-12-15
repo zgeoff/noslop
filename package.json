@@ -22,7 +22,7 @@
       "@mswjs/interceptors": "0.45.15",
       "@octokit/app": "16.1.5",
       "@octokit/core": "7.0.8",
-      "@octokit/types": "18.0.0",
+      "@octokit/types": "19.0.0",
       "@zgeoff/testing": "0.5.8",
       "gunshi": "1.0.0-rc.13",
       "kysely": "0.29.9",
