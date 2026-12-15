@@ -95,11 +95,12 @@ async function runClaudeCall<Output>(
   }
 
   const usage = parsed.data.usage;
-  const models = Object.keys(parsed.data.modelUsage ?? {});
 
   return {
     output: call.outputSchema.parse(parsed.data.structured_output),
-    model: call.model ?? models[0] ?? null,
+
+    // the model a call names can be an alias such as `opus`, so the full ID Claude Code reports wins
+    model: pickReportedModel(parsed.data.modelUsage ?? {}) ?? call.model,
 
     // Claude Code counts the input it wrote to the cache apart from the rest of the new input, and
     // the input it read from the cache apart from both
@@ -120,4 +121,33 @@ function parseJSON(text: string): unknown {
   } catch {
     return null;
   }
+}
+
+// Claude Code can hand part of a call to a smaller model, so the model that read and wrote the most
+// tokens is the one the call ran on
+function pickReportedModel(modelUsage: Record<string, unknown>): string | null {
+  let picked: string | null = null;
+  let pickedTokens = -1;
+
+  for (const [model, usage] of Object.entries(modelUsage)) {
+    const tokens = countModelTokens(usage);
+
+    if (tokens > pickedTokens) {
+      picked = model;
+      pickedTokens = tokens;
+    }
+  }
+
+  return picked;
+}
+
+const modelTokensSchema = z.looseObject({
+  inputTokens: z.number().optional(),
+  outputTokens: z.number().optional(),
+});
+
+function countModelTokens(usage: unknown): number {
+  const parsed = modelTokensSchema.safeParse(usage);
+
+  return parsed.success ? (parsed.data.inputTokens ?? 0) + (parsed.data.outputTokens ?? 0) : 0;
 }

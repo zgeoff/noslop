@@ -7,6 +7,7 @@ import type { Runner } from '@noslop/runner';
 import { z } from 'zod';
 import { countCodexTokens } from './count-codex-tokens';
 import { formatCodexFailure } from './format-codex-failure';
+import { parseJSONLine } from './parse-json-line';
 
 export interface CodexAdapterOptions {
   runner: Runner;
@@ -153,7 +154,7 @@ async function runCodexCall<Output>(
 
   return {
     output,
-    model: call.model,
+    model: findReportedModel(result.stdout) ?? call.model ?? findConfigModel(userConfig),
     tokens: countCodexTokens(result.stdout),
     durationMs: result.durationMs,
     exitCode: result.exitCode,
@@ -186,4 +187,43 @@ function parseTOML(text: string): unknown {
 
 function readCodexHome(options: CodexAdapterOptions): string {
   return options.codexHome ?? Bun.env['CODEX_HOME'] ?? join(homedir(), '.codex');
+}
+
+const modelEventSchema = z.looseObject({
+  type: z.enum(['thread.started', 'turn.completed']),
+  model: z.string().min(1),
+});
+
+// Codex prints one JSON event per line, and a release that names the model on the thread or a turn
+// names the model that ran, whatever the configs say
+function findReportedModel(stdout: string): string | null {
+  const models = stdout
+    .split('\n')
+    .map((line) => modelEventSchema.safeParse(parseJSONLine(line)))
+    .flatMap((event) => (event.success ? [event.data.model] : []));
+
+  return models.at(-1) ?? null;
+}
+
+const modelKeySchema = z.looseObject({ model: z.string() });
+
+const profileKeysSchema = z.looseObject({
+  profile: z.string(),
+  profiles: z.record(z.string(), z.unknown()),
+});
+
+// with no model named for the call, Codex runs the model of the config's chosen profile, or else the
+// config's own model; each key is read on its own, so a key in another shape never drops the MCP
+// servers that noslop turns off
+function findConfigModel(config: object): string | null {
+  const keys = profileKeysSchema.safeParse(config);
+  const chosen: unknown = keys.success ? keys.data.profiles[keys.data.profile] : undefined;
+  const profile = modelKeySchema.safeParse(chosen);
+  const own = modelKeySchema.safeParse(config);
+
+  if (profile.success) {
+    return profile.data.model;
+  }
+
+  return own.success ? own.data.model : null;
 }

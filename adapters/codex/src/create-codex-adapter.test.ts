@@ -392,6 +392,139 @@ test('it rejects a call with the error that codex prints as a JSON event', async
   );
 });
 
+test.each([
+  {
+    case: 'the config model when the call names none',
+    config: 'model = "gpt-6-codex"\n',
+    stdout: '{"type":"thread.started"}\n',
+    model: null,
+    expected: 'gpt-6-codex',
+  },
+  {
+    case: "the chosen profile's model over the config model",
+    config: 'model = "gpt-6-codex"\nprofile = "deep"\n\n[profiles.deep]\nmodel = "gpt-6-pro"\n',
+    stdout: '{"type":"thread.started"}\n',
+    model: null,
+    expected: 'gpt-6-pro',
+  },
+  {
+    case: 'the config model when the chosen profile names none',
+    config:
+      'model = "gpt-6-codex"\nprofile = "deep"\n\n[profiles.deep]\napproval_policy = "never"\n',
+    stdout: '{"type":"thread.started"}\n',
+    model: null,
+    expected: 'gpt-6-codex',
+  },
+  {
+    case: 'the model of the call over the config model',
+    config: 'model = "gpt-6-codex"\n',
+    stdout: '{"type":"thread.started"}\n',
+    model: 'gpt-6-mini',
+    expected: 'gpt-6-mini',
+  },
+  {
+    case: 'the model codex reports over the model of the call',
+    config: 'model = "gpt-6-codex"\n',
+    stdout: '{"type":"thread.started","model":"gpt-6-codex-max"}\n',
+    model: 'gpt-6-mini',
+    expected: 'gpt-6-codex-max',
+  },
+  {
+    case: 'the model codex reports on a finished turn',
+    config: '',
+    stdout: '{"type":"thread.started"}\n{"type":"turn.completed","model":"gpt-6-codex-max"}\n',
+    model: null,
+    expected: 'gpt-6-codex-max',
+  },
+  {
+    case: 'no model when nothing names one',
+    config: 'developer_instructions = "Be brief."\n',
+    stdout: '{"type":"thread.started"}\n',
+    model: null,
+    expected: null,
+  },
+])('it records $case', async (row) => {
+  const ctx = await setupTest();
+
+  await Bun.write(join(ctx.directory, 'codex-home', 'config.toml'), row.config);
+
+  const stub = createStubModelCLI(ctx.directory, {
+    outputFlag: '-o',
+    lastMessage: '{"findings":{"correctness":[]}}',
+    stdout: row.stdout,
+    stderr: '',
+    exitCode: 0,
+    delayMs: 0,
+  });
+
+  const adapter = createCodexAdapter({
+    runner: ctx.runner,
+    command: stub.path,
+    codexHome: join(ctx.directory, 'codex-home'),
+  });
+
+  const result = await adapter.runCall(
+    {
+      callID: 'correctness',
+      lenses: ['correctness'],
+      prompt: 'Review the change.',
+      outputSchema: buildCallOutputSchema(['correctness']),
+      effort: 'medium',
+      model: row.model,
+      cwd: ctx.directory,
+      timeoutMs: 10_000,
+    },
+    { tempDir: ctx.directory, logger: ctx.logger },
+  );
+
+  expect(result.model).toBe(row.expected);
+});
+
+test('it still turns off the MCP servers of a config whose model keys have another shape', async () => {
+  const ctx = await setupTest();
+
+  await Bun.write(
+    join(ctx.directory, 'codex-home', 'config.toml'),
+    'model = 5\nprofile = ["deep"]\nprofiles = "deep"\n\n[mcp_servers.notes]\ncommand = "notes-server"\n',
+  );
+
+  const stub = createStubModelCLI(ctx.directory, {
+    outputFlag: '-o',
+    lastMessage: '{"findings":{"correctness":[]}}',
+    stdout: '',
+    stderr: '',
+    exitCode: 0,
+    delayMs: 0,
+  });
+
+  const adapter = createCodexAdapter({
+    runner: ctx.runner,
+    command: stub.path,
+    codexHome: join(ctx.directory, 'codex-home'),
+  });
+
+  const result = await adapter.runCall(
+    {
+      callID: 'correctness',
+      lenses: ['correctness'],
+      prompt: 'Review the change.',
+      outputSchema: buildCallOutputSchema(['correctness']),
+      effort: 'medium',
+      model: null,
+      cwd: ctx.directory,
+      timeoutMs: 10_000,
+    },
+    { tempDir: ctx.directory, logger: ctx.logger },
+  );
+
+  const call = stub.readCall();
+
+  expect({ model: result.model, argv: call.argv }).toMatchObject({
+    model: null,
+    argv: expect.arrayContaining(['mcp_servers.notes.enabled=false']),
+  });
+});
+
 test('it rejects a call that runs past its timeout', async () => {
   const ctx = await setupTest();
 
