@@ -3933,6 +3933,90 @@ test('it resolves the review thread of a finding whose fix it confirms', async (
   expect(reviewThread?.isResolved).toBeTrue();
 });
 
+test('it leaves the review thread open when GitHub refuses the edit that strikes its comment through', async () => {
+  const ctx = setupTest();
+
+  await githubCollections.pullRequests.create({
+    owner: 'example',
+    repo: 'app',
+    number: 5,
+    headSha: 'c'.repeat(40),
+  });
+
+  await githubCollections.pullCommits.create({
+    owner: 'example',
+    repo: 'app',
+    number: 5,
+    sha: 'b'.repeat(40),
+  });
+
+  await githubCollections.pullCommits.create({
+    owner: 'example',
+    repo: 'app',
+    number: 5,
+    sha: 'c'.repeat(40),
+    files: ['src/a.ts'],
+  });
+
+  await githubCollections.pullFiles.create({
+    owner: 'example',
+    repo: 'app',
+    number: 5,
+    path: 'src/a.ts',
+    lines: [1],
+  });
+
+  await ctx.reporter.report(
+    buildMockReviewResult({
+      pullRequest: { owner: 'example', repo: 'app', number: 5 },
+      head: 'b'.repeat(40),
+      findings: [buildMockFinding({ id: '1111111111111111' })],
+    }),
+    { logger: ctx.logger, options: {} },
+  );
+
+  const [thread] = githubCollections.reviewComments.all();
+
+  await githubCollections.reviewComments.create({
+    owner: 'example',
+    repo: 'app',
+    number: 5,
+    body: `fixed ${'c'.repeat(7)}`,
+    authorLogin: 'dev',
+    inReplyToID: thread?.id ?? null,
+  });
+
+  githubNetwork.use(
+    http.patch(
+      `${GITHUB_API_URL}/repos/:owner/:repo/pulls/comments/:commentID`,
+      () => new HttpResponse(null, { status: 422 }),
+      { once: true },
+    ),
+  );
+
+  const result = buildMockReviewResult({
+    pullRequest: { owner: 'example', repo: 'app', number: 5 },
+    base: 'b'.repeat(40),
+    head: 'c'.repeat(40),
+    findings: [],
+    fixChecks: [
+      { findingID: '1111111111111111', fixed: true, reason: 'The total counts every item.' },
+    ],
+  });
+
+  const report = ctx.reporter.report(result, { logger: ctx.logger, options: {} });
+
+  const settled = await Promise.allSettled([report]);
+
+  expect(settled).toStrictEqual([{ status: 'rejected', reason: expect.any(Error) }]);
+
+  const reviewThread = githubCollections.reviewThreads.findFirst((query) =>
+    query.where({ rootCommentID: thread?.id ?? -1 }),
+  );
+
+  expect(reviewThread?.isResolved).toBeFalse();
+});
+
 test('it leaves open the review thread of a finding answered fixed whose fix the fix call rejects', async () => {
   const ctx = setupTest();
 

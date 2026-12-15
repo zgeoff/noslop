@@ -82,7 +82,8 @@ it posts anything.
    comment as posted under them, with the marker kept byte for byte. When a later review no longer
    confirms the fix, the reporter restores the comment as posted. The reporter resolves the review
    thread of each struck comment that the App started, on every review, so a repo that requires
-   resolved threads before a merge accepts a confirmed fix. When it restores a comment, it
+   resolved threads before a merge accepts a confirmed fix. It resolves a thread only after the edit
+   that strikes its comment, so a failed edit leaves the thread open. When it restores a comment, it
    unresolves that thread first. When GitHub fails the unresolve for any reason but a refused
    permission, the reporter keeps the comment struck, so the next review tries the restore again. It
    leaves alone every thread a person started, even one that quotes a finding's marker. GitHub

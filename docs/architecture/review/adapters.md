@@ -32,9 +32,10 @@ alias, such as `opus`, still records a model ID that a price list holds:
   the model the call names, then the model the user's Codex config names.
 
 The model is null when none of these names one, because Codex then runs its built-in default, which
-noslop cannot see. The Codex adapter also records null when the repo's own `.codex/config.toml`
-names another model than the user's config. Codex runs that repo model when the user trusts the
-repo, and noslop cannot see that trust.
+noslop cannot see. When the Codex adapter falls back to the configs, it records null if the repo's
+own `.codex/config.toml` names another model than the user's config. Codex runs that repo model when
+the user trusts the repo, and noslop cannot see that trust. A model that an event or the call names
+wins over both configs.
 
 A call counts its tokens 4 ways: the new input, the input read from the provider's prompt cache, the
 part of the new input written to that cache, and the output. New input is every input token the

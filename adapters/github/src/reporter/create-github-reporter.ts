@@ -27,6 +27,7 @@ import type { FindingThread, PullRequestState } from '../pull-request/read-pull-
 import { readPullRequestState } from '../pull-request/read-pull-request-state';
 import { buildFixConfirmations } from './build-fix-confirmations';
 import { buildReviewedChange } from './build-reviewed-change';
+import type { FindingCommentChange } from './collect-thread-resolutions';
 import { findLensHead } from './find-lens-head';
 import { planReviewPost } from './plan-review-post';
 import type { PacedWrite } from './types';
@@ -405,22 +406,11 @@ async function updateFixedComments(
   const pr = update.pr;
   const changes = collectFindingCommentEdits(threads, confirmations);
 
-  // the thread goes first, so a restore whose reopen failed keeps its comment struck, and the next
-  // review sees the restore again
+  // a reopen goes before its restore and a resolve after its strike, so a write that fails leaves
+  // the comment in the state that makes the next review try the thread again
   const held = await updateFindingThreads(
     update,
-    changes.flatMap((change) =>
-      change.thread.source === 'review' && (change.isFixed || change.isRestored)
-        ? [
-            {
-              commentID: change.thread.commentID,
-              findingID: change.thread.marker.id,
-              isFixed: change.isFixed,
-              isRestored: change.isRestored,
-            },
-          ]
-        : [],
-    ),
+    collectThreadChanges(changes, (change) => change.isRestored),
   );
 
   for (const change of changes) {
@@ -449,6 +439,11 @@ async function updateFixedComments(
           ),
     );
   }
+
+  await updateFindingThreads(
+    update,
+    collectThreadChanges(changes, (change) => change.isFixed),
+  );
 }
 
 interface FindingCommentEdit {
@@ -480,6 +475,24 @@ function collectFindingCommentEdits(
 
     return [{ thread, body, isFixed, isRestored: !isFixed && body !== thread.body }];
   });
+}
+
+function collectThreadChanges(
+  changes: readonly FindingCommentEdit[],
+  isWanted: (change: FindingCommentEdit) => boolean,
+): FindingCommentChange[] {
+  return changes.flatMap((change) =>
+    change.thread.source === 'review' && isWanted(change)
+      ? [
+          {
+            commentID: change.thread.commentID,
+            findingID: change.thread.marker.id,
+            isFixed: change.isFixed,
+            isRestored: change.isRestored,
+          },
+        ]
+      : [],
+  );
 }
 
 function toCommentURL(pr: PullRequestRef, thread: FindingThread): string {
