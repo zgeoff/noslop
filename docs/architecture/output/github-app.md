@@ -83,11 +83,11 @@ it posts anything.
    confirms the fix, the reporter restores the comment as posted. The reporter resolves the review
    thread of each struck comment that the App started, on every review, so a repo that requires
    resolved threads before a merge accepts a confirmed fix. When it restores a comment, it
-   unresolves that thread first, and when GitHub fails the unresolve, it keeps the comment struck,
-   so the next review tries the restore again. It leaves alone every thread a person started, even
-   one that quotes a finding's marker. GitHub refuses the resolve from an App without the Contents
-   write permission. The reporter then logs a warning, leaves the thread open, and goes on to the
-   summary and the check.
+   unresolves that thread first. When GitHub fails the unresolve for any reason but a refused
+   permission, the reporter keeps the comment struck, so the next review tries the restore again. It
+   leaves alone every thread a person started, even one that quotes a finding's marker. GitHub
+   refuses the resolve from an App without the Contents write permission. The reporter then logs a
+   warning, leaves the thread open, and goes on to the summary and the check.
 6. It writes the summary comment, which it creates on the first review and edits in place after
    that. The summary opens with the count of the findings this review reports and a risk level: high
    with any P1 or risk-class finding, medium with any P2, and low otherwise. A review with a failed

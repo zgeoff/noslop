@@ -4689,6 +4689,129 @@ test('it reopens the thread of a restored comment on the next review when GitHub
   );
 
   expect(reviewThread?.isResolved).toBeFalse();
+
+  expect(githubCollections.checkRuns.all().map((run) => run.conclusion)).toStrictEqual([
+    'failure',
+    'success',
+    'failure',
+    'failure',
+  ]);
+});
+
+test('it reopens the thread of a restored comment on the next review when GitHub fails the read of the threads', async () => {
+  const ctx = setupTest();
+
+  await githubCollections.pullRequests.create({
+    owner: 'example',
+    repo: 'app',
+    number: 5,
+    headSha: 'e'.repeat(40),
+  });
+
+  await githubCollections.pullCommits.create({
+    owner: 'example',
+    repo: 'app',
+    number: 5,
+    sha: 'b'.repeat(40),
+  });
+
+  await githubCollections.pullCommits.create({
+    owner: 'example',
+    repo: 'app',
+    number: 5,
+    sha: 'c'.repeat(40),
+  });
+
+  await githubCollections.pullCommits.create({
+    owner: 'example',
+    repo: 'app',
+    number: 5,
+    sha: 'd'.repeat(40),
+  });
+
+  await githubCollections.pullCommits.create({
+    owner: 'example',
+    repo: 'app',
+    number: 5,
+    sha: 'e'.repeat(40),
+  });
+
+  await githubCollections.pullFiles.create({
+    owner: 'example',
+    repo: 'app',
+    number: 5,
+    path: 'src/a.ts',
+    lines: [1],
+  });
+
+  await ctx.reporter.report(
+    buildMockReviewResult({
+      pullRequest: { owner: 'example', repo: 'app', number: 5 },
+      head: 'b'.repeat(40),
+      findings: [buildMockFinding({ id: '1111111111111111' })],
+    }),
+    { logger: ctx.logger, options: {} },
+  );
+
+  const [thread] = githubCollections.reviewComments.all();
+
+  await githubCollections.reviewComments.create({
+    owner: 'example',
+    repo: 'app',
+    number: 5,
+    body: `fixed ${'c'.repeat(7)}`,
+    authorLogin: 'dev',
+    inReplyToID: thread?.id ?? null,
+  });
+
+  await ctx.reporter.report(
+    buildMockReviewResult({
+      pullRequest: { owner: 'example', repo: 'app', number: 5 },
+      base: 'b'.repeat(40),
+      head: 'c'.repeat(40),
+      findings: [],
+      fixChecks: [
+        { findingID: '1111111111111111', fixed: true, reason: 'The total counts every item.' },
+      ],
+    }),
+    { logger: ctx.logger, options: {} },
+  );
+
+  let isDown = true;
+
+  githubNetwork.use(
+    http.post(GITHUB_GRAPHQL_URL, () =>
+      isDown ? HttpResponse.json({ message: 'Server Error' }, { status: 502 }) : undefined,
+    ),
+  );
+
+  await ctx.reporter.report(
+    buildMockReviewResult({
+      pullRequest: { owner: 'example', repo: 'app', number: 5 },
+      base: 'c'.repeat(40),
+      head: 'd'.repeat(40),
+      findings: [buildMockFinding({ id: '1111111111111111' })],
+    }),
+    { logger: ctx.logger, options: {} },
+  );
+
+  isDown = false;
+
+  await ctx.reporter.report(
+    buildMockReviewResult({
+      pullRequest: { owner: 'example', repo: 'app', number: 5 },
+      base: 'd'.repeat(40),
+      head: 'e'.repeat(40),
+      findings: [buildMockFinding({ id: '1111111111111111' })],
+    }),
+    { logger: ctx.logger, options: {} },
+  );
+
+  const reviewThread = githubCollections.reviewThreads.findFirst((query) =>
+    query.where({ rootCommentID: thread?.id ?? -1 }),
+  );
+
+  expect(reviewThread?.isResolved).toBeFalse();
 });
 
 test('it still resolves the thread of a confirmed fix after GitHub refuses to reopen another thread', async () => {
@@ -4759,6 +4882,7 @@ test('it still resolves the thread of a confirmed fix after GitHub refuses to re
   );
 
   const [first, second] = githubCollections.reviewComments.all();
+  const posted = first?.body;
 
   await githubCollections.reviewComments.create({
     owner: 'example',
@@ -4828,6 +4952,11 @@ test('it still resolves the thread of a confirmed fix after GitHub refuses to re
     { rootCommentID: first?.id ?? -1, isResolved: true },
     { rootCommentID: second?.id ?? -1, isResolved: true },
   ]);
+
+  expect(
+    githubCollections.reviewComments.findFirst((query) => query.where({ id: first?.id ?? -1 }))
+      ?.body,
+  ).toBe(posted);
 });
 
 test('it reads no review thread for a review that confirms no fix', async () => {
