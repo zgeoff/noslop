@@ -11,7 +11,7 @@
         "@stylistic/eslint-plugin": "5.10.0",
         "@tsconfig/strictest": "2.0.8",
         "@types/bun": "1.4.4",
-        "@zgeoff/agent-hooks": "0.3.19",
+        "@zgeoff/agent-hooks": "0.3.22",
         "@zgeoff/bun-test-extended": "0.2.4",
         "@zgeoff/chex": "0.10.0",
         "@zgeoff/diet": "0.3.10",
@@ -735,7 +735,7 @@
 
     "@yuku-toolchain/win32-x64": ["@yuku-toolchain/win32-x64@0.27.0", "", { "os": "win32", "cpu": "x64" }, "sha512-7LSviI8HtHga0g7G2oT7C/SP2IoLmrg8LYPeWZkp4ljFtaWKJoTRF0Iv0cVt0dR4rehoN/+TjN4r8SoArCKvlg=="],
 
-    "@zgeoff/agent-hooks": ["@zgeoff/agent-hooks@0.3.19", "", { "bin": { "agent-hooks": "dist/cli.js" } }, "sha512-CrS/tACWiecVr1+34z3eHB9zJsznaKHlUKBEJ0u6cdjWB/thZXtdD0coJvZ9Z7XRsvzwZsNc4v88LQKhcIx/Cw=="],
+    "@zgeoff/agent-hooks": ["@zgeoff/agent-hooks@0.3.22", "", { "bin": { "agent-hooks": "dist/cli.js" } }, "sha512-XUB+zDUPdEeuf/kEFSNuszwYrdH154XTCQH1g0GfpJZmwCdnuJ1+cQbeLSveFdIZ3sc7ntJofzewBq465/9P9Q=="],
 
     "@zgeoff/bun-test-extended": ["@zgeoff/bun-test-extended@0.2.4", "", { "dependencies": { "jest-extended": "7.0.0", "jest-matcher-utils": "30.5.2" } }, "sha512-pjHhfUFSQVOG97CPobmUJ3v1xbigRe5DOD+7VDoe5IIYvAOMkctmkHznj4EKKnZSpQp0b3/jqvYuzIFrpeaZMw=="],
 
@@ -1144,8 +1144,6 @@
     "@zgeoff/format-codemod/gunshi": ["gunshi@1.0.0-rc.13", "", {}, "sha512-lwf4PoTV9eCEYOnZuL4YTG3gbmdA109u26TKNWOyRv5s/Db3vODZ7pfuxRPfRakHAzpm/eNYR7K1rUo9LCTCCw=="],
 
     "@zgeoff/rig/@zgeoff/diet": ["@zgeoff/diet@0.3.12", "", { "bin": { "diet": "diet.sh" } }, "sha512-kgCF+MNLIq1+ock47KCoMy+Kh1Qu5aes/xzK3gb1FV1CUwG+4IA6ugG24d361HYPtTF5PxXQutQe1i9L/xRH1g=="],
-
-    "@zgeoff/rig/@zgeoff/std": ["@zgeoff/std@0.8.2", "", {}, "sha512-3GwQndxinmtbsNq8VWFFYSgtcYgBtg5PjPUNw9XyZXFqpyulndaxYaGrHr36VCN92l0NtbxDDzcnCTpflDYKFQ=="],
 
     "@zgeoff/rig/gunshi": ["gunshi@1.0.0-rc.13", "", {}, "sha512-lwf4PoTV9eCEYOnZuL4YTG3gbmdA109u26TKNWOyRv5s/Db3vODZ7pfuxRPfRakHAzpm/eNYR7K1rUo9LCTCCw=="],
 
