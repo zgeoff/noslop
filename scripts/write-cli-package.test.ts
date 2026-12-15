@@ -13,7 +13,9 @@ async function setupTest() {
 
   // The real declarations take about 300 MiB to build, over the unit lane's memory cap, and the
   // package-types check compiles a project against them.
-  const writeEmptyDeclarations = async (_outDir: string, entryNames: readonly string[]) => {
+  const writeEmptyDeclarations = async (outDir: string, entryNames: readonly string[]) => {
+    expect(outDir).toBe(directory);
+
     await Promise.all(entryNames.map((name) => Bun.write(join(directory, `${name}.d.ts`), '')));
   };
 

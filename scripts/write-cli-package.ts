@@ -50,12 +50,14 @@ export interface CLIPackageManifest {
 // The declarations take about 300 MiB however few entries they cover, so a test of the rest of the
 // package passes a stand-in. The package-types check packs the real declarations and compiles
 // against them.
-export type DeclarationWriter = (outDir: string, entryNames: readonly string[]) => Promise<void>;
+type DeclarationWriter = (outDir: string, entryNames: readonly string[]) => Promise<void>;
 
 export async function writeCLIPackage(
   outDir: string,
   writeDeclarationFiles: DeclarationWriter = writeDeclarations,
 ): Promise<CLIPackageManifest> {
+  const manifest = await readCLIManifest();
+
   const entryNames = Object.values(LIBRARY_ENTRIES).filter(
     (name) => ALIAS_ENTRIES[name] === undefined,
   );
@@ -80,8 +82,6 @@ export async function writeCLIPackage(
 
   await writeDeclarationFiles(outDir, entryNames);
   await writeAliasEntries(outDir);
-
-  const manifest = await readCLIManifest();
 
   await Bun.write(join(outDir, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`);
 
