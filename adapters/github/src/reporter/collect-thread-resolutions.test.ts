@@ -8,7 +8,9 @@ test.each([
     isFixed: true,
     isRestored: false,
     isResolved: false,
-    expected: [{ threadID: 'PRRT_a', findingID: '1111111111111111', isResolved: true }],
+    expected: [
+      { threadID: 'PRRT_a', commentID: 41, findingID: '1111111111111111', isResolved: true },
+    ],
   },
   {
     outcome: 'leaves',
@@ -24,7 +26,9 @@ test.each([
     isFixed: false,
     isRestored: true,
     isResolved: true,
-    expected: [{ threadID: 'PRRT_a', findingID: '1111111111111111', isResolved: false }],
+    expected: [
+      { threadID: 'PRRT_a', commentID: 41, findingID: '1111111111111111', isResolved: false },
+    ],
   },
   {
     outcome: 'leaves',

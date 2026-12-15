@@ -4577,6 +4577,259 @@ test('it warns and still posts the summary and the check when GitHub fails the r
   ]);
 });
 
+test('it reopens the thread of a restored comment on the next review when GitHub fails the reopen', async () => {
+  const ctx = setupTest();
+
+  await githubCollections.pullRequests.create({
+    owner: 'example',
+    repo: 'app',
+    number: 5,
+    headSha: 'e'.repeat(40),
+  });
+
+  await githubCollections.pullCommits.create({
+    owner: 'example',
+    repo: 'app',
+    number: 5,
+    sha: 'b'.repeat(40),
+  });
+
+  await githubCollections.pullCommits.create({
+    owner: 'example',
+    repo: 'app',
+    number: 5,
+    sha: 'c'.repeat(40),
+  });
+
+  await githubCollections.pullCommits.create({
+    owner: 'example',
+    repo: 'app',
+    number: 5,
+    sha: 'd'.repeat(40),
+  });
+
+  await githubCollections.pullCommits.create({
+    owner: 'example',
+    repo: 'app',
+    number: 5,
+    sha: 'e'.repeat(40),
+  });
+
+  await githubCollections.pullFiles.create({
+    owner: 'example',
+    repo: 'app',
+    number: 5,
+    path: 'src/a.ts',
+    lines: [1],
+  });
+
+  await ctx.reporter.report(
+    buildMockReviewResult({
+      pullRequest: { owner: 'example', repo: 'app', number: 5 },
+      head: 'b'.repeat(40),
+      findings: [buildMockFinding({ id: '1111111111111111' })],
+    }),
+    { logger: ctx.logger, options: {} },
+  );
+
+  const [thread] = githubCollections.reviewComments.all();
+
+  await githubCollections.reviewComments.create({
+    owner: 'example',
+    repo: 'app',
+    number: 5,
+    body: `fixed ${'c'.repeat(7)}`,
+    authorLogin: 'dev',
+    inReplyToID: thread?.id ?? null,
+  });
+
+  await ctx.reporter.report(
+    buildMockReviewResult({
+      pullRequest: { owner: 'example', repo: 'app', number: 5 },
+      base: 'b'.repeat(40),
+      head: 'c'.repeat(40),
+      findings: [],
+      fixChecks: [
+        { findingID: '1111111111111111', fixed: true, reason: 'The total counts every item.' },
+      ],
+    }),
+    { logger: ctx.logger, options: {} },
+  );
+
+  await githubCollections.graphQLRefusals.create({
+    mutation: 'unresolveReviewThread',
+    type: 'INTERNAL',
+    message: 'Something went wrong while executing your query.',
+  });
+
+  await ctx.reporter.report(
+    buildMockReviewResult({
+      pullRequest: { owner: 'example', repo: 'app', number: 5 },
+      base: 'c'.repeat(40),
+      head: 'd'.repeat(40),
+      findings: [buildMockFinding({ id: '1111111111111111' })],
+    }),
+    { logger: ctx.logger, options: {} },
+  );
+
+  githubCollections.graphQLRefusals.clear();
+
+  await ctx.reporter.report(
+    buildMockReviewResult({
+      pullRequest: { owner: 'example', repo: 'app', number: 5 },
+      base: 'd'.repeat(40),
+      head: 'e'.repeat(40),
+      findings: [buildMockFinding({ id: '1111111111111111' })],
+    }),
+    { logger: ctx.logger, options: {} },
+  );
+
+  const reviewThread = githubCollections.reviewThreads.findFirst((query) =>
+    query.where({ rootCommentID: thread?.id ?? -1 }),
+  );
+
+  expect(reviewThread?.isResolved).toBeFalse();
+});
+
+test('it still resolves the thread of a confirmed fix after GitHub refuses to reopen another thread', async () => {
+  const ctx = setupTest();
+
+  await githubCollections.pullRequests.create({
+    owner: 'example',
+    repo: 'app',
+    number: 5,
+    headSha: 'd'.repeat(40),
+  });
+
+  await githubCollections.pullCommits.create({
+    owner: 'example',
+    repo: 'app',
+    number: 5,
+    sha: 'b'.repeat(40),
+  });
+
+  await githubCollections.pullCommits.create({
+    owner: 'example',
+    repo: 'app',
+    number: 5,
+    sha: 'c'.repeat(40),
+    files: ['src/a.ts'],
+  });
+
+  await githubCollections.pullCommits.create({
+    owner: 'example',
+    repo: 'app',
+    number: 5,
+    sha: 'd'.repeat(40),
+    files: ['src/b.ts'],
+  });
+
+  await githubCollections.pullFiles.create({
+    owner: 'example',
+    repo: 'app',
+    number: 5,
+    path: 'src/a.ts',
+    lines: [1],
+  });
+
+  await githubCollections.pullFiles.create({
+    owner: 'example',
+    repo: 'app',
+    number: 5,
+    path: 'src/b.ts',
+    lines: [1],
+  });
+
+  await ctx.reporter.report(
+    buildMockReviewResult({
+      pullRequest: { owner: 'example', repo: 'app', number: 5 },
+      head: 'b'.repeat(40),
+      findings: [
+        buildMockFinding({
+          id: '1111111111111111',
+          anchor: { path: 'src/a.ts', startLine: 1, endLine: 1 },
+        }),
+        buildMockFinding({
+          id: '2222222222222222',
+          anchor: { path: 'src/b.ts', startLine: 1, endLine: 1 },
+        }),
+      ],
+    }),
+    { logger: ctx.logger, options: {} },
+  );
+
+  const [first, second] = githubCollections.reviewComments.all();
+
+  await githubCollections.reviewComments.create({
+    owner: 'example',
+    repo: 'app',
+    number: 5,
+    body: `fixed ${'c'.repeat(7)}`,
+    authorLogin: 'dev',
+    inReplyToID: first?.id ?? null,
+  });
+
+  await ctx.reporter.report(
+    buildMockReviewResult({
+      pullRequest: { owner: 'example', repo: 'app', number: 5 },
+      base: 'b'.repeat(40),
+      head: 'c'.repeat(40),
+      findings: [
+        buildMockFinding({
+          id: '2222222222222222',
+          anchor: { path: 'src/b.ts', startLine: 1, endLine: 1 },
+        }),
+      ],
+      fixChecks: [
+        { findingID: '1111111111111111', fixed: true, reason: 'The total counts every item.' },
+      ],
+    }),
+    { logger: ctx.logger, options: {} },
+  );
+
+  await githubCollections.reviewComments.create({
+    owner: 'example',
+    repo: 'app',
+    number: 5,
+    body: `fixed ${'d'.repeat(7)}`,
+    authorLogin: 'dev',
+    inReplyToID: second?.id ?? null,
+  });
+
+  await githubCollections.graphQLRefusals.create({
+    mutation: 'unresolveReviewThread',
+    type: 'FORBIDDEN',
+    message: 'Resource not accessible by integration',
+  });
+
+  await ctx.reporter.report(
+    buildMockReviewResult({
+      pullRequest: { owner: 'example', repo: 'app', number: 5 },
+      base: 'c'.repeat(40),
+      head: 'd'.repeat(40),
+      findings: [
+        buildMockFinding({
+          id: '1111111111111111',
+          anchor: { path: 'src/a.ts', startLine: 1, endLine: 1 },
+        }),
+      ],
+      fixChecks: [
+        { findingID: '2222222222222222', fixed: true, reason: 'The total counts every item.' },
+      ],
+    }),
+    { logger: ctx.logger, options: {} },
+  );
+
+  const threads = githubCollections.reviewThreads
+    .all()
+    .map((thread) => ({ rootCommentID: thread.rootCommentID, isResolved: thread.isResolved }));
+
+  expect(threads).toStrictEqual([
+    { rootCommentID: first?.id ?? -1, isResolved: true },
+    { rootCommentID: second?.id ?? -1, isResolved: true },
+  ]);
+});
+
 test('it reads no review thread for a review that confirms no fix', async () => {
   const ctx = setupTest();
   const urls: string[] = [];

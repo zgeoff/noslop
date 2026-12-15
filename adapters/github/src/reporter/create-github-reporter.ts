@@ -405,10 +405,28 @@ async function updateFixedComments(
   const pr = update.pr;
   const changes = collectFindingCommentEdits(threads, confirmations);
 
+  // the thread goes first, so a restore whose reopen failed keeps its comment struck, and the next
+  // review sees the restore again
+  const held = await updateFindingThreads(
+    update,
+    changes.flatMap((change) =>
+      change.thread.source === 'review' && (change.isFixed || change.isRestored)
+        ? [
+            {
+              commentID: change.thread.commentID,
+              findingID: change.thread.marker.id,
+              isFixed: change.isFixed,
+              isRestored: change.isRestored,
+            },
+          ]
+        : [],
+    ),
+  );
+
   for (const change of changes) {
     const thread = change.thread;
 
-    if (change.body === thread.body) {
+    if (change.body === thread.body || (thread.source === 'review' && held.has(thread.commentID))) {
       continue;
     }
 
@@ -431,22 +449,6 @@ async function updateFixedComments(
           ),
     );
   }
-
-  await updateFindingThreads(
-    update,
-    changes.flatMap((change) =>
-      change.thread.source === 'review' && (change.isFixed || change.isRestored)
-        ? [
-            {
-              commentID: change.thread.commentID,
-              findingID: change.thread.marker.id,
-              isFixed: change.isFixed,
-              isRestored: change.isRestored,
-            },
-          ]
-        : [],
-    ),
-  );
 }
 
 interface FindingCommentEdit {

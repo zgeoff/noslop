@@ -4,7 +4,7 @@ import { withWriteRetry } from '../connection/with-write-retry';
 import type { ReviewThread } from '../pull-request/read-review-threads';
 import { readReviewThreads } from '../pull-request/read-review-threads';
 import { writeThreadResolution } from '../pull-request/write-thread-resolution';
-import type { FindingCommentChange } from './collect-thread-resolutions';
+import type { FindingCommentChange, ThreadResolution } from './collect-thread-resolutions';
 import { collectThreadResolutions } from './collect-thread-resolutions';
 import type { PacedWrite } from './types';
 
@@ -15,14 +15,17 @@ export interface FindingThreadUpdate {
   pr: PullRequestRef;
 }
 
-// GitHub refuses to resolve a thread for an App without the Contents write permission, and the
-// check stays the gate, so a refusal leaves the thread as it is and the post goes on
+// GitHub refuses a resolve to an App without Contents write, and the check stays the gate, so a
+// failure leaves the thread as it is; a failed reopen of a restored comment holds its restore until
+// the next review, unless GitHub refused the permission
 export async function updateFindingThreads(
   update: FindingThreadUpdate,
   comments: readonly FindingCommentChange[],
-): Promise<void> {
+): Promise<Set<number>> {
+  const held = new Set<number>();
+
   if (comments.length === 0) {
-    return;
+    return held;
   }
 
   const connection = update.connection;
@@ -35,29 +38,36 @@ export async function updateFindingThreads(
       failure: formatThreadFailure(error),
     });
 
-    return;
+    return isForbidden(error)
+      ? held
+      : new Set(comments.flatMap((comment) => (comment.isRestored ? [comment.commentID] : [])));
   }
+
+  // GitHub refuses each later call of a mutation it refused once, so the rest skip the call
+  const refusals = new Map<boolean, unknown>();
 
   for (const resolution of collectThreadResolutions(comments, threads)) {
-    try {
-      await update.write(() =>
-        withWriteRetry('resolve of a review thread', 'repeatable', connection.sleep, () =>
-          writeThreadResolution(connection.client, resolution.threadID, resolution.isResolved),
-        ),
-      );
-    } catch (error) {
-      update.logger.warn('the review thread of {id} stays {state}: {failure}', {
-        id: resolution.findingID,
-        state: resolution.isResolved ? 'open' : 'resolved',
-        failure: formatThreadFailure(error),
-      });
+    const refusal = refusals.get(resolution.isResolved);
+    const failure = refusal === undefined ? await writeResolution(update, resolution) : refusal;
 
-      // a permission GitHub refused stays refused for the rest of the post
-      if (isForbidden(error)) {
-        return;
-      }
+    if (failure === null) {
+      continue;
+    }
+
+    update.logger.warn('the review thread of {id} stays {state}: {failure}', {
+      id: resolution.findingID,
+      state: resolution.isResolved ? 'open' : 'resolved',
+      failure: formatThreadFailure(failure),
+    });
+
+    if (isForbidden(failure)) {
+      refusals.set(resolution.isResolved, failure);
+    } else if (!resolution.isResolved) {
+      held.add(resolution.commentID);
     }
   }
+
+  return held;
 }
 
 function formatThreadFailure(error: unknown): string {
@@ -83,4 +93,24 @@ function isForbidden(error: unknown): boolean {
         typeof item === 'object' && item !== null && 'type' in item && item.type === 'FORBIDDEN',
     )
   );
+}
+
+// a failed write comes back as its error, so the caller decides what each failure leaves undone
+async function writeResolution(
+  update: FindingThreadUpdate,
+  resolution: ThreadResolution,
+): Promise<unknown> {
+  const connection = update.connection;
+
+  try {
+    await update.write(() =>
+      withWriteRetry('resolve of a review thread', 'repeatable', connection.sleep, () =>
+        writeThreadResolution(connection.client, resolution.threadID, resolution.isResolved),
+      ),
+    );
+
+    return null;
+  } catch (error) {
+    return error;
+  }
 }
