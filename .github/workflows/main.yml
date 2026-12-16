@@ -42,7 +42,7 @@ jobs:
   # release.
   #
   # A release takes two runs of the release job, through the shared release-please job in
-  # zgeoff/tools (docs/runbooks/releasing.md):
+  # zgeoff/tools:
   # - after a releasable commit lands on main, release-please opens or updates the release PR, and
   #   the shared job's sync command repairs its lockfile and formatting. The job then merges the PR
   #   once every check on its head passes.
