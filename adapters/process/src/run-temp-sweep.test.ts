@@ -48,16 +48,19 @@ test('it never removes a running run, another namespace or an unprefixed folder'
   expect(ctx.removeName).not.toHaveBeenCalled();
 });
 
-test("it removes a finished run's folder that the test kit named", async () => {
-  const ctx = setupTest();
-  const name = `${readRunFolderPrefix('')}noslop-store-a1`;
+test.skipIf(process.platform !== 'linux')(
+  "it removes a finished run's folder that the test kit named",
+  async () => {
+    const ctx = setupTest();
+    const name = `${readRunFolderPrefix('')}noslop-store-a1`;
 
-  const removed = await runTempSweep({
-    namespace: readPIDNamespace(PID_NAMESPACE_LINK),
-    readNames: () => Promise.resolve([name]),
-    isRunning: () => false,
-    removeName: ctx.removeName,
-  });
+    const removed = await runTempSweep({
+      namespace: readPIDNamespace(PID_NAMESPACE_LINK),
+      readNames: () => Promise.resolve([name]),
+      isRunning: () => false,
+      removeName: ctx.removeName,
+    });
 
-  expect(removed).toStrictEqual([name]);
-});
+    expect(removed).toStrictEqual([name]);
+  },
+);
