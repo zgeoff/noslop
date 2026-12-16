@@ -4,12 +4,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { configure, getLogger, reset } from '@logtape/logtape';
 import { buildCallOutputSchema } from '@noslop/contract';
-import { createRunner, readTempPrefix } from '@noslop/runner';
 import { createStubModelCLI } from '@noslop/runner/test-utils/create-stub-model-cli';
+import { createTestRunner } from '@noslop/runner/test-utils/create-test-runner';
+import { readRunFolderPrefix } from '@zgeoff/testing/fs';
 import { createClaudeAdapter } from './create-claude-adapter';
 
 async function setupTest() {
-  const directory = await mkdtemp(join(tmpdir(), `${readTempPrefix()}noslop-claude-`));
+  const directory = await mkdtemp(join(tmpdir(), `${readRunFolderPrefix('')}noslop-claude-`));
 
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
 
@@ -21,7 +22,7 @@ async function setupTest() {
 
   onTestFinished(() => reset());
 
-  return { directory, runner: createRunner(), logger: getLogger(['noslop', 'test']) };
+  return { directory, runner: createTestRunner(), logger: getLogger(['noslop', 'test']) };
 }
 
 test('it runs claude with read tools alone, the schema and the effort, and reads the output', async () => {
@@ -119,6 +120,125 @@ test('it rejects a result that claude marks as an error', async () => {
       { tempDir: ctx.directory, logger: ctx.logger },
     ),
   ).rejects.toThrowWithMessage(Error, /claude exited 1 on call security: usage limit reached/u);
+});
+
+test.each([
+  {
+    case: 'the full model ID Claude Code reports over the alias the call names',
+    model: 'sonnet',
+    modelUsage: { 'claude-sonnet-5-5': { inputTokens: 900, outputTokens: 40 } },
+    expected: 'claude-sonnet-5-5',
+  },
+  {
+    case: 'the reported model with the most input and output tokens',
+    model: 'opus',
+    modelUsage: {
+      'claude-haiku-5-5': { inputTokens: 300, outputTokens: 20 },
+      'claude-opus-5-5': { inputTokens: 1200, outputTokens: 80 },
+    },
+    expected: 'claude-opus-5-5',
+  },
+  {
+    case: 'the reported model that read most of its input from the cache',
+    model: 'opus',
+    modelUsage: {
+      'claude-haiku-5-5': { inputTokens: 500, outputTokens: 20 },
+      'claude-opus-5-5': {
+        inputTokens: 3,
+        cacheReadInputTokens: 9000,
+        cacheCreationInputTokens: 400,
+        outputTokens: 60,
+      },
+    },
+    expected: 'claude-opus-5-5',
+  },
+  {
+    case: 'the first reported model when no model reports its tokens',
+    model: null,
+    modelUsage: { 'claude-sonnet-5-5': {}, 'claude-haiku-5-5': { costUSD: 0.01 } },
+    expected: 'claude-sonnet-5-5',
+  },
+  {
+    case: 'the model the call names when Claude Code reports none',
+    model: 'claude-haiku-5-5',
+    modelUsage: {},
+    expected: 'claude-haiku-5-5',
+  },
+  {
+    case: 'no model when neither the call nor Claude Code names one',
+    model: null,
+    modelUsage: {},
+    expected: null,
+  },
+])('it records $case', async (row) => {
+  const ctx = await setupTest();
+
+  const stub = createStubModelCLI(ctx.directory, {
+    outputFlag: null,
+    lastMessage: null,
+    stdout: JSON.stringify({
+      type: 'result',
+      is_error: false,
+      structured_output: { findings: { security: [] } },
+      modelUsage: row.modelUsage,
+    }),
+    stderr: '',
+    exitCode: 0,
+    delayMs: 0,
+  });
+
+  const adapter = createClaudeAdapter({ runner: ctx.runner, command: stub.path });
+
+  const result = await adapter.runCall(
+    {
+      callID: 'security',
+      lenses: ['security'],
+      prompt: 'Review the change.',
+      outputSchema: buildCallOutputSchema(['security']),
+      effort: 'medium',
+      model: row.model,
+      cwd: ctx.directory,
+      timeoutMs: 10_000,
+    },
+    { tempDir: ctx.directory, logger: ctx.logger },
+  );
+
+  expect(result.model).toBe(row.expected);
+});
+
+test('it records the model the call names when Claude Code leaves out its model use', async () => {
+  const ctx = await setupTest();
+
+  const stub = createStubModelCLI(ctx.directory, {
+    outputFlag: null,
+    lastMessage: null,
+    stdout: JSON.stringify({
+      type: 'result',
+      is_error: false,
+      structured_output: { findings: { security: [] } },
+    }),
+    stderr: '',
+    exitCode: 0,
+    delayMs: 0,
+  });
+
+  const adapter = createClaudeAdapter({ runner: ctx.runner, command: stub.path });
+
+  const result = await adapter.runCall(
+    {
+      callID: 'security',
+      lenses: ['security'],
+      prompt: 'Review the change.',
+      outputSchema: buildCallOutputSchema(['security']),
+      effort: 'medium',
+      model: 'claude-haiku-5-5',
+      cwd: ctx.directory,
+      timeoutMs: 10_000,
+    },
+    { tempDir: ctx.directory, logger: ctx.logger },
+  );
+
+  expect(result.model).toBe('claude-haiku-5-5');
 });
 
 test('it rejects structured output that breaks the schema', async () => {

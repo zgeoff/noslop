@@ -5,11 +5,13 @@ import { join } from 'node:path';
 import { getLogger } from '@logtape/logtape';
 import { buildCallOutputSchema } from '@noslop/contract';
 import { buildStubAdapter } from '@noslop/contract/test-utils/build-stub-adapter';
-import { readTempPrefix } from '@noslop/runner';
+import { readRunFolderPrefix } from '@zgeoff/testing/fs';
 import { buildConfiguredAdapter } from './build-configured-adapter';
 
 async function setupTest() {
-  const directory = await mkdtemp(join(tmpdir(), `${readTempPrefix()}noslop-configured-adapter-`));
+  const directory = await mkdtemp(
+    join(tmpdir(), `${readRunFolderPrefix('')}noslop-configured-adapter-`),
+  );
 
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
 

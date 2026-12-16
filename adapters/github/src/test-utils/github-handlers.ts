@@ -180,6 +180,13 @@ export const githubHandlers = [
         commitID: input.commit_id,
       });
 
+      await githubCollections.reviewThreads.create({
+        owner: info.params.owner,
+        repo: info.params.repo,
+        number,
+        rootCommentID: comment.id,
+      });
+
       return HttpResponse.json(toReviewCommentData(comment), { status: 201 });
     },
   ),
@@ -207,7 +214,7 @@ export const githubHandlers = [
       });
 
       for (const comment of comments) {
-        await githubCollections.reviewComments.create({
+        const created = await githubCollections.reviewComments.create({
           owner: info.params.owner,
           repo: info.params.repo,
           number,
@@ -218,6 +225,13 @@ export const githubHandlers = [
           authorLogin: STUB_APP_LOGIN,
           authorType: 'Bot',
           commitID: input.commit_id,
+        });
+
+        await githubCollections.reviewThreads.create({
+          owner: info.params.owner,
+          repo: info.params.repo,
+          number,
+          rootCommentID: created.id,
         });
       }
 

@@ -17,10 +17,12 @@
     "@noslop/routing": "workspace:*",
     "@noslop/runner": "workspace:*",
     "@noslop/static-stage": "workspace:*",
+    "@zgeoff/std": "catalog:",
     "ts-pattern": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@noslop/config": "workspace:*"
+    "@noslop/config": "workspace:*",
+    "@zgeoff/testing": "catalog:"
   }
 }

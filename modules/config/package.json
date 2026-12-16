@@ -11,8 +11,5 @@
   },
   "dependencies": {
     "@noslop/contract": "workspace:*"
-  },
-  "devDependencies": {
-    "@noslop/runner": "workspace:*"
   }
 }

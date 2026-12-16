@@ -3,17 +3,19 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BUILT_IN_DEFAULTS } from '@noslop/config';
-import { createRunner, readTempPrefix } from '@noslop/runner';
 import { createFixtureRepo } from '@noslop/runner/test-utils/create-fixture-repo';
+import { createTestRunner } from '@noslop/runner/test-utils/create-test-runner';
+import { readRunFolderPrefix } from '@zgeoff/testing/fs';
 import { readChange } from './change/read-change';
 import { runStaticStage } from './run-static-stage';
+import { buildFakeIndexFiles } from './test-utils/build-fake-index-files';
 
 async function setupTest() {
-  const directory = await mkdtemp(join(tmpdir(), `${readTempPrefix()}noslop-static-`));
+  const directory = await mkdtemp(join(tmpdir(), `${readRunFolderPrefix('')}noslop-static-`));
 
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
 
-  const runner = createRunner();
+  const runner = createTestRunner();
 
   const readInstructionFindings = async (base: string, head: string) => {
     const repo = await createFixtureRepo([
@@ -39,7 +41,7 @@ async function setupTest() {
       title: 'docs: rules',
       body: '',
       linkedIssue: null,
-      cacheDir: null,
+      cache: null,
       pastEscapes: [],
     });
 
@@ -92,7 +94,7 @@ test('it slices a changed function with its writes, guards and throws', async ()
     title: 'feat: save all items',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -196,7 +198,7 @@ test('it reports a new test with no assertion and a test that repeats another', 
     title: 'test: sum',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -248,7 +250,7 @@ test('it reports a type test on a key the type lacks', async () => {
     title: 'feat: item',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -300,7 +302,7 @@ test('it reports a new access check whose tests hold no table of refused inputs'
     title: 'feat: access',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -357,7 +359,7 @@ test('it reports an access check whose body changes when its tests hold no table
     title: 'feat: owners edit',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -407,7 +409,7 @@ test('it reports no missing table for a renamed access check whose body stays th
     title: 'refactor: rename the edit check',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -450,7 +452,7 @@ test('it reports no missing table for a renamed one-line access check whose body
     title: 'refactor: rename the publish check',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -504,7 +506,7 @@ test('it reports no missing table for an access check when only the line above i
     title: 'refactor: drop the retry limit',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -564,7 +566,7 @@ test('it reports no missing table for a deny guard when only the line above it c
     title: 'chore: drop the archive log line',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -613,7 +615,7 @@ test('it reports the changed one of 2 access checks that share a line', async ()
     title: 'feat: let members share',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -673,7 +675,7 @@ test('it reports the changed one of 2 deny guards on a line that test one condit
     title: 'fix: say why a board stays open',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -726,7 +728,7 @@ test('it reports an access check whose body changes only in the spaces of a stri
     title: 'fix: match the audit role',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -785,7 +787,7 @@ test('it reports a new access check whose body repeats an existing function that
     title: 'feat: let open threads take comments',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -843,7 +845,7 @@ test('it reports a copy of an existing access check under a new name', async () 
     title: 'feat: let mods lock threads',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -899,7 +901,7 @@ test('it reports a repeated rule and vague wording in an instruction file', asyn
     title: 'docs: rules',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -1018,7 +1020,7 @@ test('it reports an edit to a synced copy, a stray format hunk and a test the bo
     title: 'fix: c',
     body: 'Adds src/c.test.ts for the new value.',
     linkedIssue: 'Change the value in src/c.ts and vendor/shared.ts.',
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -1083,7 +1085,7 @@ test('it reports no stray format hunk for a hunk that moves a block of code', as
     title: 'feat: start the cart with a pear',
     body: '',
     linkedIssue: 'Put a pear in the cart in src/cart.ts.',
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -1140,7 +1142,7 @@ test('it reports a stray format hunk that splits one statement over several line
     title: 'feat: default to the dark theme',
     body: '',
     linkedIssue: 'Make dark the default theme in src/theme.ts.',
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -1204,7 +1206,7 @@ test('it reports a stray format hunk that splits a statement and drops a blank l
     title: 'feat: close the shop',
     body: '',
     linkedIssue: 'Close the shop in src/shop.ts.',
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -1265,7 +1267,7 @@ test('it anchors a stray format hunk of two reflows from the first added line to
     title: 'feat: start on the second page',
     body: '',
     linkedIssue: 'Start on page 2 in src/page.ts.',
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -1313,7 +1315,7 @@ test('it reports no stray format hunk when the linked issue asks for a reformat'
     body: 'The shell scripts take the shared formatter settings.',
     linkedIssue:
       'Shell scripts match the shared style\n\nIn: set the shell style in the editor config, and reformat the shell scripts it changes.',
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -1346,7 +1348,7 @@ test('it treats a change to synced copies alone as a sync and reports no synced 
     title: 'chore: sync',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -1395,7 +1397,7 @@ test('it reports no synced edit in a pull request a sync author opened beside ot
     title: 'chore: sync',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
     author: 'mirror-bot[bot]',
   });
@@ -1446,7 +1448,7 @@ test('it reports the synced edit in a pull request an author outside the sync au
     title: 'fix: a',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
     author: 'feature-author',
   });
@@ -1508,7 +1510,7 @@ test('it reports no synced edit when a synced caller only moves the ref of its w
     title: 'ci: pin the shared checks',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -1569,7 +1571,7 @@ test('it reports no synced edit when a synced caller only moves a single-quoted 
     title: 'ci: pin the shared checks',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -1630,7 +1632,7 @@ test('it reports no synced edit when a synced caller moves the ref of a call tha
     title: 'ci: pin the shared checks',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -1691,7 +1693,7 @@ test('it reports a synced edit when a synced caller changes the comment on its w
     title: 'ci: pin the shared checks',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -1750,7 +1752,7 @@ test('it reports a synced edit when a synced caller that fails to parse only mov
     title: 'ci: pin the shared checks',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -1813,7 +1815,7 @@ test('it reports a synced edit when a synced caller moves a ref written inside a
     title: 'ci: pin the shared checks',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -1872,7 +1874,7 @@ test('it reports a synced edit when a synced caller moves the ref of a step', as
     title: 'ci: pin the shared checks',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -1933,7 +1935,7 @@ test('it reports a synced edit when a synced file outside the workflow folder on
     title: 'ci: pin the shared checks',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -1994,7 +1996,7 @@ test('it reports a synced edit when a synced doc only moves the ref of a call in
     title: 'ci: pin the shared checks',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -2055,7 +2057,7 @@ test('it reports no synced edit when a synced caller only moves a quoted ref tha
     title: 'ci: pin the shared checks',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -2116,7 +2118,7 @@ test('it reports no synced edit when a synced caller only moves a bare ref that 
     title: 'ci: pin the shared checks',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -2177,7 +2179,7 @@ test('it reports a synced edit when a synced caller changes more than the ref of
     title: 'ci: pin the shared checks',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -2238,7 +2240,7 @@ test('it reports a synced edit when a synced caller changes the workflow its cal
     title: 'ci: pin the shared checks',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -2299,7 +2301,7 @@ test('it reports a synced edit when a synced file only moves the ref of an actio
     title: 'ci: pin the shared checks',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -2365,7 +2367,7 @@ test('it reports no missing test that the pull request body names when a merge f
     title: 'Raise the value',
     body: 'Raises the value that src/main.test.ts checks.',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -2409,7 +2411,7 @@ test('it reports no missing test that the pull request body names with a ./ pref
     title: 'Test the value',
     body: 'Adds `./src/main.test.ts`.',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -2471,7 +2473,7 @@ test('it reports no missing test for route files whose names hold a $, a +, an @
     title: 'Test the order routes',
     body: 'Adds `routes/orders.$orderID.test.tsx`, routes/(shop)/+page.test.ts and routes/@cart/page.test.ts.',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -2505,7 +2507,7 @@ test('it reports a missing route test whose name holds a $ by its whole name', a
     title: 'Raise the count',
     body: 'Adds `routes/orders.$orderID.test.tsx` for the new count.',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -2554,7 +2556,7 @@ test('it reads a test name inside parentheses without them and reports only the 
     title: 'Test the value',
     body: 'Adds the [value test](src/main.test.ts) and a check (src/other.test.ts).',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -2587,7 +2589,7 @@ test('it reports no missing test for a glob that the pull request body names', a
     title: 'Raise the value',
     body: 'Passes `src/*/index.test.ts`, `src/[ab]/main.test.ts` and `*.e2e.test.ts`.',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -2618,7 +2620,7 @@ test('it reports no missing test for a fixture whose name only starts like a tes
     title: 'Raise the value',
     body: 'Keeps the values in fixtures/main.test.json.',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -2667,7 +2669,7 @@ test('it reports no missing test that an earlier commit of the pull request rena
     title: 'Raise the value',
     body: 'Moves the test from src/old.test.ts to src/main.test.ts and raises the value.',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -2712,7 +2714,7 @@ test('it reports no missing test for a test file at the head that the body only 
     title: 'Raise the value',
     body: 'Raises the value. One rerun cleared `src/main.test.ts`, and "it adds a case" in src/main.test.ts passes for the changed files.',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -2764,7 +2766,7 @@ test.each([
       title: 'Raise the value',
       body,
       linkedIssue: null,
-      cacheDir: null,
+      cache: null,
       pastEscapes: [],
     });
 
@@ -2815,7 +2817,7 @@ test('it reports no missing test for a test file the pull request deletes', asyn
     title: 'Drop the obsolete test',
     body: 'Raises the value and removes src/obsolete.test.ts.',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -2870,7 +2872,7 @@ test('it reports no missing test that the pull request adds before a merge from 
     title: 'Raise the value',
     body: 'Raises the value that src/main.test.ts checks.',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -2925,7 +2927,7 @@ test('it reports a missing test that the pull request body names when no commit 
     title: 'Raise the value',
     body: 'Raises the value that ./src/main.test.ts and src/value.test.ts check.',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -2987,7 +2989,7 @@ test('it reports a synced edit when a synced caller is renamed and only moves th
     title: 'ci: pin the shared checks',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -3042,7 +3044,7 @@ test('it reports a version bump a workspace range refuses and a missing bump', a
     title: 'feat!: core 2',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -3098,7 +3100,7 @@ test('it reports a schema bound above the published limit', async () => {
     title: 'feat: input',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -3145,7 +3147,7 @@ test('it shortlists a base function that a new function repeats', async () => {
     title: 'feat: profile',
     body: '',
     linkedIssue: null,
-    cacheDir: join(ctx.directory, 'cache'),
+    cache: { directory: join(ctx.directory, 'cache'), files: buildFakeIndexFiles() },
     pastEscapes: [],
   });
 
@@ -3205,7 +3207,7 @@ test('it lists each disable comment the change adds for a cast rule, one entry p
     title: 'feat: read orders',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -3267,7 +3269,7 @@ test('it lists an any type the change adds', async () => {
     title: 'feat: import orders',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -3334,7 +3336,7 @@ test('it lists each JSON.parse call the change adds', async () => {
     title: 'feat: parse orders',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -3383,7 +3385,7 @@ test('it lists one any value for 2 JSON.parse calls on one added line', async ()
     title: 'feat: read a pair',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -3460,7 +3462,7 @@ test('it lists no any value for a JSON.parse call the change kept or a typed jso
     title: 'feat: count orders',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -3533,7 +3535,7 @@ test('it lists no type claim for as const, satisfies, another rule or a disable 
     title: 'feat: log each order',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -3586,7 +3588,7 @@ test('it keeps an access check in the security slice when only its body changes'
     title: 'feat: owners edit',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -3664,7 +3666,7 @@ test('it reports no finding for an inherited key, a string change or an unchange
     title: 'feat: item',
     body: '',
     linkedIssue: 'Change the value in src/x.ts.',
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -3725,7 +3727,7 @@ test('it anchors a bound on its own line of a chain that spans lines', async () 
     title: 'feat: longer titles',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -3775,7 +3777,7 @@ test('it records an edge for a changed interface member and for the exports of a
     title: 'feat!: numeric ids',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -3829,7 +3831,7 @@ test('it lists each script the change adds that no package script and no workflo
     title: 'refactor: rename the cart imports',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -3877,7 +3879,7 @@ test('it leaves out a new script that a package script names from its own folder
     title: 'feat: seed the demo data',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -3928,7 +3930,7 @@ test('it leaves out a new script that an unchanged workflow names', async () => 
     title: 'feat: publish the package',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -3981,7 +3983,7 @@ test('it leaves out a new script that a workflow names from its package folder',
     title: 'feat: publish the web package',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -4025,7 +4027,7 @@ test('it lists a new script that a package script names only inside a longer pat
     title: 'chore: seed the shop',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -4076,7 +4078,7 @@ test('it lists the injection sinks, request-path calls and sensitive header read
     title: 'feat: handle requests',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -4161,7 +4163,7 @@ test('it lists no injection sink for a call built from literals alone', async ()
     title: 'feat: handle requests',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -4228,7 +4230,7 @@ test('it records a schema edge for a changed bound, with consumers in the repo a
     title: 'feat: longer titles',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -4284,7 +4286,7 @@ test('it reports a version bump outside the range of a consumer in another repo'
     title: 'feat!: core 2',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
     readConsumerFile: () =>
       Promise.resolve(
@@ -4350,7 +4352,7 @@ test('it counts a file in a nested package under that package, apart from the ro
     title: 'fix: core values',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -4396,7 +4398,7 @@ test('it lists the events a changed function emits beside its writes', async () 
     title: 'feat: save',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -4468,7 +4470,7 @@ test('it orders the reuse shortlist by score, then by path and name', async () =
     title: 'feat: profile',
     body: '',
     linkedIssue: null,
-    cacheDir: join(ctx.directory, 'cache'),
+    cache: { directory: join(ctx.directory, 'cache'), files: buildFakeIndexFiles() },
     pastEscapes: [],
   });
 
@@ -4533,7 +4535,7 @@ test('it reports no missing table for an access check that a test file of anothe
     title: 'feat: access',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 
@@ -4578,7 +4580,7 @@ test('it reports a missing version bump for the nearest package that owns a chan
     title: 'fix: lib value',
     body: '',
     linkedIssue: null,
-    cacheDir: null,
+    cache: null,
     pastEscapes: [],
   });
 

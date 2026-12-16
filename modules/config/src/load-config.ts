@@ -20,7 +20,7 @@ export interface LoadConfigOptions {
   repoDir: string;
   readRemoteFile?: ReadRemoteFile;
 
-  readLocalFile?: ReadLocalFile;
+  readLocalFile: ReadLocalFile;
 
   rulesRepoDir?: string;
 }
@@ -171,27 +171,21 @@ async function readChain(options: LoadConfigOptions): Promise<ChainFile[]> {
   return chain;
 }
 
-async function readLocation(
+function readLocation(
   location: ConfigLocation,
   options: LoadConfigOptions,
 ): Promise<string | null> {
   if (location.kind === 'github') {
     if (options.readRemoteFile === undefined) {
-      throw new Error(`no reader for the remote config ${formatConfigLocation(location)}`);
+      return Promise.reject(
+        new Error(`no reader for the remote config ${formatConfigLocation(location)}`),
+      );
     }
 
     return options.readRemoteFile(location);
   }
 
-  if (options.readLocalFile !== undefined) {
-    return options.readLocalFile(location.path);
-  }
-
-  const file = Bun.file(location.path);
-
-  const exists = await file.exists();
-
-  return exists ? file.text() : null;
+  return options.readLocalFile(location.path);
 }
 
 function parseConfigFile(text: string, label: string): Record<string, unknown> {

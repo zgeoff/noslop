@@ -4,12 +4,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { configure, getLogger, reset } from '@logtape/logtape';
 import { buildCallOutputSchema } from '@noslop/contract';
-import { createRunner, readTempPrefix } from '@noslop/runner';
+import { buildStubRunner } from '@noslop/runner/test-utils/build-stub-runner';
 import { createStubModelCLI } from '@noslop/runner/test-utils/create-stub-model-cli';
+import { createTestRunner } from '@noslop/runner/test-utils/create-test-runner';
+import { readRunFolderPrefix } from '@zgeoff/testing/fs';
 import { createCodexAdapter } from './create-codex-adapter';
 
 async function setupTest() {
-  const directory = await mkdtemp(join(tmpdir(), `${readTempPrefix()}noslop-codex-`));
+  const directory = await mkdtemp(join(tmpdir(), `${readRunFolderPrefix('')}noslop-codex-`));
 
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
 
@@ -21,7 +23,7 @@ async function setupTest() {
 
   onTestFinished(() => reset());
 
-  return { directory, runner: createRunner(), logger: getLogger(['noslop', 'test']) };
+  return { directory, runner: createTestRunner(), logger: getLogger(['noslop', 'test']) };
 }
 
 test('it runs codex read-only with the schema, the effort and the user instructions kept', async () => {
@@ -392,21 +394,162 @@ test('it rejects a call with the error that codex prints as a JSON event', async
   );
 });
 
-test('it rejects a call that runs past its timeout', async () => {
+test.each([
+  {
+    case: 'the config model when the call names none',
+    config: 'model = "gpt-6-codex"\n',
+    repoConfig: '',
+    stdout: '{"type":"thread.started"}\n',
+    model: null,
+    expected: 'gpt-6-codex',
+  },
+  {
+    case: 'the config model when the repo config names the same model',
+    config: 'model = "gpt-6-codex"\n',
+    repoConfig: 'model = "gpt-6-codex"\n',
+    stdout: '{"type":"thread.started"}\n',
+    model: null,
+    expected: 'gpt-6-codex',
+  },
+  {
+    case: 'no model when the repo config names another model',
+    config: 'model = "gpt-6-codex"\n',
+    repoConfig: 'model = "gpt-6-pro"\n',
+    stdout: '{"type":"thread.started"}\n',
+    model: null,
+    expected: null,
+  },
+  {
+    case: 'the model of the call over a model the repo config names',
+    config: 'model = "gpt-6-codex"\n',
+    repoConfig: 'model = "gpt-6-pro"\n',
+    stdout: '{"type":"thread.started"}\n',
+    model: 'gpt-6-mini',
+    expected: 'gpt-6-mini',
+  },
+  {
+    case: 'the model of the call over the config model',
+    config: 'model = "gpt-6-codex"\n',
+    repoConfig: '',
+    stdout: '{"type":"thread.started"}\n',
+    model: 'gpt-6-mini',
+    expected: 'gpt-6-mini',
+  },
+  {
+    case: 'the model codex reports over the model of the call',
+    config: 'model = "gpt-6-codex"\n',
+    repoConfig: '',
+    stdout: '{"type":"thread.started","model":"gpt-6-codex-max"}\n',
+    model: 'gpt-6-mini',
+    expected: 'gpt-6-codex-max',
+  },
+  {
+    case: 'the model codex reports on a finished turn',
+    config: '',
+    repoConfig: '',
+    stdout: '{"type":"thread.started"}\n{"type":"turn.completed","model":"gpt-6-codex-max"}\n',
+    model: null,
+    expected: 'gpt-6-codex-max',
+  },
+  {
+    case: 'no model when nothing names one',
+    config: 'developer_instructions = "Be brief."\n',
+    repoConfig: '',
+    stdout: '{"type":"thread.started"}\n',
+    model: null,
+    expected: null,
+  },
+])('it records $case', async (row) => {
   const ctx = await setupTest();
+
+  await Bun.write(join(ctx.directory, 'codex-home', 'config.toml'), row.config);
+  await Bun.write(join(ctx.directory, 'repo', '.codex', 'config.toml'), row.repoConfig);
 
   const stub = createStubModelCLI(ctx.directory, {
     outputFlag: '-o',
-    lastMessage: '{"findings":{"security":[]}}',
-    stdout: '',
+    lastMessage: '{"findings":{"correctness":[]}}',
+    stdout: row.stdout,
     stderr: '',
     exitCode: 0,
-    delayMs: 5000,
+    delayMs: 0,
   });
 
   const adapter = createCodexAdapter({
     runner: ctx.runner,
     command: stub.path,
+    codexHome: join(ctx.directory, 'codex-home'),
+  });
+
+  const result = await adapter.runCall(
+    {
+      callID: 'correctness',
+      lenses: ['correctness'],
+      prompt: 'Review the change.',
+      outputSchema: buildCallOutputSchema(['correctness']),
+      effort: 'medium',
+      model: row.model,
+      cwd: join(ctx.directory, 'repo'),
+      timeoutMs: 10_000,
+    },
+    { tempDir: ctx.directory, logger: ctx.logger },
+  );
+
+  expect(result.model).toBe(row.expected);
+});
+
+test('it still turns off the MCP servers of a config whose model key has another shape', async () => {
+  const ctx = await setupTest();
+
+  await Bun.write(
+    join(ctx.directory, 'codex-home', 'config.toml'),
+    'model = 5\n\n[mcp_servers.notes]\ncommand = "notes-server"\n',
+  );
+
+  const stub = createStubModelCLI(ctx.directory, {
+    outputFlag: '-o',
+    lastMessage: '{"findings":{"correctness":[]}}',
+    stdout: '',
+    stderr: '',
+    exitCode: 0,
+    delayMs: 0,
+  });
+
+  const adapter = createCodexAdapter({
+    runner: ctx.runner,
+    command: stub.path,
+    codexHome: join(ctx.directory, 'codex-home'),
+  });
+
+  const result = await adapter.runCall(
+    {
+      callID: 'correctness',
+      lenses: ['correctness'],
+      prompt: 'Review the change.',
+      outputSchema: buildCallOutputSchema(['correctness']),
+      effort: 'medium',
+      model: null,
+      cwd: ctx.directory,
+      timeoutMs: 10_000,
+    },
+    { tempDir: ctx.directory, logger: ctx.logger },
+  );
+
+  const call = stub.readCall();
+
+  expect({ model: result.model, argv: call.argv }).toMatchObject({
+    model: null,
+    argv: expect.arrayContaining(['mcp_servers.notes.enabled=false']),
+  });
+});
+
+test('it rejects a call that runs past its timeout', async () => {
+  const ctx = await setupTest();
+
+  const stub = buildStubRunner([{ argv: ['codex'], result: { timedOut: true, durationMs: 300 } }]);
+
+  const adapter = createCodexAdapter({
+    runner: stub.runner,
+    command: 'codex',
     codexHome: join(ctx.directory, 'no-home'),
   });
 
@@ -424,5 +567,5 @@ test('it rejects a call that runs past its timeout', async () => {
       },
       { tempDir: ctx.directory, logger: ctx.logger },
     ),
-  ).rejects.toThrowWithMessage(Error, /codex timed out/u);
+  ).rejects.toThrowWithMessage(Error, /codex timed out after 300 ms on call security/u);
 });

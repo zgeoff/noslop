@@ -46,11 +46,11 @@ The `github` reporter needs a pull request, and it reads the pull request's stat
 it posts anything.
 
 1. It posts one pull request review at the reviewed head, which is the commit the review ran
-   against, with one inline comment per new finding at the finding's anchor. A finding is new when
-   no finding comment holds its id and the summary marker lists no issue filed for it by an older
-   release, so a finding that a re-review reports again keeps its first thread. A finding that
-   matches one answered `not-a-defect` posts no comment, because the review drops it before the
-   post, under
+   against, with one inline comment per new finding at the finding's anchor, except for the classes
+   that step 2 folds into one comment. A finding is new when no finding comment holds its id and the
+   summary marker lists no issue filed for it by an older release, so a finding that a re-review
+   reports again keeps its first thread. A finding that matches one answered `not-a-defect` posts no
+   comment, because the review drops it before the post, under
    [findings answered not-a-defect](../review/findings.md#findings-answered-not-a-defect). Each
    comment opens with the severity, the lens and the title, then the body, the fact a PLAUSIBLE
    finding rests on and the fix. The accepted disposition forms and the finding id with its lens,
@@ -80,7 +80,15 @@ it posts anything.
 5. It edits the comment of each finding whose fix the review confirms: it strikes the heading
    through, names the commit the answer gives or the head for a bare `fixed`, and collapses the
    comment as posted under them, with the marker kept byte for byte. When a later review no longer
-   confirms the fix, the reporter restores the comment as posted.
+   confirms the fix, the reporter restores the comment as posted. The reporter resolves the review
+   thread of each struck comment that the App started, on every review, so a repo that requires
+   resolved threads before a merge accepts a confirmed fix. It resolves a thread only after the edit
+   that strikes its comment, so a failed edit leaves the thread open. When it restores a comment, it
+   unresolves that thread first. When GitHub fails the unresolve for any reason but a refused
+   permission, the reporter keeps the comment struck, so the next review tries the restore again.
+   The reporter leaves alone every thread a person started, even one that quotes a finding's marker.
+   When the App lacks the Contents write permission, GitHub refuses the resolve, and the reporter
+   logs a warning, leaves the thread open, and goes on to the summary and the check.
 6. It writes the summary comment, which it creates on the first review and edits in place after
    that. The summary opens with the count of the findings this review reports and a risk level: high
    with any P1 or risk-class finding, medium with any P2, and low otherwise. A review with a failed

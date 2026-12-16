@@ -61,19 +61,25 @@ test('it stops a process that runs past its timeout', async () => {
   expect(result).toMatchObject({ timedOut: true, durationMs: expect.toBeWithin(0, 2000) });
 });
 
-test('it stops the children of a process that runs past its timeout', async () => {
-  const ctx = await setupTest();
-
-  const result = await ctx.runner.run(['sh', '-c', 'sleep 5 & wait'], {
-    cwd: ctx.directory,
-    timeoutMs: 50,
-  });
-
-  expect(result).toMatchObject({ timedOut: true, durationMs: expect.toBeWithin(0, 2000) });
-});
-
 test('it rejects a binary that does not exist', async () => {
   const ctx = await setupTest();
 
   expect(ctx.runner.run(['noslop-no-such-binary'], { cwd: ctx.directory })).rejects.toThrow();
+});
+
+test('it ends a timed-out run promptly when a child of the process holds its output', async () => {
+  const ctx = await setupTest();
+
+  const result = await ctx.runner.run(['sh', '-c', 'sleep 30 & wait'], {
+    cwd: ctx.directory,
+    timeoutMs: 50,
+  });
+
+  expect(result).toStrictEqual({
+    exitCode: 143,
+    stdout: '',
+    stderr: '',
+    timedOut: true,
+    durationMs: expect.toBeWithin(0, 1000),
+  });
 });

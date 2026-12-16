@@ -6,15 +6,16 @@ import { getLogger } from '@logtape/logtape';
 import { BUILT_IN_DEFAULTS } from '@noslop/config';
 import { buildMockChangedFile } from '@noslop/contract/test-utils/build-mock-changed-file';
 import { buildStubAdapter } from '@noslop/contract/test-utils/build-stub-adapter';
-import { readTempPrefix } from '@noslop/runner';
+import { readRunFolderPrefix } from '@zgeoff/testing/fs';
 import { runDesignPass } from './run-design-pass';
+import { buildFakeReviewFiles } from './test-utils/build-fake-review-files';
 
 async function setupTest() {
-  const directory = await mkdtemp(join(tmpdir(), `${readTempPrefix()}noslop-design-`));
+  const directory = await mkdtemp(join(tmpdir(), `${readRunFolderPrefix('')}noslop-design-`));
 
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
 
-  return { directory, logger: getLogger(['test']) };
+  return { directory, files: buildFakeReviewFiles(), logger: getLogger(['test']) };
 }
 
 test('it reports only the first design finding when the call returns 2', async () => {
@@ -69,6 +70,7 @@ test('it reports only the first design finding when the call returns 2', async (
     riskClasses: [],
     config: BUILT_IN_DEFAULTS,
     adapter: stub.adapter,
+    disk: ctx.files,
     callID: 'design',
     depth: 'standard',
     worktree: ctx.directory,
@@ -120,6 +122,7 @@ test('it reports the finding of a retry when the first design attempt fails', as
     riskClasses: [],
     config: BUILT_IN_DEFAULTS,
     adapter: stub.adapter,
+    disk: ctx.files,
     callID: 'design',
     depth: 'standard',
     worktree: ctx.directory,
@@ -165,6 +168,7 @@ test('it gives the hunks of every file but a data file when they fit the call li
     riskClasses: [],
     config: { ...BUILT_IN_DEFAULTS, data: ['samples/**'] },
     adapter: stub.adapter,
+    disk: ctx.files,
     callID: 'design',
     depth: 'standard',
     worktree: ctx.directory,
@@ -183,8 +187,8 @@ test('it gives the hunks of every file but a data file when they fit the call li
 test('it writes the hunks of every file but a data file to a new file in the worktree when they pass the call limit', async () => {
   const ctx = await setupTest();
 
-  await Bun.write(join(ctx.directory, 'hunks.md'), 'a checked-out file\n');
-  await Bun.write(join(ctx.directory, '.noslop-design-hunks.md'), 'another checked-out file\n');
+  ctx.files.texts.set(join(ctx.directory, 'hunks.md'), 'a checked-out file\n');
+  ctx.files.texts.set(join(ctx.directory, '.noslop-design-hunks.md'), 'another checked-out file\n');
 
   const stub = buildStubAdapter({ design: [{ findings: { design: [] } }] });
 
@@ -270,6 +274,7 @@ test('it writes the hunks of every file but a data file to a new file in the wor
       thresholds: { ...BUILT_IN_DEFAULTS.thresholds, maxCallChars: 40_000 },
     },
     adapter: stub.adapter,
+    disk: ctx.files,
     callID: 'design',
     depth: 'standard',
     worktree: ctx.directory,
@@ -287,16 +292,18 @@ test('it writes the hunks of every file but a data file to a new file in the wor
     throw new Error('the prompt names no hunks file');
   }
 
-  const hunks = await Bun.file(join(ctx.directory, hunksFile)).text();
-  const checkedOut = await Bun.file(join(ctx.directory, 'hunks.md')).text();
-  const otherCheckedOut = await Bun.file(join(ctx.directory, '.noslop-design-hunks.md')).text();
+  const hunks = ctx.files.texts.get(join(ctx.directory, hunksFile)) ?? '';
 
-  expect(stub.seenFiles).toStrictEqual([
-    ['.noslop-design-hunks.md', 'hunks.md', hunksFile].toSorted(),
-  ]);
+  expect([...ctx.files.texts.keys()].toSorted()).toStrictEqual(
+    ['.noslop-design-hunks.md', 'hunks.md', hunksFile]
+      .map((path) => join(ctx.directory, path))
+      .toSorted(),
+  );
 
-  expect(checkedOut).toBe('a checked-out file\n');
-  expect(otherCheckedOut).toBe('another checked-out file\n');
+  expect([
+    ctx.files.texts.get(join(ctx.directory, 'hunks.md')),
+    ctx.files.texts.get(join(ctx.directory, '.noslop-design-hunks.md')),
+  ]).toStrictEqual(['a checked-out file\n', 'another checked-out file\n']);
 
   expect(prompt).toInclude(
     ['- `src/a.ts`', '- `src/big.ts`', '- `src/c.ts`', '- `src/d.ts`'].join('\n'),

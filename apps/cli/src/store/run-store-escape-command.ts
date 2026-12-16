@@ -51,7 +51,7 @@ export async function runStoreEscapeCommand(
       path: values.path ?? null,
       startLine: start,
       endLine: end,
-      recordedAt: (ctx.now?.() ?? new Date()).toISOString(),
+      recordedAt: new Date(ctx.clock.now()).toISOString(),
     });
 
     ctx.writeStdout(`noslop: recorded the escape ${escapeID}\n`);

@@ -3,16 +3,17 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BUILT_IN_DEFAULTS } from '@noslop/config';
-import { createRunner, readTempPrefix } from '@noslop/runner';
 import { createFixtureRepo } from '@noslop/runner/test-utils/create-fixture-repo';
+import { createTestRunner } from '@noslop/runner/test-utils/create-test-runner';
+import { readRunFolderPrefix } from '@zgeoff/testing/fs';
 import { planReview } from './plan-review';
 
 async function setupTest() {
-  const directory = await mkdtemp(join(tmpdir(), `${readTempPrefix()}noslop-plan-review-`));
+  const directory = await mkdtemp(join(tmpdir(), `${readRunFolderPrefix('')}noslop-plan-review-`));
 
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
 
-  return { directory, runner: createRunner() };
+  return { directory, runner: createTestRunner() };
 }
 
 test('it counts no merge pass in the most calls when the config turns it off', async () => {
@@ -36,7 +37,7 @@ test('it counts no merge pass in the most calls when the config turns it off', a
     base: repo.commits[0] ?? '',
     head: repo.commits[1] ?? '',
     config: { ...BUILT_IN_DEFAULTS, mergePass: { enabled: false, effort: 'low' } },
-    cacheDir: null,
+    cache: null,
     title: 'Rename the auth constants',
     body: '',
     linkedIssue: null,
@@ -65,7 +66,7 @@ test('it plans the depth and the calls of a change with no model call', async ()
     base: repo.commits[0] ?? '',
     head: repo.commits[1] ?? '',
     config: BUILT_IN_DEFAULTS,
-    cacheDir: null,
+    cache: null,
     title: 'Lengthen the session',
     body: '',
     linkedIssue: null,

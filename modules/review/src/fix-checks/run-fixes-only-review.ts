@@ -3,6 +3,7 @@ import type { Logger } from '@logtape/logtape';
 import type { PullRequestRef, ReviewAdapter, ReviewResult } from '@noslop/contract';
 import { REVIEW_OUTPUT_VERSION } from '@noslop/contract';
 import type { Runner } from '@noslop/runner';
+import type { Clock } from '@zgeoff/std';
 import type { AnsweredFix } from './run-fix-checks';
 import { runFixChecks } from './run-fix-checks';
 import type { StaticRecheckOptions } from './run-static-recheck';
@@ -24,14 +25,13 @@ export interface FixesOnlyReviewInput {
   adapter: ReviewAdapter;
   tempDir: string;
   logger: Logger;
-  now?: () => Date;
+  clock: Clock;
 
   staticCheck: StaticRecheckOptions;
 }
 
 export async function runFixesOnlyReview(input: FixesOnlyReviewInput): Promise<ReviewResult> {
-  const now = input.now ?? (() => new Date());
-  const startedAt = now().toISOString();
+  const startedAt = new Date(input.clock.now()).toISOString();
 
   const fixChecks = await runFixChecks({
     runner: input.runner,
@@ -73,6 +73,6 @@ export async function runFixesOnlyReview(input: FixesOnlyReviewInput): Promise<R
     fixChecks: fixChecks.checks,
     ...(fixChecks.unjudged.length === 0 ? {} : { unjudgedFixes: fixChecks.unjudged }),
     startedAt,
-    endedAt: now().toISOString(),
+    endedAt: new Date(input.clock.now()).toISOString(),
   };
 }

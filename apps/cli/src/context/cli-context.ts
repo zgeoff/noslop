@@ -1,10 +1,13 @@
 import type { Logger } from '@logtape/logtape';
 import type { Reporter, ReviewAdapter } from '@noslop/contract';
+import type { FileSystem } from '@noslop/filesystem';
 import type { GitHubConnection } from '@noslop/github';
 import type { Runner } from '@noslop/runner';
+import type { Clock } from '@zgeoff/std';
 
 export interface CLIContext {
   runner: Runner;
+  files: FileSystem;
   cwd: string;
 
   cacheDir: string;
@@ -22,5 +25,5 @@ export interface CLIContext {
   loadGitHubConnection: () => Promise<GitHubConnection>;
 
   setGitHubAppSlug: (slug: string | null) => void;
-  now?: () => Date;
+  clock: Clock;
 }

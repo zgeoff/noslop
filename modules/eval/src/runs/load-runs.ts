@@ -53,8 +53,13 @@ const caseRunSchema = z.strictObject({
   }),
 });
 
-export async function loadRuns(path: string): Promise<CaseRun[]> {
-  const raw: unknown = await Bun.file(path).json();
+export interface RunFiles {
+  // The parsed JSON of the file. Rejects when the file does not exist or is not JSON.
+  readJson: (path: string) => Promise<unknown>;
+}
+
+export async function loadRuns(path: string, files: RunFiles): Promise<CaseRun[]> {
+  const raw = await files.readJson(path);
 
   return z.array(caseRunSchema).parse(raw);
 }

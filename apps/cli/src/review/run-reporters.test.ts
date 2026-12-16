@@ -7,13 +7,13 @@ import { buildMockFinding } from '@noslop/contract/test-utils/build-mock-finding
 import { buildMockReviewResult } from '@noslop/contract/test-utils/build-mock-review-result';
 import { buildStubAppKey } from '@noslop/github/test-utils/build-stub-app-key';
 import { githubCollections } from '@noslop/github/test-utils/github-collections';
-import { readTempPrefix } from '@noslop/runner';
 import { loadStore, runStoreQuery } from '@noslop/sqlite';
+import { readRunFolderPrefix } from '@zgeoff/testing/fs';
 import { createCLIContext } from '../context/create-cli-context';
 import { runReporters } from './run-reporters';
 
 async function setupTest() {
-  const directory = await mkdtemp(join(tmpdir(), `${readTempPrefix()}noslop-reporters-`));
+  const directory = await mkdtemp(join(tmpdir(), `${readRunFolderPrefix('')}noslop-reporters-`));
 
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
 

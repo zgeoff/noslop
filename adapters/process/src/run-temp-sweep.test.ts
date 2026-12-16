@@ -1,4 +1,6 @@
 import { expect, mock, test } from 'bun:test';
+import { readRunFolderPrefix } from '@zgeoff/testing/fs';
+import { PID_NAMESPACE_LINK, readPIDNamespace } from './read-pid-namespace';
 import { runTempSweep } from './run-temp-sweep';
 
 function setupTest() {
@@ -45,3 +47,20 @@ test('it never removes a running run, another namespace or an unprefixed folder'
   expect(removed).toStrictEqual([]);
   expect(ctx.removeName).not.toHaveBeenCalled();
 });
+
+test.skipIf(process.platform !== 'linux')(
+  "it removes a finished run's folder that the test kit named",
+  async () => {
+    const ctx = setupTest();
+    const name = `${readRunFolderPrefix('')}noslop-store-a1`;
+
+    const removed = await runTempSweep({
+      namespace: readPIDNamespace(PID_NAMESPACE_LINK),
+      readNames: () => Promise.resolve([name]),
+      isRunning: () => false,
+      removeName: ctx.removeName,
+    });
+
+    expect(removed).toStrictEqual([name]);
+  },
+);

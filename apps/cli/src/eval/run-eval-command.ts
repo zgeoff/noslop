@@ -41,7 +41,7 @@ export interface EvalValues {
 const WINDOW_LINES = 5;
 
 export async function runEvalCommand(values: EvalValues, ctx: CLIContext): Promise<number> {
-  const all = await loadCorpus(resolve(ctx.cwd, values.corpus));
+  const all = await loadCorpus(resolve(ctx.cwd, values.corpus), ctx.files);
 
   const limit = values.limit === undefined ? all.length : Number(values.limit);
 
@@ -78,7 +78,11 @@ export async function runEvalCommand(values: EvalValues, ctx: CLIContext): Promi
     loaded.config.adapters[adapterID] ?? {},
   );
 
-  const outDir = resolve(ctx.cwd, values.out ?? join(ctx.cacheDir, 'eval', `run-${Date.now()}`));
+  const outDir = resolve(
+    ctx.cwd,
+    values.out ?? join(ctx.cacheDir, 'eval', `run-${ctx.clock.now()}`),
+  );
+
   const workDir = join(outDir, 'work');
 
   await mkdir(workDir, { recursive: true });
@@ -92,7 +96,7 @@ export async function runEvalCommand(values: EvalValues, ctx: CLIContext): Promi
     loadCaseConfig: (caseRepo) => loadRepoConfig(ctx, repoDir, { rulesRepoDir: caseRepo }),
   });
 
-  const done = values.resume ? await loadDoneRuns(join(outDir, 'runs.json'), caseIDs) : [];
+  const done = values.resume ? await loadDoneRuns(join(outDir, 'runs.json'), ctx, caseIDs) : [];
 
   const doneIDs = new Set(done.map((run) => run.caseID));
 
@@ -176,7 +180,7 @@ async function loadReference(
     return null;
   }
 
-  const runs = await loadRuns(resolve(ctx.cwd, path));
+  const runs = await loadRuns(resolve(ctx.cwd, path), ctx.files);
 
   return runs.filter((run) => caseIDs.has(run.caseID));
 }
@@ -202,14 +206,18 @@ async function loadNoiseFloor(
   return buildRunComparison(firstRuns ?? [], secondRuns ?? [], WINDOW_LINES);
 }
 
-async function loadDoneRuns(path: string, caseIDs: ReadonlySet<string>): Promise<CaseRun[]> {
-  const exists = await Bun.file(path).exists();
+async function loadDoneRuns(
+  path: string,
+  ctx: CLIContext,
+  caseIDs: ReadonlySet<string>,
+): Promise<CaseRun[]> {
+  const exists = await ctx.files.exists(path);
 
   if (!exists) {
     return [];
   }
 
-  const runs = await loadRuns(path);
+  const runs = await loadRuns(path, ctx.files);
 
   return runs.filter((run) => caseIDs.has(run.caseID));
 }

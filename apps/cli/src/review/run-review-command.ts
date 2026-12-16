@@ -111,10 +111,10 @@ export async function runReviewCommand(values: ReviewValues, ctx: CLIContext): P
         staticCheck: {
           config: loaded.config,
           linkedIssue: issueText ?? change.linkedIssue,
-          cacheDir: join(ctx.cacheDir, 'index'),
+          cache: { directory: join(ctx.cacheDir, 'index'), files: ctx.files },
           ...(change.author === undefined ? {} : { author: change.author }),
         },
-        ...(ctx.now === undefined ? {} : { now: ctx.now }),
+        clock: ctx.clock,
       });
 
       for (const check of run.fixChecks ?? []) {
@@ -125,6 +125,7 @@ export async function runReviewCommand(values: ReviewValues, ctx: CLIContext): P
     } else {
       const run = await runReview({
         runner: ctx.runner,
+        files: ctx.files,
         mergeModel: loaded.config.adapters[adapterID]?.mergeModel ?? null,
         repoDir,
         repo: change.repo,
@@ -136,7 +137,7 @@ export async function runReviewCommand(values: ReviewValues, ctx: CLIContext): P
         adapter,
         logger: ctx.logger,
         tempDir,
-        cacheDir: join(ctx.cacheDir, 'index'),
+        cache: { directory: join(ctx.cacheDir, 'index'), files: ctx.files },
         title: change.title,
         body: change.body,
         linkedIssue: issueText ?? change.linkedIssue,
@@ -153,7 +154,7 @@ export async function runReviewCommand(values: ReviewValues, ctx: CLIContext): P
         ...(change.pullRequestBase === null
           ? {}
           : { fixes: { answers: change.fixes, pullRequestBase: change.pullRequestBase } }),
-        ...(ctx.now === undefined ? {} : { now: ctx.now }),
+        clock: ctx.clock,
       });
 
       for (const item of run.result.dropped) {

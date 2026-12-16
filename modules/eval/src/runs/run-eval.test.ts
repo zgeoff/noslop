@@ -2,18 +2,19 @@ import { expect, mock, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createRunner, readTempPrefix } from '@noslop/runner';
 import { createFixtureRepo } from '@noslop/runner/test-utils/create-fixture-repo';
+import { createTestRunner } from '@noslop/runner/test-utils/create-test-runner';
+import { readRunFolderPrefix } from '@zgeoff/testing/fs';
 import type { Case } from '../corpus/case';
 import type { CaseReview } from '../types';
 import { runEval } from './run-eval';
 
 async function setupTest() {
-  const directory = await mkdtemp(join(tmpdir(), `${readTempPrefix()}noslop-run-eval-`));
+  const directory = await mkdtemp(join(tmpdir(), `${readRunFolderPrefix('')}noslop-run-eval-`));
 
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
 
-  return { directory, workDir: join(directory, 'work'), runner: createRunner() };
+  return { directory, workDir: join(directory, 'work'), runner: createTestRunner() };
 }
 
 test('it reviews each case in a detached worktree of its head and removes the worktree', async () => {

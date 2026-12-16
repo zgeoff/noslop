@@ -1,11 +1,12 @@
-import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Logger } from '@logtape/logtape';
 import type { ReviewConfig } from '@noslop/contract';
 import type { Runner } from '@noslop/runner';
+import type { ReviewFiles } from '../types';
 
 export interface ReviewWorktreeOptions {
   runner: Runner;
+  files: Pick<ReviewFiles, 'remove'>;
   repoDir: string;
 
   worktree: string;
@@ -43,7 +44,5 @@ async function removeSecretFiles(options: ReviewWorktreeOptions): Promise<void> 
     .filter((path) => path !== '' && globs.some((glob) => glob.match(path)));
 
   // a submodule lists as one path and checks out as a folder, so the removal is recursive
-  await Promise.all(
-    secrets.map((path) => rm(join(options.worktree, path), { recursive: true, force: true })),
-  );
+  await Promise.all(secrets.map((path) => options.files.remove(join(options.worktree, path))));
 }

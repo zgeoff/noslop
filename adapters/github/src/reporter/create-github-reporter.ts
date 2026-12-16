@@ -27,8 +27,12 @@ import type { FindingThread, PullRequestState } from '../pull-request/read-pull-
 import { readPullRequestState } from '../pull-request/read-pull-request-state';
 import { buildFixConfirmations } from './build-fix-confirmations';
 import { buildReviewedChange } from './build-reviewed-change';
+import type { FindingCommentChange } from './collect-thread-resolutions';
 import { findLensHead } from './find-lens-head';
 import { planReviewPost } from './plan-review-post';
+import type { PacedWrite } from './types';
+import type { FindingThreadUpdate } from './update-finding-threads';
+import { updateFindingThreads } from './update-finding-threads';
 
 export interface GitHubReporterOptions {
   loadConnection: () => Promise<GitHubConnection>;
@@ -188,7 +192,11 @@ async function runReviewPost(
     }
   }
 
-  await updateFixedComments(connection, pr, before.threads, confirmations);
+  await updateFixedComments(
+    { connection, write, logger: ctx.logger, pr },
+    before.threads,
+    confirmations,
+  );
 
   const after = await readPullRequestState(connection, pr);
 
@@ -277,8 +285,6 @@ async function runCheck(
     conclusion: outcome.conclusion,
   });
 }
-
-type PacedWrite = (send: () => Promise<void>) => Promise<void>;
 
 // GitHub asks for a second between the writes that create content, and refuses a burst of them
 // with a secondary limit
@@ -392,32 +398,34 @@ async function createIssueComment(
 }
 
 async function updateFixedComments(
-  connection: GitHubConnection,
-  pr: PullRequestRef,
+  update: FindingThreadUpdate,
   threads: readonly FindingThread[],
   confirmations: readonly FixConfirmation[],
 ): Promise<void> {
-  const findFix = (thread: FindingThread) =>
-    confirmations.find((item) => item.id === thread.marker.id && item.status === 'fixed');
+  const connection = update.connection;
+  const pr = update.pr;
+  const changes = collectFindingCommentEdits(threads, confirmations);
 
-  for (const thread of threads) {
-    const shared = threads.filter(
-      (other) => other.source === thread.source && other.commentID === thread.commentID,
-    );
+  // a reopen goes before its restore and a resolve after its strike, so a write that fails leaves
+  // the comment in the state that makes the next review try the thread again
+  const held = await updateFindingThreads(
+    update,
+    collectThreadChanges(changes, (change) => change.isRestored),
+  );
 
-    if (shared[0] !== thread) {
+  for (const change of changes) {
+    const thread = change.thread;
+
+    if (change.body === thread.body || (thread.source === 'review' && held.has(thread.commentID))) {
       continue;
     }
 
-    const isFixed = shared.every((other) => findFix(other) !== undefined);
-    const commit = isFixed ? (findFix(thread)?.commit ?? null) : null;
-    const body = formatFixedFindingComment(thread.body, thread.marker, commit);
-
-    if (body === thread.body) {
-      continue;
-    }
-
-    const params = { owner: pr.owner, repo: pr.repo, comment_id: thread.commentID, body };
+    const params = {
+      owner: pr.owner,
+      repo: pr.repo,
+      comment_id: thread.commentID,
+      body: change.body,
+    };
 
     await withWriteRetry('edit of a finding comment', 'repeatable', connection.sleep, () =>
       thread.source === 'review'
@@ -431,6 +439,60 @@ async function updateFixedComments(
           ),
     );
   }
+
+  await updateFindingThreads(
+    update,
+    collectThreadChanges(changes, (change) => change.isFixed),
+  );
+}
+
+interface FindingCommentEdit {
+  thread: FindingThread;
+  body: string;
+  isFixed: boolean;
+  isRestored: boolean;
+}
+
+function collectFindingCommentEdits(
+  threads: readonly FindingThread[],
+  confirmations: readonly FixConfirmation[],
+): FindingCommentEdit[] {
+  const findFix = (thread: FindingThread) =>
+    confirmations.find((item) => item.id === thread.marker.id && item.status === 'fixed');
+
+  return threads.flatMap((thread) => {
+    const shared = threads.filter(
+      (other) => other.source === thread.source && other.commentID === thread.commentID,
+    );
+
+    if (shared[0] !== thread) {
+      return [];
+    }
+
+    const isFixed = shared.every((other) => findFix(other) !== undefined);
+    const commit = isFixed ? (findFix(thread)?.commit ?? null) : null;
+    const body = formatFixedFindingComment(thread.body, thread.marker, commit);
+
+    return [{ thread, body, isFixed, isRestored: !isFixed && body !== thread.body }];
+  });
+}
+
+function collectThreadChanges(
+  changes: readonly FindingCommentEdit[],
+  isWanted: (change: FindingCommentEdit) => boolean,
+): FindingCommentChange[] {
+  return changes.flatMap((change) =>
+    change.thread.source === 'review' && isWanted(change)
+      ? [
+          {
+            commentID: change.thread.commentID,
+            findingID: change.thread.marker.id,
+            isFixed: change.isFixed,
+            isRestored: change.isRestored,
+          },
+        ]
+      : [],
+  );
 }
 
 function toCommentURL(pr: PullRequestRef, thread: FindingThread): string {
