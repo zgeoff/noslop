@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createFixtureRepo } from '@noslop/runner/test-utils/create-fixture-repo';
-import { createProcessRunner } from '@noslop/runner/test-utils/create-process-runner';
+import { createTestRunner } from '@noslop/runner/test-utils/create-test-runner';
 import { readRunFolderPrefix } from '@zgeoff/testing/fs';
 import { readFilesAtCommit } from './read-files-at-commit';
 
@@ -12,7 +12,7 @@ async function setupTest() {
 
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
 
-  return { directory, runner: createProcessRunner() };
+  return { directory, runner: createTestRunner() };
 }
 
 test('it reads each file at the commit and leaves out a path the commit lacks', async () => {

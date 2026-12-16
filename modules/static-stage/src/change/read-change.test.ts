@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BUILT_IN_DEFAULTS } from '@noslop/config';
 import { createFixtureRepo } from '@noslop/runner/test-utils/create-fixture-repo';
-import { createProcessRunner } from '@noslop/runner/test-utils/create-process-runner';
+import { createTestRunner } from '@noslop/runner/test-utils/create-test-runner';
 import { readRunFolderPrefix } from '@zgeoff/testing/fs';
 import { readChange } from './read-change';
 
@@ -13,7 +13,7 @@ async function setupTest() {
 
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
 
-  return { directory, runner: createProcessRunner() };
+  return { directory, runner: createTestRunner() };
 }
 
 test('it reads the changed files between 2 commits with their line counts', async () => {

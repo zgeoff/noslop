@@ -8,7 +8,7 @@ import type { ReviewAdapter } from '@noslop/contract';
 import { buildStubAdapter } from '@noslop/contract/test-utils/build-stub-adapter';
 import { buildFindingID } from '@noslop/findings';
 import { createFixtureRepo } from '@noslop/runner/test-utils/create-fixture-repo';
-import { createProcessRunner } from '@noslop/runner/test-utils/create-process-runner';
+import { createTestRunner } from '@noslop/runner/test-utils/create-test-runner';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { readRunFolderPrefix } from '@zgeoff/testing/fs';
 import { runReview } from './run-review';
@@ -21,7 +21,7 @@ async function setupTest() {
 
   return {
     directory,
-    runner: createProcessRunner(),
+    runner: createTestRunner(),
     files: buildFakeReviewFiles(),
     clock: createFakeClock({ startMs: Date.UTC(2026, 0, 2, 3, 4, 5) }),
     logger: getLogger(['test']),

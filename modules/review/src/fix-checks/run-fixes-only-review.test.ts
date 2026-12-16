@@ -6,7 +6,7 @@ import { getLogger } from '@logtape/logtape';
 import { BUILT_IN_DEFAULTS } from '@noslop/config';
 import { buildStubAdapter } from '@noslop/contract/test-utils/build-stub-adapter';
 import { createFixtureRepo } from '@noslop/runner/test-utils/create-fixture-repo';
-import { createProcessRunner } from '@noslop/runner/test-utils/create-process-runner';
+import { createTestRunner } from '@noslop/runner/test-utils/create-test-runner';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { readRunFolderPrefix } from '@zgeoff/testing/fs';
 import { buildCountingRunner } from '../test-utils/build-counting-runner';
@@ -19,7 +19,7 @@ async function setupTest() {
 
   return {
     directory,
-    runner: createProcessRunner(),
+    runner: createTestRunner(),
     clock: createFakeClock({ startMs: Date.UTC(2026, 0, 2, 3, 4, 5) }),
     logger: getLogger(['test']),
   };

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BUILT_IN_DEFAULTS } from '@noslop/config';
 import { createFixtureRepo } from '@noslop/runner/test-utils/create-fixture-repo';
-import { createProcessRunner } from '@noslop/runner/test-utils/create-process-runner';
+import { createTestRunner } from '@noslop/runner/test-utils/create-test-runner';
 import { readRunFolderPrefix } from '@zgeoff/testing/fs';
 import { readChange } from './change/read-change';
 import { runStaticStage } from './run-static-stage';
@@ -15,7 +15,7 @@ async function setupTest() {
 
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
 
-  const runner = createProcessRunner();
+  const runner = createTestRunner();
 
   const readInstructionFindings = async (base: string, head: string) => {
     const repo = await createFixtureRepo([

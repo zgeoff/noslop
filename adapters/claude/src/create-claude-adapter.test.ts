@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { configure, getLogger, reset } from '@logtape/logtape';
 import { buildCallOutputSchema } from '@noslop/contract';
-import { createProcessRunner } from '@noslop/runner/test-utils/create-process-runner';
 import { createStubModelCLI } from '@noslop/runner/test-utils/create-stub-model-cli';
+import { createTestRunner } from '@noslop/runner/test-utils/create-test-runner';
 import { readRunFolderPrefix } from '@zgeoff/testing/fs';
 import { createClaudeAdapter } from './create-claude-adapter';
 
@@ -22,7 +22,7 @@ async function setupTest() {
 
   onTestFinished(() => reset());
 
-  return { directory, runner: createProcessRunner(), logger: getLogger(['noslop', 'test']) };
+  return { directory, runner: createTestRunner(), logger: getLogger(['noslop', 'test']) };
 }
 
 test('it runs claude with read tools alone, the schema and the effort, and reads the output', async () => {

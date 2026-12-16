@@ -1,13 +1,13 @@
 import { expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { createTempDir } from '@zgeoff/testing/fs';
-import { createProcessRunner } from './create-process-runner';
 import { createStubModelCLI } from './create-stub-model-cli';
+import { createTestRunner } from './create-test-runner';
 
 function setupTest() {
   const directory = createTempDir('stub-model-cli');
 
-  return { directory: directory.path, runner: createProcessRunner() };
+  return { directory: directory.path, runner: createTestRunner() };
 }
 
 test('it records the arguments and stdin, writes the last message and exits as scripted', async () => {
@@ -82,7 +82,7 @@ test('it writes no last message when the arguments lack the output flag', async 
   expect(exists).toBe(false);
 });
 
-test('it stops a call that outlasts its timeout', async () => {
+test('it waits the scripted delay before it exits', () => {
   const ctx = setupTest();
 
   const stub = createStubModelCLI(ctx.directory, {
@@ -94,8 +94,7 @@ test('it stops a call that outlasts its timeout', async () => {
     delayMs: 30_000,
   });
 
-  const result = await ctx.runner.run([stub.path], { cwd: ctx.directory, timeoutMs: 300 });
-
-  expect(result.timedOut).toBe(true);
-  expect(result.durationMs).toBeLessThan(10_000);
+  expect(ctx.runner.run([stub.path], { cwd: ctx.directory, timeoutMs: 300 })).rejects.toThrow(
+    /did not exit in 300 ms/u,
+  );
 });

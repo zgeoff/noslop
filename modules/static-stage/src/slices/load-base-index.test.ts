@@ -3,14 +3,14 @@ import { basename } from 'node:path';
 import { BUILT_IN_DEFAULTS } from '@noslop/config';
 import { buildStubRunner } from '@noslop/runner/test-utils/build-stub-runner';
 import { createFixtureRepo } from '@noslop/runner/test-utils/create-fixture-repo';
-import { createProcessRunner } from '@noslop/runner/test-utils/create-process-runner';
+import { createTestRunner } from '@noslop/runner/test-utils/create-test-runner';
 import { buildFakeIndexFiles } from '../test-utils/build-fake-index-files';
 import { loadBaseIndex } from './load-base-index';
 
 function setupTest() {
   const files = buildFakeIndexFiles();
 
-  return { files, cache: { directory: '/cache', files }, runner: createProcessRunner() };
+  return { files, cache: { directory: '/cache', files }, runner: createTestRunner() };
 }
 
 test('it gives 2 loads of one base at once the same index and leaves one cache file', async () => {
