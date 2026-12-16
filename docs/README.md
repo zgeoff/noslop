@@ -20,7 +20,6 @@ reasons.
 - [Development](runbooks/development.md): contributor setup, the checks, and running the CLI from
   source
 - [Running the eval](runbooks/running-the-eval.md): replay a labelled corpus and read its scores
-- [Releasing](runbooks/releasing.md): the release steps the release workflow does not do
 
 ## Reference
 

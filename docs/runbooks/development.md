@@ -120,8 +120,7 @@ CI does not run this lane.
 `bun run build:cli` bundles the CLI and every workspace package it imports into `apps/cli/dist`,
 with a manifest that holds no workspace dependency, and prints
 `built @noslop/cli@<version> in apps/cli/dist`. Use it to check the package that a release
-publishes. See [The CLI](../architecture/output/cli.md) for what the bundle holds and
-[Releasing](./releasing.md) for the publish.
+publishes. See [The CLI](../architecture/output/cli.md) for what the bundle holds.
 
 `bun run check:package-types` builds and packs the package, installs the tarball in 2 scratch
 projects, and runs tsc on a file that imports each library subpath. One project has no zod of its
