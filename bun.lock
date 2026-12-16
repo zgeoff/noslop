@@ -7,7 +7,6 @@
       "devDependencies": {
         "@commitlint/cli": "21.3.0",
         "@noslop/contract": "workspace:*",
-        "@noslop/runner": "workspace:*",
         "@stylistic/eslint-plugin": "6.1.0",
         "@tsconfig/strictest": "2.0.9",
         "@types/bun": "1.4.5",
@@ -40,6 +39,7 @@
       },
       "devDependencies": {
         "@logtape/logtape": "catalog:",
+        "@zgeoff/testing": "catalog:",
       },
     },
     "adapters/codex": {
@@ -53,13 +53,14 @@
       },
       "devDependencies": {
         "@logtape/logtape": "catalog:",
+        "@zgeoff/testing": "catalog:",
       },
     },
     "adapters/filesystem": {
       "name": "@noslop/filesystem",
       "version": "0.0.0",
       "devDependencies": {
-        "@noslop/runner": "workspace:*",
+        "@zgeoff/testing": "catalog:",
       },
     },
     "adapters/github": {
@@ -90,6 +91,9 @@
       "dependencies": {
         "@noslop/runner": "workspace:*",
       },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
+      },
     },
     "adapters/sqlite": {
       "name": "@noslop/sqlite",
@@ -102,7 +106,7 @@
       "devDependencies": {
         "@faker-js/faker": "catalog:",
         "@logtape/logtape": "catalog:",
-        "@noslop/runner": "workspace:*",
+        "@zgeoff/testing": "catalog:",
       },
     },
     "adapters/webhook": {
@@ -152,7 +156,7 @@
         "zod": "catalog:",
       },
       "devDependencies": {
-        "@noslop/runner": "workspace:*",
+        "@zgeoff/testing": "catalog:",
       },
     },
     "libs/runner": {
@@ -177,6 +181,9 @@
         "@noslop/runner": "workspace:*",
         "ts-pattern": "catalog:",
         "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
       },
     },
     "modules/findings": {
@@ -241,6 +248,7 @@
       },
       "devDependencies": {
         "@noslop/config": "workspace:*",
+        "@zgeoff/testing": "catalog:",
       },
     },
   },

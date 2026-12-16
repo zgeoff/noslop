@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { readTempPrefix } from '@noslop/runner/test-utils/read-temp-prefix';
+import { readRunFolderPrefix } from '@zgeoff/testing/fs';
 import type { TypesProject } from './build-types-project';
 import { buildTypesProject } from './build-types-project';
 import { formatPackageTypesReport } from './format-package-types-report';
@@ -89,7 +89,9 @@ async function runStepsFrom(
 }
 
 if (import.meta.main) {
-  const directory = await mkdtemp(join(tmpdir(), `${readTempPrefix()}noslop-package-types-`));
+  const directory = await mkdtemp(
+    join(tmpdir(), `${readRunFolderPrefix('')}noslop-package-types-`),
+  );
 
   try {
     const checked = await runPackageTypesCheck(directory, {

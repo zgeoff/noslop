@@ -17,12 +17,11 @@ import { githubCollections } from '@noslop/github/test-utils/github-collections'
 import { GITHUB_API_URL, STUB_APP_LOGIN } from '@noslop/github/test-utils/github-handlers';
 import { githubNetwork } from '@noslop/github/test-utils/github-network';
 import { watchGitHubRequests } from '@noslop/github/test-utils/watch-github-requests';
+import { createRunner } from '@noslop/process';
 import {
   createFixtureRepo,
   createFixtureRepoAt,
 } from '@noslop/runner/test-utils/create-fixture-repo';
-import { createProcessRunner } from '@noslop/runner/test-utils/create-process-runner';
-import { readTempPrefix } from '@noslop/runner/test-utils/read-temp-prefix';
 import {
   createSQLiteReporter,
   loadStore,
@@ -32,6 +31,7 @@ import {
 } from '@noslop/sqlite';
 import { seedNewerStore } from '@noslop/sqlite/test-utils/seed-newer-store';
 import { createFakeClock } from '@zgeoff/testing/clock';
+import { readRunFolderPrefix } from '@zgeoff/testing/fs';
 import { HttpResponse, http } from 'msw';
 import cliPackage from '../package.json' with { type: 'json' };
 import { readDeferralPolicy } from './config/read-deferral-policy';
@@ -45,7 +45,7 @@ import { sendResult } from './send-result';
 import { verify } from './verify';
 
 async function setupTest() {
-  const directory = await mkdtemp(join(tmpdir(), `${readTempPrefix()}noslop-cli-`));
+  const directory = await mkdtemp(join(tmpdir(), `${readRunFolderPrefix('')}noslop-cli-`));
 
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
 
@@ -64,7 +64,7 @@ async function setupTest() {
     adapter: ReviewAdapter,
     github: GitHubConnectionLoader = appLoader,
   ): CLIContext => ({
-    runner: createProcessRunner(),
+    runner: createRunner(),
     files: createFileSystem(),
     clock: createFakeClock({ startMs: Date.UTC(2026, 0, 2, 3, 4, 5) }),
     cwd,
@@ -404,11 +404,11 @@ test('it reviews a change with no --base from where it leaves main', async () =>
   ]);
 
   // the change sits on a detached HEAD, off the tip of main
-  await createProcessRunner().run(['git', 'checkout', '-q', '--detach', repo.commits[1] ?? ''], {
+  await createRunner().run(['git', 'checkout', '-q', '--detach', repo.commits[1] ?? ''], {
     cwd: repo.path,
   });
 
-  await createProcessRunner().run(['git', 'branch', '-f', 'main', repo.commits[0] ?? ''], {
+  await createRunner().run(['git', 'branch', '-f', 'main', repo.commits[0] ?? ''], {
     cwd: repo.path,
   });
 
@@ -433,7 +433,7 @@ test('it refuses a review with no --base in a repo with no origin/HEAD, main or 
     { message: 'base', files: { 'src/a.ts': 'export const a = 1;\n' } },
   ]);
 
-  await createProcessRunner().run(['git', 'branch', '-m', 'main', 'trunk'], { cwd: repo.path });
+  await createRunner().run(['git', 'branch', '-m', 'main', 'trunk'], { cwd: repo.path });
 
   const stub = buildStubAdapter({});
 

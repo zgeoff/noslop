@@ -5,12 +5,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildMockFinding } from '@noslop/contract/test-utils/build-mock-finding';
 import { buildMockReviewResult } from '@noslop/contract/test-utils/build-mock-review-result';
-import { readTempPrefix } from '@noslop/runner/test-utils/read-temp-prefix';
+import { readRunFolderPrefix } from '@zgeoff/testing/fs';
 import { writeReview } from '../reviews/write-review';
 import { loadStore } from './load-store';
 
 async function setupTest() {
-  const directory = await mkdtemp(join(tmpdir(), `${readTempPrefix()}noslop-store-`));
+  const directory = await mkdtemp(join(tmpdir(), `${readRunFolderPrefix('')}noslop-store-`));
 
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
 

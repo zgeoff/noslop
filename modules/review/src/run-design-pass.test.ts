@@ -6,12 +6,12 @@ import { getLogger } from '@logtape/logtape';
 import { BUILT_IN_DEFAULTS } from '@noslop/config';
 import { buildMockChangedFile } from '@noslop/contract/test-utils/build-mock-changed-file';
 import { buildStubAdapter } from '@noslop/contract/test-utils/build-stub-adapter';
-import { readTempPrefix } from '@noslop/runner/test-utils/read-temp-prefix';
+import { readRunFolderPrefix } from '@zgeoff/testing/fs';
 import { runDesignPass } from './run-design-pass';
 import { buildFakeReviewFiles } from './test-utils/build-fake-review-files';
 
 async function setupTest() {
-  const directory = await mkdtemp(join(tmpdir(), `${readTempPrefix()}noslop-design-`));
+  const directory = await mkdtemp(join(tmpdir(), `${readRunFolderPrefix('')}noslop-design-`));
 
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
 

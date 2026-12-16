@@ -6,11 +6,11 @@ import { configure, getLogger, reset } from '@logtape/logtape';
 import { buildCallOutputSchema } from '@noslop/contract';
 import { createProcessRunner } from '@noslop/runner/test-utils/create-process-runner';
 import { createStubModelCLI } from '@noslop/runner/test-utils/create-stub-model-cli';
-import { readTempPrefix } from '@noslop/runner/test-utils/read-temp-prefix';
+import { readRunFolderPrefix } from '@zgeoff/testing/fs';
 import { createClaudeAdapter } from './create-claude-adapter';
 
 async function setupTest() {
-  const directory = await mkdtemp(join(tmpdir(), `${readTempPrefix()}noslop-claude-`));
+  const directory = await mkdtemp(join(tmpdir(), `${readRunFolderPrefix('')}noslop-claude-`));
 
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
 

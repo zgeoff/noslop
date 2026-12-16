@@ -6,13 +6,13 @@ import { githubCollections } from '@noslop/github/test-utils/github-collections'
 import { GITHUB_API_URL } from '@noslop/github/test-utils/github-handlers';
 import { githubNetwork } from '@noslop/github/test-utils/github-network';
 import { createFixtureRepo } from '@noslop/runner/test-utils/create-fixture-repo';
-import { readTempPrefix } from '@noslop/runner/test-utils/read-temp-prefix';
+import { readRunFolderPrefix } from '@zgeoff/testing/fs';
 import { HttpResponse, http } from 'msw';
 import { createCLIContext } from '../context/create-cli-context';
 import { readTrustedPullRequest } from './read-trusted-pull-request';
 
 async function setupTest() {
-  const directory = await mkdtemp(join(tmpdir(), `${readTempPrefix()}noslop-trusted-`));
+  const directory = await mkdtemp(join(tmpdir(), `${readRunFolderPrefix('')}noslop-trusted-`));
 
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
 

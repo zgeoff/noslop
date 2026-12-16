@@ -5,11 +5,11 @@ import { join } from 'node:path';
 import { buildStubRunner } from '@noslop/runner/test-utils/build-stub-runner';
 import { createProcessRunner } from '@noslop/runner/test-utils/create-process-runner';
 import { createStubModelCLI } from '@noslop/runner/test-utils/create-stub-model-cli';
-import { readTempPrefix } from '@noslop/runner/test-utils/read-temp-prefix';
+import { readRunFolderPrefix } from '@zgeoff/testing/fs';
 import { createCodexReviewReviewer } from './create-codex-review-reviewer';
 
 async function setupTest() {
-  const directory = await mkdtemp(join(tmpdir(), `${readTempPrefix()}noslop-codex-review-`));
+  const directory = await mkdtemp(join(tmpdir(), `${readRunFolderPrefix('')}noslop-codex-review-`));
 
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
 

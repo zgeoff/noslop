@@ -15,6 +15,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@logtape/logtape": "catalog:"
+    "@logtape/logtape": "catalog:",
+    "@zgeoff/testing": "catalog:"
   }
 }

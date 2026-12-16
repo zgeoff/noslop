@@ -2,11 +2,13 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdir, mkdtemp, rm, symlink, utimes } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { readTempPrefix } from '@noslop/runner/test-utils/read-temp-prefix';
+import { readRunFolderPrefix } from '@zgeoff/testing/fs';
 import { loadReviewSession } from './load-review-session';
 
 async function setupTest() {
-  const directory = await mkdtemp(join(tmpdir(), `${readTempPrefix()}noslop-codex-sessions-`));
+  const directory = await mkdtemp(
+    join(tmpdir(), `${readRunFolderPrefix('')}noslop-codex-sessions-`),
+  );
 
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
 

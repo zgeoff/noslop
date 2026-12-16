@@ -7,13 +7,13 @@ import { BUILT_IN_DEFAULTS } from '@noslop/config';
 import { buildStubAdapter } from '@noslop/contract/test-utils/build-stub-adapter';
 import { createFixtureRepo } from '@noslop/runner/test-utils/create-fixture-repo';
 import { createProcessRunner } from '@noslop/runner/test-utils/create-process-runner';
-import { readTempPrefix } from '@noslop/runner/test-utils/read-temp-prefix';
 import { createFakeClock } from '@zgeoff/testing/clock';
+import { readRunFolderPrefix } from '@zgeoff/testing/fs';
 import { buildCountingRunner } from '../test-utils/build-counting-runner';
 import { runFixesOnlyReview } from './run-fixes-only-review';
 
 async function setupTest() {
-  const directory = await mkdtemp(join(tmpdir(), `${readTempPrefix()}noslop-fixes-only-`));
+  const directory = await mkdtemp(join(tmpdir(), `${readRunFolderPrefix('')}noslop-fixes-only-`));
 
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
 

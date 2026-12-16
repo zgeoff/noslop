@@ -10,6 +10,6 @@
     "typecheck": "tsrs --fast --noEmit"
   },
   "devDependencies": {
-    "@noslop/runner": "workspace:*"
+    "@zgeoff/testing": "catalog:"
   }
 }

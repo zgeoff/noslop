@@ -1,5 +1,5 @@
 import { readlinkSync } from 'node:fs';
-import { buildPIDNamespace } from '../build-pid-namespace';
+import { buildPIDNamespace } from '@noslop/runner';
 
 export const PID_NAMESPACE_LINK = '/proc/self/ns/pid';
 

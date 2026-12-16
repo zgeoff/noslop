@@ -17,6 +17,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@noslop/config": "workspace:*"
+    "@noslop/config": "workspace:*",
+    "@zgeoff/testing": "catalog:"
   }
 }

@@ -11,5 +11,8 @@
   },
   "dependencies": {
     "@noslop/runner": "workspace:*"
+  },
+  "devDependencies": {
+    "@zgeoff/testing": "catalog:"
   }
 }

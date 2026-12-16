@@ -2,13 +2,15 @@ import { expect, mock, onTestFinished, test } from 'bun:test';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { readTempPrefix } from '@noslop/runner/test-utils/read-temp-prefix';
+import { readRunFolderPrefix } from '@zgeoff/testing/fs';
 import { runPackageTypesCheck } from './run-package-types-check';
 import type { ProgramResult } from './run-program';
 import { runProgram } from './run-program';
 
 async function setupTest() {
-  const directory = await mkdtemp(join(tmpdir(), `${readTempPrefix()}noslop-package-types-test-`));
+  const directory = await mkdtemp(
+    join(tmpdir(), `${readRunFolderPrefix('')}noslop-package-types-test-`),
+  );
 
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
 

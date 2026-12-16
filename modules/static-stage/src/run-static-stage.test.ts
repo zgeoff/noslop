@@ -5,13 +5,13 @@ import { join } from 'node:path';
 import { BUILT_IN_DEFAULTS } from '@noslop/config';
 import { createFixtureRepo } from '@noslop/runner/test-utils/create-fixture-repo';
 import { createProcessRunner } from '@noslop/runner/test-utils/create-process-runner';
-import { readTempPrefix } from '@noslop/runner/test-utils/read-temp-prefix';
+import { readRunFolderPrefix } from '@zgeoff/testing/fs';
 import { readChange } from './change/read-change';
 import { runStaticStage } from './run-static-stage';
 import { buildFakeIndexFiles } from './test-utils/build-fake-index-files';
 
 async function setupTest() {
-  const directory = await mkdtemp(join(tmpdir(), `${readTempPrefix()}noslop-static-`));
+  const directory = await mkdtemp(join(tmpdir(), `${readRunFolderPrefix('')}noslop-static-`));
 
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
 

@@ -4,11 +4,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createFixtureRepo } from '@noslop/runner/test-utils/create-fixture-repo';
 import { createProcessRunner } from '@noslop/runner/test-utils/create-process-runner';
-import { readTempPrefix } from '@noslop/runner/test-utils/read-temp-prefix';
+import { readRunFolderPrefix } from '@zgeoff/testing/fs';
 import { buildNetChangeKey } from './build-net-change-key';
 
 async function setupTest() {
-  const directory = await mkdtemp(join(tmpdir(), `${readTempPrefix()}noslop-net-change-key-`));
+  const directory = await mkdtemp(
+    join(tmpdir(), `${readRunFolderPrefix('')}noslop-net-change-key-`),
+  );
 
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
 

@@ -66,4 +66,4 @@ pre-push:
     # the baseline's test job runs rig related, which skips test:related, so
     # the sweep of finished test runs' temp folders runs here
     - name: temp-sweep
-      run: bun scripts/run-temp-sweep.ts
+      run: bun adapters/process/src/run-temp-sweep.ts

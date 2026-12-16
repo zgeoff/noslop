@@ -8,13 +8,13 @@ import { buildStubAdapter } from '@noslop/contract/test-utils/build-stub-adapter
 import { buildFindingID } from '@noslop/findings';
 import { createFixtureRepo } from '@noslop/runner/test-utils/create-fixture-repo';
 import { createProcessRunner } from '@noslop/runner/test-utils/create-process-runner';
-import { readTempPrefix } from '@noslop/runner/test-utils/read-temp-prefix';
 import { createFakeClock } from '@zgeoff/testing/clock';
+import { readRunFolderPrefix } from '@zgeoff/testing/fs';
 import { runReview } from './run-review';
 import { buildFakeReviewFiles } from './test-utils/build-fake-review-files';
 
 async function setupTest() {
-  const directory = await mkdtemp(join(tmpdir(), `${readTempPrefix()}noslop-review-`));
+  const directory = await mkdtemp(join(tmpdir(), `${readRunFolderPrefix('')}noslop-review-`));
 
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
 
