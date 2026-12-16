@@ -187,6 +187,9 @@ test('it gives the hunks of every file but a data file when they fit the call li
 test('it writes the hunks of every file but a data file to a new file in the worktree when they pass the call limit', async () => {
   const ctx = await setupTest();
 
+  ctx.files.texts.set(join(ctx.directory, 'hunks.md'), 'a checked-out file\n');
+  ctx.files.texts.set(join(ctx.directory, '.noslop-design-hunks.md'), 'another checked-out file\n');
+
   const stub = buildStubAdapter({ design: [{ findings: { design: [] } }] });
 
   await runDesignPass({
@@ -291,7 +294,16 @@ test('it writes the hunks of every file but a data file to a new file in the wor
 
   const hunks = ctx.files.texts.get(join(ctx.directory, hunksFile)) ?? '';
 
-  expect([...ctx.files.texts.keys()]).toStrictEqual([join(ctx.directory, hunksFile)]);
+  expect([...ctx.files.texts.keys()].toSorted()).toStrictEqual(
+    ['.noslop-design-hunks.md', 'hunks.md', hunksFile]
+      .map((path) => join(ctx.directory, path))
+      .toSorted(),
+  );
+
+  expect([
+    ctx.files.texts.get(join(ctx.directory, 'hunks.md')),
+    ctx.files.texts.get(join(ctx.directory, '.noslop-design-hunks.md')),
+  ]).toStrictEqual(['a checked-out file\n', 'another checked-out file\n']);
 
   expect(prompt).toInclude(
     ['- `src/a.ts`', '- `src/big.ts`', '- `src/c.ts`', '- `src/d.ts`'].join('\n'),

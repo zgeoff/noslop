@@ -1,9 +1,10 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { getLogger } from '@logtape/logtape';
 import { BUILT_IN_DEFAULTS } from '@noslop/config';
+import type { ReviewAdapter } from '@noslop/contract';
 import { buildStubAdapter } from '@noslop/contract/test-utils/build-stub-adapter';
 import { buildFindingID } from '@noslop/findings';
 import { createFixtureRepo } from '@noslop/runner/test-utils/create-fixture-repo';
@@ -455,6 +456,17 @@ test('it keeps the files of the secrets risk class out of the worktree the calls
     light: [{ findings: { correctness: [], 'naming-shape-and-comments': [], tests: [] } }],
   });
 
+  const removedAtCall: string[][] = [];
+
+  const adapter: ReviewAdapter = {
+    ...stub.adapter,
+    runCall: (call, adapterContext) => {
+      removedAtCall.push(ctx.files.removed.map((path) => relative(call.cwd, path)));
+
+      return stub.adapter.runCall(call, adapterContext);
+    },
+  };
+
   await Bun.write(join(ctx.directory, 'temp', '.keep'), '');
 
   await runReview({
@@ -468,7 +480,7 @@ test('it keeps the files of the secrets risk class out of the worktree the calls
     config: BUILT_IN_DEFAULTS,
     configHash: 'hash',
     rules: null,
-    adapter: stub.adapter,
+    adapter,
     logger: ctx.logger,
     tempDir: join(ctx.directory, 'temp'),
     cache: null,
@@ -480,8 +492,11 @@ test('it keeps the files of the secrets risk class out of the worktree the calls
     pastEscapes: [],
   });
 
-  expect(ctx.files.removed).toHaveLength(1);
-  expect(ctx.files.removed[0]).toEndWith('.env.local');
+  const seenFiles = stub.seenFiles.map((files, index) =>
+    files.filter((file) => removedAtCall[index]?.includes(file) !== true),
+  );
+
+  expect(seenFiles).toStrictEqual([[join('src', 'total.ts')], [join('src', 'total.ts')]]);
 });
 
 test('it removes a submodule folder that the secrets risk class names and runs the calls', async () => {
