@@ -2,9 +2,9 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { readTempPrefix } from '@noslop/runner';
 import { z } from 'zod';
 import rootPackage from '../package.json' with { type: 'json' };
+import { readTempPrefix } from './read-temp-prefix';
 import { writeNewerZodPackage } from './write-newer-zod-package';
 
 async function setupTest() {

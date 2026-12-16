@@ -1,13 +1,13 @@
 import { expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { createTempDir } from '@zgeoff/testing/fs';
-import { createRunner } from '../index';
+import { createProcessRunner } from './create-process-runner';
 import { createStubModelCLI } from './create-stub-model-cli';
 
 function setupTest() {
   const directory = createTempDir('stub-model-cli');
 
-  return { directory: directory.path, runner: createRunner() };
+  return { directory: directory.path, runner: createProcessRunner() };
 }
 
 test('it records the arguments and stdin, writes the last message and exits as scripted', async () => {

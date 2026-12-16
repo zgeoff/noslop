@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { buildLimitedRunner } from './build-limited-runner';
-import type { RunResult } from './create-runner';
+import type { RunResult } from './types';
 
 test('it holds the runs past the limit until a running one ends, then starts them in the order they asked', async () => {
   const gates = [
