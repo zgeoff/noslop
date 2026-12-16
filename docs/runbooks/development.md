@@ -51,10 +51,10 @@ The test preload in `bunfig.toml` registers the extra matchers and starts the st
 so the tests reach no real GitHub. Follow the `testing` skill when you write tests.
 
 Start each test's temp folder name with `readRunFolderPrefix('')` from `@zgeoff/testing/fs`, which
-gives the test process's PID and PID namespace. Before each push, the pre-push hook runs
-`bun adapters/process/src/run-temp-sweep.ts`, which removes each such folder of the same namespace
-whose process no longer runs, so a killed run leaves nothing behind for the next one. On a system
-with no PID namespace, such as macOS, the sweep removes nothing.
+returns a prefix made of the test process's PID and PID namespace. Before each push, the pre-push
+hook runs `bun adapters/process/src/run-temp-sweep.ts`, which removes each such folder of the same
+namespace whose process no longer runs, so a killed run leaves nothing behind for the next one. On a
+system with no PID namespace, such as macOS, the sweep removes nothing.
 
 ## The git hooks
 
