@@ -89,6 +89,11 @@ passes.
    - Leave its webhook off, because noslop acts only when a command runs.
    - Give it repository permissions for what it does: read contents, write pull requests, write
      issues, write checks, and read metadata.
+   - To let noslop resolve the review threads it started when it confirms a fix, give the App write
+     contents in place of read contents. GitHub requires that permission for the resolve. With write
+     contents, the App can also push to the repo, so decide whether you grant it. Without it, noslop
+     leaves those threads open and logs a warning. In a repo that requires resolved threads before a
+     merge, a person then has to resolve them before the pull request merges.
 2. Generate a private key for the App, and note the App's ID.
 3. Install the App on the repo, and note the installation ID from the installation's settings URL.
 4. On the machine or runner that reviews, [install the CLI](#install-the-cli), and give it `git` and
@@ -114,7 +119,8 @@ passes.
 7. Have your automation run that command on each push to the pull request. Each review covers only
    the commits since the last one.
 8. Have it run `noslop check --pr <number> --repo <owner/name>`, started the same way, after each
-   reply to a finding, so the check run updates with the new answers and no new review.
+   reply to a finding, so the check run updates with the new answers and no new review. A `fixed`
+   reply stays open until the next review, or a run with `--fixes-only`, confirms the fix.
 9. Make the `noslop` check required in the branch protection of the default branch, so a pull
    request merges only once every finding holds a valid answer.
 

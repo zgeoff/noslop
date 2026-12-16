@@ -27,9 +27,11 @@ At Light, grouping puts every fired lens into one call, a lens that no call list
 a Light change is small enough for one prompt to hold. The model split below can still part that
 call. At Standard and Deep, the calls follow the grouping, one call per group that fired.
 
-One call runs on one model, at every depth. After grouping, a call whose lenses set different models
-splits into one call per model, so a lens whose config sets a model of its own leaves its call, the
-Light call included.
+noslop names at most one model for each call, at every depth. After grouping, a call whose lenses
+set different models splits into one call per model, so a lens whose config sets a model of its own
+leaves its call, the Light call included. When neither the lenses nor the config name a model,
+noslop names none, and the model CLI runs its own default. Claude Code can use more than one model
+inside a call, so the [adapter](./adapters.md) records the model that ran.
 
 ## Effort, model and timeout
 
