@@ -211,7 +211,7 @@ async function loadDoneRuns(
   ctx: CLIContext,
   caseIDs: ReadonlySet<string>,
 ): Promise<CaseRun[]> {
-  const exists = await Bun.file(path).exists();
+  const exists = await ctx.files.exists(path);
 
   if (!exists) {
     return [];

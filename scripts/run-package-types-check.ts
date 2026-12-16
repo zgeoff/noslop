@@ -1,12 +1,12 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { readTempPrefix } from '@noslop/runner/test-utils/read-temp-prefix';
 import type { TypesProject } from './build-types-project';
 import { buildTypesProject } from './build-types-project';
 import { formatPackageTypesReport } from './format-package-types-report';
 import type { PackageTypesResult, PackageTypesStep } from './pick-next-package-types-step';
 import { pickNextPackageTypesStep } from './pick-next-package-types-step';
-import { readTempPrefix } from './read-temp-prefix';
 import type { ProgramResult } from './run-program';
 import { runProgram } from './run-program';
 import { writeCLIPackage } from './write-cli-package';

@@ -27,9 +27,15 @@ export function buildFakeFiles(): FakeFiles {
       makeFolder(dirname(path));
     },
     makeFolder,
+    exists: (path) => Promise.resolve(texts.has(path)),
     readJson: (path) => {
       const text = texts.get(path);
-      const parsed: unknown = text === undefined ? null : JSON.parse(text);
+
+      if (text === undefined) {
+        return Promise.reject(new Error(`ENOENT: no such file or directory, open '${path}'`));
+      }
+
+      const parsed: unknown = JSON.parse(text);
 
       return Promise.resolve(parsed);
     },

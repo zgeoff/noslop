@@ -42,6 +42,6 @@ app constructs each adapter and passes it to the module that uses it.
   [0016](0016-the-stack.md).
 - 2026-11-17: removed the `github-app` server from `apps/`, since every review runs through the CLI.
 - 2026-12-17: moved the process-spawning half of the `runner` lib into the `process` adapter and
-  added the `filesystem` adapter, so no module or lib touches the disk, a process or the system
-  clock: each module declares the files it needs, and the CLI passes in the adapters and the system
-  clock.
+  added the `filesystem` adapter, so no module or lib touches the disk, a process or the wall clock:
+  each module declares the files it needs, and the CLI passes in the adapters and the system clock.
+  Modules still time a call with a monotonic timer, which is not a clock reading.

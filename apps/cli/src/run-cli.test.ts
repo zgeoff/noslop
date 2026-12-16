@@ -11299,6 +11299,59 @@ test('it resumes an eval, keeping the cases the out folder holds and replaying t
   expect(runs).toMatchObject([{ caseID: 'case-a' }, { caseID: 'case-b' }]);
 });
 
+test('it looks for the runs of an eval to resume through the file port', async () => {
+  const ctx = await setupTest();
+
+  const repo = await createFixtureRepo([
+    { message: 'base', files: { 'src/a.ts': 'export const a = 1;\n' } },
+    { message: 'head', files: { 'src/a.ts': 'export const a = 2;\n' } },
+  ]);
+
+  await Bun.write(
+    join(ctx.directory, 'corpus', 'case-a', 'case.json'),
+    JSON.stringify({
+      id: 'case-a',
+      repo: repo.path,
+      base: repo.commits[0],
+      head: repo.commits[1],
+      title: 'Change a',
+      body: '',
+      findings: [],
+      escapes: [],
+    }),
+  );
+
+  const args = [
+    'eval',
+    '--corpus',
+    join(ctx.directory, 'corpus'),
+    '--out',
+    join(ctx.directory, 'out'),
+  ];
+
+  await runCLI(
+    args,
+    ctx.buildContext(
+      ctx.directory,
+      buildStubAdapter({ light: [{ findings: { correctness: [] } }] }).adapter,
+    ),
+  );
+
+  const stub = buildStubAdapter({ light: [{ findings: { correctness: [] } }] });
+  const context = ctx.buildContext(ctx.directory, stub.adapter);
+
+  await runCLI([...args, '--resume'], {
+    ...context,
+    files: {
+      ...context.files,
+      exists: (path) =>
+        path.endsWith('runs.json') ? Promise.resolve(false) : context.files.exists(path),
+    },
+  });
+
+  expect(stub.requests.map((request) => request.callID)).toStrictEqual(['light']);
+});
+
 test("it reads the repo: rules of an eval case from the case's repo and records the rule a finding cites", async () => {
   const ctx = await setupTest();
 

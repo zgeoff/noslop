@@ -6,7 +6,10 @@ export interface CorpusFiles {
   // The names of the folders in a folder. Rejects when the folder does not exist.
   listFolders: (directory: string) => Promise<string[]>;
 
-  // The parsed JSON of the file, or null when it does not exist.
+  // Whether the file exists.
+  exists: (path: string) => Promise<boolean>;
+
+  // The parsed JSON of the file. Rejects when the file does not exist or is not JSON.
   readJson: (path: string) => Promise<unknown>;
 }
 
@@ -17,11 +20,13 @@ export async function loadCorpus(corpusDir: string, files: CorpusFiles): Promise
   const cases: Case[] = [];
 
   for (const name of names) {
-    const raw = await files.readJson(join(corpusDir, name, 'case.json'));
+    const path = join(corpusDir, name, 'case.json');
 
-    if (raw === null) {
+    if (!(await files.exists(path))) {
       continue;
     }
+
+    const raw = await files.readJson(path);
 
     const parsed = caseSchema.safeParse(raw);
 

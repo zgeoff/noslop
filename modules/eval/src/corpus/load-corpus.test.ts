@@ -296,3 +296,24 @@ test('it rejects a case whose list of answered fixes is empty', () => {
     /case cart-refusal is not a valid case[\s\S]*fixes/u,
   );
 });
+
+test('it rejects a case file that holds JSON null', () => {
+  const ctx = setupTest();
+
+  ctx.files.write(join(ctx.directory, 'empty', 'case.json'), 'null');
+
+  expect(ctx.loadCorpus(ctx.directory)).rejects.toThrowWithMessage(
+    Error,
+    /case empty is not a valid case/u,
+  );
+});
+
+test('it skips a case folder that has no case file', async () => {
+  const ctx = setupTest();
+
+  ctx.files.makeFolder(join(ctx.directory, 'bare'));
+
+  const received = await ctx.loadCorpus(ctx.directory);
+
+  expect(received).toStrictEqual([]);
+});

@@ -2,8 +2,8 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { readTempPrefix } from '@noslop/runner/test-utils/read-temp-prefix';
 import rootPackage from '../package.json' with { type: 'json' };
-import { readTempPrefix } from './read-temp-prefix';
 import { readCLIManifest, writeCLIPackage } from './write-cli-package';
 
 async function setupTest() {

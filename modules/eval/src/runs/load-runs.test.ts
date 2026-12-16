@@ -219,11 +219,8 @@ test('it rejects a run whose finding has no anchor', () => {
   });
 });
 
-test('it rejects a recorded run that does not exist', () => {
+test('it rejects a recorded run that does not exist with the no-such-file error', () => {
   const ctx = setupTest();
 
-  expect(ctx.loadRuns(join(ctx.directory, 'run.json'))).rejects.toThrowWithMessage(
-    Error,
-    /does not exist/u,
-  );
+  expect(ctx.loadRuns(join(ctx.directory, 'run.json'))).rejects.toThrow(/ENOENT/u);
 });

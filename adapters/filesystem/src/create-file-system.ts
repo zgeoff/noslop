@@ -7,7 +7,10 @@ export interface FileSystem {
   // The text of the file, or null when it does not exist.
   readText: (path: string) => Promise<string | null>;
 
-  // The parsed JSON of the file, or null when it does not exist. Throws on text that is not JSON.
+  // Whether the file exists.
+  exists: (path: string) => Promise<boolean>;
+
+  // The parsed JSON of the file. Throws when the file does not exist or is not JSON.
   readJson: (path: string) => Promise<unknown>;
 
   // The names of the folders in a folder. Throws when the folder does not exist.
@@ -36,16 +39,9 @@ export function createFileSystem(): FileSystem {
 
       return exists ? file.text() : null;
     },
+    exists: (path) => Bun.file(path).exists(),
     readJson: async (path) => {
-      const file = Bun.file(path);
-
-      const exists = await file.exists();
-
-      if (!exists) {
-        return null;
-      }
-
-      const parsed: unknown = await file.json();
+      const parsed: unknown = await Bun.file(path).json();
 
       return parsed;
     },

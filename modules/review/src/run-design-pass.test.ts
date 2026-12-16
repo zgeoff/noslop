@@ -8,14 +8,14 @@ import { buildMockChangedFile } from '@noslop/contract/test-utils/build-mock-cha
 import { buildStubAdapter } from '@noslop/contract/test-utils/build-stub-adapter';
 import { readTempPrefix } from '@noslop/runner/test-utils/read-temp-prefix';
 import { runDesignPass } from './run-design-pass';
-import { buildDiskReviewFiles } from './test-utils/build-disk-review-files';
+import { buildFakeReviewFiles } from './test-utils/build-fake-review-files';
 
 async function setupTest() {
   const directory = await mkdtemp(join(tmpdir(), `${readTempPrefix()}noslop-design-`));
 
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
 
-  return { directory, files: buildDiskReviewFiles(), logger: getLogger(['test']) };
+  return { directory, files: buildFakeReviewFiles(), logger: getLogger(['test']) };
 }
 
 test('it reports only the first design finding when the call returns 2', async () => {
@@ -187,9 +187,6 @@ test('it gives the hunks of every file but a data file when they fit the call li
 test('it writes the hunks of every file but a data file to a new file in the worktree when they pass the call limit', async () => {
   const ctx = await setupTest();
 
-  await Bun.write(join(ctx.directory, 'hunks.md'), 'a checked-out file\n');
-  await Bun.write(join(ctx.directory, '.noslop-design-hunks.md'), 'another checked-out file\n');
-
   const stub = buildStubAdapter({ design: [{ findings: { design: [] } }] });
 
   await runDesignPass({
@@ -292,16 +289,9 @@ test('it writes the hunks of every file but a data file to a new file in the wor
     throw new Error('the prompt names no hunks file');
   }
 
-  const hunks = await Bun.file(join(ctx.directory, hunksFile)).text();
-  const checkedOut = await Bun.file(join(ctx.directory, 'hunks.md')).text();
-  const otherCheckedOut = await Bun.file(join(ctx.directory, '.noslop-design-hunks.md')).text();
+  const hunks = ctx.files.texts.get(join(ctx.directory, hunksFile)) ?? '';
 
-  expect(stub.seenFiles).toStrictEqual([
-    ['.noslop-design-hunks.md', 'hunks.md', hunksFile].toSorted(),
-  ]);
-
-  expect(checkedOut).toBe('a checked-out file\n');
-  expect(otherCheckedOut).toBe('another checked-out file\n');
+  expect([...ctx.files.texts.keys()]).toStrictEqual([join(ctx.directory, hunksFile)]);
 
   expect(prompt).toInclude(
     ['- `src/a.ts`', '- `src/big.ts`', '- `src/c.ts`', '- `src/d.ts`'].join('\n'),

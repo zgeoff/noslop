@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createProcessRunner } from '@noslop/runner/test-utils/create-process-runner';
 import { createRunner } from './create-runner';
 
 async function setupTest() {
@@ -76,4 +77,24 @@ test('it rejects a binary that does not exist', async () => {
   const ctx = await setupTest();
 
   expect(ctx.runner.run(['noslop-no-such-binary'], { cwd: ctx.directory })).rejects.toThrow();
+});
+
+test('it runs each process as the runner that module tests use does', async () => {
+  const ctx = await setupTest();
+
+  const standIn = createProcessRunner();
+
+  const cases: [string[], { stdin?: string; timeoutMs?: number }][] = [
+    [['sh', '-c', 'echo out; echo err >&2; exit 3'], {}],
+    [['cat'], { stdin: 'the prompt' }],
+    [['sleep', '5'], { timeoutMs: 50 }],
+    [['sh', '-c', 'sleep 5 & wait'], { timeoutMs: 50 }],
+  ];
+
+  for (const [argv, options] of cases) {
+    const received = await ctx.runner.run(argv, { cwd: ctx.directory, ...options });
+    const expected = await standIn.run(argv, { cwd: ctx.directory, ...options });
+
+    expect({ ...received, durationMs: 0 }).toStrictEqual({ ...expected, durationMs: 0 });
+  }
 });

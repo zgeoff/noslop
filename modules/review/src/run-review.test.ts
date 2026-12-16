@@ -11,7 +11,7 @@ import { createProcessRunner } from '@noslop/runner/test-utils/create-process-ru
 import { readTempPrefix } from '@noslop/runner/test-utils/read-temp-prefix';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { runReview } from './run-review';
-import { buildDiskReviewFiles } from './test-utils/build-disk-review-files';
+import { buildFakeReviewFiles } from './test-utils/build-fake-review-files';
 
 async function setupTest() {
   const directory = await mkdtemp(join(tmpdir(), `${readTempPrefix()}noslop-review-`));
@@ -21,7 +21,7 @@ async function setupTest() {
   return {
     directory,
     runner: createProcessRunner(),
-    files: buildDiskReviewFiles(),
+    files: buildFakeReviewFiles(),
     clock: createFakeClock({ startMs: Date.UTC(2026, 0, 2, 3, 4, 5) }),
     logger: getLogger(['test']),
   };
@@ -480,11 +480,8 @@ test('it keeps the files of the secrets risk class out of the worktree the calls
     pastEscapes: [],
   });
 
-  expect(stub.seenFiles).not.toBeEmpty();
-
-  expect(stub.seenFiles).toSatisfyAll(
-    (files: string[]) => files.length === 1 && files[0] === join('src', 'total.ts'),
-  );
+  expect(ctx.files.removed).toHaveLength(1);
+  expect(ctx.files.removed[0]).toEndWith('.env.local');
 });
 
 test('it removes a submodule folder that the secrets risk class names and runs the calls', async () => {
@@ -543,6 +540,8 @@ test('it removes a submodule folder that the secrets risk class names and runs t
   });
 
   expect(stub.requests).not.toBeEmpty();
+  expect(ctx.files.removed).toHaveLength(1);
+  expect(ctx.files.removed[0]).toEndWith('secrets-module');
 });
 
 test('it retries a failed call once and lists a call that fails twice', async () => {
@@ -2037,8 +2036,8 @@ test('it gives the design call every file of a pull request whose hunks pass the
   }
 
   expect(stub.requests.map((request) => request.callID)).toStrictEqual(['light', 'design']);
-  expect(stub.seenFiles[0]).not.toContain(hunksFile);
-  expect(stub.seenFiles[1]).toContain(hunksFile);
+  expect([...ctx.files.texts.keys()]).toHaveLength(1);
+  expect([...ctx.files.texts.keys()][0]).toEndWith(hunksFile);
   expect(design.prompt).toInclude(['- `src/c.ts`', '- `src/e.ts`', '- `src/parse.ts`'].join('\n'));
   expect(design.prompt).not.toInclude(`'${'c'.repeat(1000)}`);
   expect(design.prompt.length).toBeLessThanOrEqual(40_000);

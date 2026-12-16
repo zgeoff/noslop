@@ -54,16 +54,12 @@ const caseRunSchema = z.strictObject({
 });
 
 export interface RunFiles {
-  // The parsed JSON of the file, or null when it does not exist.
+  // The parsed JSON of the file. Rejects when the file does not exist or is not JSON.
   readJson: (path: string) => Promise<unknown>;
 }
 
 export async function loadRuns(path: string, files: RunFiles): Promise<CaseRun[]> {
   const raw = await files.readJson(path);
-
-  if (raw === null) {
-    throw new Error(`the recorded run ${path} does not exist`);
-  }
 
   return z.array(caseRunSchema).parse(raw);
 }
