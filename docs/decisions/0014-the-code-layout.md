@@ -2,16 +2,16 @@
 
 - Date: 2026-10-17
 - Status: decided
-- Updated: 2026-11-17
+- Updated: 2026-12-17
 
 noslop is one Bun workspace in 4 folders, and every package takes the `@noslop/` scope:
 
-| Folder      | Holds                                                                            |
-| ----------- | -------------------------------------------------------------------------------- |
-| `apps/`     | Deployables: `cli`, published as `@noslop/cli` with the bin `noslop`             |
-| `modules/`  | `config`, `static-stage`, `routing`, `lenses`, `review`, `findings`, `eval`      |
-| `adapters/` | One package per outside system: `codex`, `claude`, `github`, `sqlite`, `webhook` |
-| `libs/`     | Shared code: `contract` for the zod schemas, `runner` for spawning a process     |
+| Folder      | Holds                                                                                                     |
+| ----------- | --------------------------------------------------------------------------------------------------------- |
+| `apps/`     | Deployables: `cli`, published as `@noslop/cli` with the bin `noslop`                                      |
+| `modules/`  | `config`, `static-stage`, `routing`, `lenses`, `review`, `findings`, `eval`                               |
+| `adapters/` | One package per outside system: `codex`, `claude`, `github`, `sqlite`, `webhook`, `filesystem`, `process` |
+| `libs/`     | Shared code: `contract` for the zod schemas, `runner` for the runner type and its helpers                 |
 
 A package exposes its entry point and its `test-utils` helpers through its `exports` map. A check by
 tag enforces the boundaries: a module never imports an adapter, and libs depend only on libs. The
@@ -41,3 +41,7 @@ app constructs each adapter and passes it to the module that uses it.
 - 2026-10-17: added the `runner` lib, the one place that spawns a process under
   [0016](0016-the-stack.md).
 - 2026-11-17: removed the `github-app` server from `apps/`, since every review runs through the CLI.
+- 2026-12-17: moved the process-spawning half of the `runner` lib into the `process` adapter and
+  added the `filesystem` adapter, so no module or lib touches the disk, a process or the system
+  clock: each module declares the files it needs, and the CLI passes in the adapters and the system
+  clock.

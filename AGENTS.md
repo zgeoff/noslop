@@ -53,7 +53,8 @@ source through an `exports` map that points at `src/index.ts`.
 apps/              deployables
   cli/             @noslop/cli, the bin `noslop`; composition root for a review
 modules/           config, static-stage, routing, lenses, review, findings, eval
-adapters/          one outside system each: codex, claude, github, sqlite, webhook
+adapters/          one outside system each: codex, claude, github, sqlite, webhook, filesystem,
+                   process
 libs/              shared code that belongs to no domain: contract, runner
 docs/
   architecture/    what is built, by area, with an overview
