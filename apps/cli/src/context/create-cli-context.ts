@@ -4,10 +4,12 @@ import { getLogger } from '@logtape/logtape';
 import { createClaudeAdapter } from '@noslop/claude';
 import { createCodexAdapter } from '@noslop/codex';
 import type { Reporter, ReviewAdapter } from '@noslop/contract';
+import { createFileSystem } from '@noslop/filesystem';
 import { createGitHubReporter } from '@noslop/github';
-import { createRunner } from '@noslop/runner';
+import { createRunner } from '@noslop/process';
 import { createSQLiteReporter } from '@noslop/sqlite';
 import { createWebhookReporter } from '@noslop/webhook';
+import { systemClock } from '@zgeoff/std';
 import cliPackage from '../../package.json' with { type: 'json' };
 import { readDeferralPolicy } from '../config/read-deferral-policy';
 import { createJSONReporter } from '../review/create-json-reporter';
@@ -55,6 +57,8 @@ export function createCLIContext(env: Readonly<Record<string, string | undefined
 
   return {
     runner,
+    files: createFileSystem(),
+    clock: systemClock,
     cwd: process.cwd(),
     cacheDir,
     dataDir,

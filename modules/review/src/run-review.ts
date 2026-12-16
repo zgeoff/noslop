@@ -21,7 +21,8 @@ import { buildFindings } from '@noslop/findings';
 import { renderHunks } from '@noslop/lenses';
 import type { PlannedCall, Route } from '@noslop/routing';
 import type { Runner } from '@noslop/runner';
-import type { StaticStageResult } from '@noslop/static-stage';
+import type { IndexCache, StaticStageResult } from '@noslop/static-stage';
+import type { Clock } from '@zgeoff/std';
 import { buildDroppedFindings } from './build-dropped-findings';
 import { planReview } from './calls/plan-review';
 import type { CallBatch } from './calls/run-planned-calls';
@@ -33,6 +34,7 @@ import { runMergePass } from './merge/run-merge-pass';
 import { readDismissedFindings } from './read-dismissed-findings';
 import type { DesignPass } from './run-design-pass';
 import { runDesignPass } from './run-design-pass';
+import type { ReviewFiles } from './types';
 import { createReviewWorktree } from './worktree/create-review-worktree';
 import { removeReviewWorktree } from './worktree/remove-review-worktree';
 
@@ -54,7 +56,8 @@ export interface RunReviewOptions {
   logger: Logger;
 
   tempDir: string;
-  cacheDir: string | null;
+  cache: IndexCache | null;
+  files: ReviewFiles;
   title: string;
   body: string;
   linkedIssue: string | null;
@@ -68,7 +71,7 @@ export interface RunReviewOptions {
   pastEscapes: readonly string[];
   readConsumerFile?: (repo: string, path: string) => Promise<string | null>;
   author?: string;
-  now?: () => Date;
+  clock: Clock;
 
   mergeModel?: string | null;
 
@@ -97,8 +100,7 @@ interface PassContext {
 }
 
 export async function runReview(options: RunReviewOptions): Promise<ReviewRun> {
-  const now = options.now ?? (() => new Date());
-  const startedAt = now().toISOString();
+  const startedAt = new Date(options.clock.now()).toISOString();
 
   const plan = await planReview(options);
 
@@ -168,7 +170,7 @@ export async function runReview(options: RunReviewOptions): Promise<ReviewRun> {
         ? {}
         : { unjudgedFixes: fixChecks.unjudged }),
       startedAt,
-      endedAt: now().toISOString(),
+      endedAt: new Date(options.clock.now()).toISOString(),
     },
   };
 }
@@ -206,6 +208,7 @@ async function runPasses(ctx: PassContext): Promise<Passes> {
 
   const worktree = {
     runner: ctx.options.runner,
+    files: ctx.options.files,
     repoDir: ctx.options.repoDir,
     worktree: ctx.worktree,
     head: ctx.change.head,
@@ -261,6 +264,7 @@ async function runFindingPasses(
     riskClasses: ctx.stage.signals.riskClasses,
     config: options.config,
     adapter: options.adapter,
+    disk: options.files,
     callID: pickPassID(ctx, DESIGN_CALL),
     depth: ctx.route.depth,
     worktree: ctx.worktree,
@@ -340,7 +344,7 @@ function runDroppedFixChecks(
     staticCheck: {
       config: options.config,
       linkedIssue: options.linkedIssue,
-      cacheDir: options.cacheDir,
+      cache: options.cache,
       ...(options.author === undefined ? {} : { author: options.author }),
     },
   });

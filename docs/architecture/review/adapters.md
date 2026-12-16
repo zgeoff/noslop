@@ -59,11 +59,11 @@ pass only groups the findings it reads.
 
 ## Running a process
 
-Every process noslop starts goes through the runner in the runner library, so a test replaces every
-spawn with a stand-in runner. The runner starts each process in its own process group, with the
-prompt on stdin. On a timeout it stops the whole group, then kills it outright when it ignores the
-stop signal, because a model CLI starts children that would otherwise hold its output pipes open
-after it exits.
+Every process noslop starts goes through a runner that the CLI builds from the process adapter and
+passes in, so a test replaces every spawn with a stand-in runner. The runner starts each process in
+its own process group, with the prompt on stdin. On a timeout it stops the whole group, then kills
+it outright when it ignores the stop signal, because a model CLI starts children that would
+otherwise hold its output pipes open after it exits.
 
 ## Read-only by configuration
 

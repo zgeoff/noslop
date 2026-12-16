@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { getLogger } from '@logtape/logtape';
-import { readTempPrefix } from '@noslop/runner';
+import { readRunFolderPrefix } from '@zgeoff/testing/fs';
 import { buildCallOutputSchema } from '../index';
 import { buildStubAdapter } from './build-stub-adapter';
 
@@ -83,7 +83,7 @@ test('it rejects a call that has no answer left', () => {
 });
 
 test('it records the files of the working directory that each call saw, outside git', async () => {
-  const directory = await mkdtemp(join(tmpdir(), `${readTempPrefix()}noslop-stub-adapter-`));
+  const directory = await mkdtemp(join(tmpdir(), `${readRunFolderPrefix('')}noslop-stub-adapter-`));
 
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
 

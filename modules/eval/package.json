@@ -14,5 +14,8 @@
     "@noslop/runner": "workspace:*",
     "ts-pattern": "catalog:",
     "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@zgeoff/testing": "catalog:"
   }
 }

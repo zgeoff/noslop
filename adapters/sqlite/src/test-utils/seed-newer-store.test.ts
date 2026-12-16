@@ -3,12 +3,12 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { readTempPrefix } from '@noslop/runner';
+import { readRunFolderPrefix } from '@zgeoff/testing/fs';
 import { z } from 'zod';
 import { seedNewerStore } from './seed-newer-store';
 
 async function setupTest() {
-  const directory = await mkdtemp(join(tmpdir(), `${readTempPrefix()}noslop-store-`));
+  const directory = await mkdtemp(join(tmpdir(), `${readRunFolderPrefix('')}noslop-store-`));
 
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
 

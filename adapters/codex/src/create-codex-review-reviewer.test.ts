@@ -2,13 +2,14 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, readdir, rm, utimes } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createRunner, readTempPrefix } from '@noslop/runner';
 import { buildStubRunner } from '@noslop/runner/test-utils/build-stub-runner';
 import { createStubModelCLI } from '@noslop/runner/test-utils/create-stub-model-cli';
+import { createTestRunner } from '@noslop/runner/test-utils/create-test-runner';
+import { readRunFolderPrefix } from '@zgeoff/testing/fs';
 import { createCodexReviewReviewer } from './create-codex-review-reviewer';
 
 async function setupTest() {
-  const directory = await mkdtemp(join(tmpdir(), `${readTempPrefix()}noslop-codex-review-`));
+  const directory = await mkdtemp(join(tmpdir(), `${readRunFolderPrefix('')}noslop-codex-review-`));
 
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
 
@@ -182,7 +183,7 @@ test('it reads the token use of a review from the session of the thread it start
   });
 
   const reviewer = createCodexReviewReviewer({
-    runner: createRunner(),
+    runner: createTestRunner(),
     tempDir: ctx.directory,
     timeoutMs: 60_000,
     command: stub.path,
@@ -224,7 +225,7 @@ test('it rejects a finished review that names no thread', async () => {
   });
 
   const reviewer = createCodexReviewReviewer({
-    runner: createRunner(),
+    runner: createTestRunner(),
     tempDir: ctx.directory,
     timeoutMs: 60_000,
     command: stub.path,
@@ -299,7 +300,7 @@ test('it removes the session files of its own review and never another run', asy
   });
 
   const reviewer = createCodexReviewReviewer({
-    runner: createRunner(),
+    runner: createTestRunner(),
     tempDir: ctx.directory,
     timeoutMs: 60_000,
     command: stub.path,

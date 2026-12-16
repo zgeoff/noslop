@@ -50,11 +50,11 @@ bun test ./modules/config
 The test preload in `bunfig.toml` registers the extra matchers and starts the stand-in GitHub API,
 so the tests reach no real GitHub. Follow the `testing` skill when you write tests.
 
-Name each test's temp folder with `readTempPrefix()` from `@noslop/runner`, which starts the name
-with the test process's PID and PID namespace. Before `bun run test` starts the tests, it removes
-each such folder of the same namespace whose process no longer runs, so a killed run leaves nothing
-behind for the next one. On a system with no PID namespace, such as macOS, the sweep removes
-nothing. `bun test` on its own skips that sweep.
+Start each test's temp folder name with `readRunFolderPrefix('')` from `@zgeoff/testing/fs`, which
+returns a prefix made of the test process's PID and PID namespace. Before each push, the pre-push
+hook runs `bun adapters/process/src/run-temp-sweep.ts`, which removes each such folder of the same
+namespace whose process no longer runs, so a killed run leaves nothing behind for the next one. On a
+system with no PID namespace, such as macOS, the sweep removes nothing.
 
 ## The git hooks
 

@@ -39,6 +39,8 @@ export function createNoslopReviewer(options: NoslopReviewerOptions): CaseReview
 
         const run = await runReview({
           runner: options.ctx.runner,
+          files: options.ctx.files,
+          clock: options.ctx.clock,
           repoDir: corpusCase.repo,
           repo: corpusCase.id,
           base: getReplayBase(corpusCase),
@@ -52,7 +54,7 @@ export function createNoslopReviewer(options: NoslopReviewerOptions): CaseReview
           adapter: options.adapter,
           logger: options.ctx.logger,
           tempDir,
-          cacheDir: join(options.ctx.cacheDir, 'index'),
+          cache: { directory: join(options.ctx.cacheDir, 'index'), files: options.ctx.files },
           title: corpusCase.title,
           body: corpusCase.body,
           linkedIssue: corpusCase.linkedIssue ?? null,
@@ -132,7 +134,7 @@ async function runCaseFixChecks(
     staticCheck: {
       config,
       linkedIssue: target.corpusCase.linkedIssue ?? null,
-      cacheDir: join(options.ctx.cacheDir, 'index'),
+      cache: { directory: join(options.ctx.cacheDir, 'index'), files: options.ctx.files },
     },
   });
 

@@ -4,11 +4,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Finding } from '@noslop/contract';
 import { reviewResultSchema } from '@noslop/contract';
-import { createRunner, readTempPrefix } from '@noslop/runner';
+import { createRunner } from '@noslop/process';
 import { createFixtureRepo } from '@noslop/runner/test-utils/create-fixture-repo';
+import { readRunFolderPrefix } from '@zgeoff/testing/fs';
 
 async function setupTest() {
-  const directory = await mkdtemp(join(tmpdir(), `${readTempPrefix()}noslop-e2e-`));
+  const directory = await mkdtemp(join(tmpdir(), `${readRunFolderPrefix('')}noslop-e2e-`));
 
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
 

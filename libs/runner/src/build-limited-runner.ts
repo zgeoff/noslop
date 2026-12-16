@@ -1,4 +1,4 @@
-import type { Runner } from './create-runner';
+import type { Runner } from './types';
 
 export function buildLimitedRunner(inner: Runner, limit: number): Runner {
   if (!Number.isInteger(limit) || limit < 1) {

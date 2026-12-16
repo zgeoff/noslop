@@ -1,4 +1,3 @@
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ReviewConfig } from '@noslop/contract';
 import type { Runner } from '@noslop/runner';
@@ -8,6 +7,7 @@ import { readFilesAtCommit } from '../change/read-files-at-commit';
 import { isGlobMatch } from '../is-glob-match';
 import { collectSourceFacts } from '../source/collect-source-facts';
 import { parseSource } from '../source/parse-source';
+import type { IndexCache } from '../types';
 
 const locationSchema = z.strictObject({ path: z.string(), startLine: z.int(), endLine: z.int() });
 
@@ -26,7 +26,7 @@ export interface LoadBaseIndexOptions {
   repoDir: string;
   base: string;
   config: ReviewConfig;
-  cacheDir: string | null;
+  cache: IndexCache | null;
 }
 
 export async function loadBaseIndex(options: LoadBaseIndexOptions): Promise<BaseFunction[]> {
@@ -36,9 +36,12 @@ export async function loadBaseIndex(options: LoadBaseIndexOptions): Promise<Base
     .slice(0, 24);
 
   const cachePath =
-    options.cacheDir === null ? null : join(options.cacheDir, `base-index-${key}.json`);
+    options.cache === null ? null : join(options.cache.directory, `base-index-${key}.json`);
 
-  const cached = cachePath === null ? null : await readFile(cachePath, 'utf8').catch(() => null);
+  const cached =
+    options.cache === null || cachePath === null
+      ? null
+      : await options.cache.files.readText(cachePath).catch(() => null);
 
   if (cached !== null) {
     return baseIndexSchema.parse(JSON.parse(cached));
@@ -86,14 +89,10 @@ export async function loadBaseIndex(options: LoadBaseIndexOptions): Promise<Base
     }
   }
 
-  // the index lands under a name of its own and then moves into place, so a review that runs at the
-  // same time never reads a part-written cache file
-  if (options.cacheDir !== null && cachePath !== null) {
-    const partPath = `${cachePath}.${crypto.randomUUID()}.part`;
-
-    await mkdir(options.cacheDir, { recursive: true });
-    await writeFile(partPath, JSON.stringify(index));
-    await rename(partPath, cachePath);
+  // the write is atomic, so a review that runs at the same time never reads a part-written cache
+  // file
+  if (options.cache !== null && cachePath !== null) {
+    await options.cache.files.writeTextAtomically(cachePath, JSON.stringify(index));
   }
 
   return index;

@@ -3,17 +3,18 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BUILT_IN_DEFAULTS } from '@noslop/config';
-import { createRunner, readTempPrefix } from '@noslop/runner';
 import { createFixtureRepo } from '@noslop/runner/test-utils/create-fixture-repo';
+import { createTestRunner } from '@noslop/runner/test-utils/create-test-runner';
+import { readRunFolderPrefix } from '@zgeoff/testing/fs';
 import { readChange } from '../change/read-change';
 import { runStaticStage } from '../run-static-stage';
 
 async function setupTest() {
-  const directory = await mkdtemp(join(tmpdir(), `${readTempPrefix()}noslop-static-`));
+  const directory = await mkdtemp(join(tmpdir(), `${readRunFolderPrefix('')}noslop-static-`));
 
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
 
-  const runner = createRunner();
+  const runner = createTestRunner();
 
   const saveWithRollback = [
     'export function save(db: Db) {',
@@ -51,7 +52,7 @@ async function setupTest() {
       title: 'fix: change save',
       body: '',
       linkedIssue: null,
-      cacheDir: null,
+      cache: null,
       pastEscapes: [],
     });
 

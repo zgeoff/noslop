@@ -7,7 +7,6 @@
       "devDependencies": {
         "@commitlint/cli": "21.3.0",
         "@noslop/contract": "workspace:*",
-        "@noslop/runner": "workspace:*",
         "@stylistic/eslint-plugin": "6.1.0",
         "@tsconfig/strictest": "2.0.9",
         "@types/bun": "1.4.5",
@@ -40,6 +39,7 @@
       },
       "devDependencies": {
         "@logtape/logtape": "catalog:",
+        "@zgeoff/testing": "catalog:",
       },
     },
     "adapters/codex": {
@@ -53,6 +53,14 @@
       },
       "devDependencies": {
         "@logtape/logtape": "catalog:",
+        "@zgeoff/testing": "catalog:",
+      },
+    },
+    "adapters/filesystem": {
+      "name": "@noslop/filesystem",
+      "version": "0.0.0",
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
       },
     },
     "adapters/github": {
@@ -77,6 +85,16 @@
         "msw": "catalog:",
       },
     },
+    "adapters/process": {
+      "name": "@noslop/process",
+      "version": "0.0.0",
+      "dependencies": {
+        "@noslop/runner": "workspace:*",
+      },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
+      },
+    },
     "adapters/sqlite": {
       "name": "@noslop/sqlite",
       "version": "0.0.0",
@@ -88,7 +106,7 @@
       "devDependencies": {
         "@faker-js/faker": "catalog:",
         "@logtape/logtape": "catalog:",
-        "@noslop/runner": "workspace:*",
+        "@zgeoff/testing": "catalog:",
       },
     },
     "adapters/webhook": {
@@ -114,15 +132,19 @@
         "@noslop/config": "workspace:*",
         "@noslop/contract": "workspace:*",
         "@noslop/eval": "workspace:*",
+        "@noslop/filesystem": "workspace:*",
         "@noslop/github": "workspace:*",
+        "@noslop/process": "workspace:*",
         "@noslop/review": "workspace:*",
         "@noslop/runner": "workspace:*",
         "@noslop/sqlite": "workspace:*",
         "@noslop/webhook": "workspace:*",
+        "@zgeoff/std": "catalog:",
         "gunshi": "catalog:",
         "ts-pattern": "catalog:",
       },
       "devDependencies": {
+        "@zgeoff/testing": "catalog:",
         "msw": "catalog:",
       },
     },
@@ -134,7 +156,7 @@
         "zod": "catalog:",
       },
       "devDependencies": {
-        "@noslop/runner": "workspace:*",
+        "@zgeoff/testing": "catalog:",
       },
     },
     "libs/runner": {
@@ -150,9 +172,6 @@
       "dependencies": {
         "@noslop/contract": "workspace:*",
       },
-      "devDependencies": {
-        "@noslop/runner": "workspace:*",
-      },
     },
     "modules/eval": {
       "name": "@noslop/eval",
@@ -162,6 +181,9 @@
         "@noslop/runner": "workspace:*",
         "ts-pattern": "catalog:",
         "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
       },
     },
     "modules/findings": {
@@ -194,11 +216,13 @@
         "@noslop/routing": "workspace:*",
         "@noslop/runner": "workspace:*",
         "@noslop/static-stage": "workspace:*",
+        "@zgeoff/std": "catalog:",
         "ts-pattern": "catalog:",
         "zod": "catalog:",
       },
       "devDependencies": {
         "@noslop/config": "workspace:*",
+        "@zgeoff/testing": "catalog:",
       },
     },
     "modules/routing": {
@@ -224,6 +248,7 @@
       },
       "devDependencies": {
         "@noslop/config": "workspace:*",
+        "@zgeoff/testing": "catalog:",
       },
     },
   },
@@ -235,6 +260,7 @@
     "@octokit/app": "16.1.5",
     "@octokit/core": "7.0.8",
     "@octokit/types": "19.0.0",
+    "@zgeoff/std": "0.8.2",
     "@zgeoff/testing": "0.5.8",
     "gunshi": "1.0.0-rc.13",
     "kysely": "0.29.9",
@@ -370,11 +396,15 @@
 
     "@noslop/eval": ["@noslop/eval@workspace:modules/eval"],
 
+    "@noslop/filesystem": ["@noslop/filesystem@workspace:adapters/filesystem"],
+
     "@noslop/findings": ["@noslop/findings@workspace:modules/findings"],
 
     "@noslop/github": ["@noslop/github@workspace:adapters/github"],
 
     "@noslop/lenses": ["@noslop/lenses@workspace:modules/lenses"],
+
+    "@noslop/process": ["@noslop/process@workspace:adapters/process"],
 
     "@noslop/review": ["@noslop/review@workspace:modules/review"],
 
@@ -948,7 +978,7 @@
 
     "kysely": ["kysely@0.29.9", "", {}, "sha512-K48ErswC3MlIcBqR0pYIIEl+n9rIgwxgzaM1FxKHMXn7egxr1NHj7bCeF98mXl9A3/QoL5I7mo5S/mLXgeDgGA=="],
 
-    "lefthook": ["lefthook@2.3.2", "", { "optionalDependencies": { "lefthook-android-arm64": "2.3.2", "lefthook-darwin-arm64": "2.3.2", "lefthook-darwin-x64": "2.3.2", "lefthook-freebsd-arm64": "2.3.2", "lefthook-freebsd-x64": "2.3.2", "lefthook-linux-arm64": "2.3.2", "lefthook-linux-x64": "2.3.2", "lefthook-openbsd-arm64": "2.3.2", "lefthook-openbsd-x64": "2.3.2", "lefthook-windows-arm64": "2.3.2", "lefthook-windows-x64": "2.3.2" }, "hasInstallScript": true, "bin": { "lefthook": "bin/index.js" } }, "sha512-AuzHEvry4yfRfEndx8TnDaBjfpj9yB1ebmEuM3OPWs/oxrxbUfchcxHsIJyLedvXqnnPQecTW9JMxKOhnjLq1g=="],
+    "lefthook": ["lefthook@2.3.2", "", { "optionalDependencies": { "lefthook-android-arm64": "2.3.2", "lefthook-darwin-arm64": "2.3.2", "lefthook-darwin-x64": "2.3.2", "lefthook-freebsd-arm64": "2.3.2", "lefthook-freebsd-x64": "2.3.2", "lefthook-linux-arm64": "2.3.2", "lefthook-linux-x64": "2.3.2", "lefthook-openbsd-arm64": "2.3.2", "lefthook-openbsd-x64": "2.3.2", "lefthook-windows-arm64": "2.3.2", "lefthook-windows-x64": "2.3.2" }, "bin": { "lefthook": "bin/index.js" } }, "sha512-AuzHEvry4yfRfEndx8TnDaBjfpj9yB1ebmEuM3OPWs/oxrxbUfchcxHsIJyLedvXqnnPQecTW9JMxKOhnjLq1g=="],
 
     "lefthook-android-arm64": ["lefthook-android-arm64@2.3.2", "", { "os": "android", "cpu": "arm64" }, "sha512-+T3xbchWGBjbyhRbXrrAXDidp7tW1ibp1EU6JXK/vTs02sr+ER747rdPrUxdFP4r+NL+rz4xjRvP4aEOBBjfLg=="],
 

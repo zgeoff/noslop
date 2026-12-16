@@ -26,9 +26,10 @@ export function loadRepoConfig(
       return toFileText(read);
     },
     ...(options.rulesRepoDir === undefined ? {} : { rulesRepoDir: options.rulesRepoDir }),
-    ...(options.commit === undefined
-      ? {}
-      : { readLocalFile: makeCommitFileReader(ctx.runner, repoDir, options.commit) }),
+    readLocalFile:
+      options.commit === undefined
+        ? ctx.files.readText
+        : makeCommitFileReader(ctx.runner, repoDir, options.commit),
   });
 }
 

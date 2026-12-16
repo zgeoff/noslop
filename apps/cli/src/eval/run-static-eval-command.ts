@@ -30,7 +30,7 @@ export async function runStaticEvalCommand(
           head: corpusCase.head,
           ...(corpusCase.reviewedHead === undefined ? {} : { mergeBase: corpusCase.base }),
           config: loaded.config,
-          cacheDir: join(ctx.cacheDir, 'index'),
+          cache: { directory: join(ctx.cacheDir, 'index'), files: ctx.files },
           title: corpusCase.title,
           body: corpusCase.body,
           linkedIssue: corpusCase.linkedIssue ?? null,
@@ -51,7 +51,11 @@ export async function runStaticEvalCommand(
 
   const score = buildStaticScore(cases, runs);
   const report = renderStaticReport(score);
-  const outDir = resolve(ctx.cwd, values.out ?? join(ctx.cacheDir, 'eval', `static-${Date.now()}`));
+
+  const outDir = resolve(
+    ctx.cwd,
+    values.out ?? join(ctx.cacheDir, 'eval', `static-${ctx.clock.now()}`),
+  );
 
   await mkdir(outDir, { recursive: true });
 

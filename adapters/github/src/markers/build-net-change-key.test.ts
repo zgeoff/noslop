@@ -2,16 +2,19 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createRunner, readTempPrefix } from '@noslop/runner';
 import { createFixtureRepo } from '@noslop/runner/test-utils/create-fixture-repo';
+import { createTestRunner } from '@noslop/runner/test-utils/create-test-runner';
+import { readRunFolderPrefix } from '@zgeoff/testing/fs';
 import { buildNetChangeKey } from './build-net-change-key';
 
 async function setupTest() {
-  const directory = await mkdtemp(join(tmpdir(), `${readTempPrefix()}noslop-net-change-key-`));
+  const directory = await mkdtemp(
+    join(tmpdir(), `${readRunFolderPrefix('')}noslop-net-change-key-`),
+  );
 
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
 
-  return { directory, runner: createRunner() };
+  return { directory, runner: createTestRunner() };
 }
 
 test('it keys each file on its patch with the hunk headers cut, and a file with no patch on its blob', () => {

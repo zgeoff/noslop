@@ -1,23 +1,23 @@
-import { expect, onTestFinished, test } from 'bun:test';
-import { mkdir, mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { expect, test } from 'bun:test';
 import { join } from 'node:path';
-import { readTempPrefix } from '@noslop/runner';
+import { buildFakeFiles } from '../test-utils/build-fake-files';
 import type { Case } from './case';
 import { loadCorpus } from './load-corpus';
 
-async function setupTest() {
-  const directory = await mkdtemp(join(tmpdir(), `${readTempPrefix()}noslop-corpus-`));
+function setupTest() {
+  const files = buildFakeFiles();
 
-  onTestFinished(() => rm(directory, { recursive: true, force: true }));
-
-  return { directory };
+  return {
+    directory: '/corpus',
+    files,
+    loadCorpus: (directory: string) => loadCorpus(directory, files),
+  };
 }
 
 test('it loads each case folder in name order', async () => {
-  const ctx = await setupTest();
+  const ctx = setupTest();
 
-  await Bun.write(
+  ctx.files.write(
     join(ctx.directory, 'b-case', 'case.json'),
     JSON.stringify({
       id: 'b-case',
@@ -31,7 +31,7 @@ test('it loads each case folder in name order', async () => {
     }),
   );
 
-  await Bun.write(
+  ctx.files.write(
     join(ctx.directory, 'a-case', 'case.json'),
     JSON.stringify({
       id: 'a-case',
@@ -45,17 +45,17 @@ test('it loads each case folder in name order', async () => {
     }),
   );
 
-  await mkdir(join(ctx.directory, 'not-a-case'));
+  ctx.files.makeFolder(join(ctx.directory, 'not-a-case'));
 
-  const cases = await loadCorpus(ctx.directory);
+  const cases = await ctx.loadCorpus(ctx.directory);
 
   expect(cases.map((corpusCase) => corpusCase.id)).toStrictEqual(['a-case', 'b-case']);
 });
 
 test('it loads the last reviewed head and the linked issue of a re-review case', async () => {
-  const ctx = await setupTest();
+  const ctx = setupTest();
 
-  await Bun.write(
+  ctx.files.write(
     join(ctx.directory, 'push', 'case.json'),
     JSON.stringify({
       id: 'push',
@@ -71,7 +71,7 @@ test('it loads the last reviewed head and the linked issue of a re-review case',
     }),
   );
 
-  const cases = await loadCorpus(ctx.directory);
+  const cases = await ctx.loadCorpus(ctx.directory);
 
   expect(cases).toStrictEqual([
     {
@@ -90,9 +90,9 @@ test('it loads the last reviewed head and the linked issue of a re-review case',
 });
 
 test('it loads the silences a case expects, with and without an anchor', async () => {
-  const ctx = await setupTest();
+  const ctx = setupTest();
 
-  await Bun.write(
+  ctx.files.write(
     join(ctx.directory, 'quiet', 'case.json'),
     JSON.stringify({
       id: 'quiet',
@@ -114,7 +114,7 @@ test('it loads the silences a case expects, with and without an anchor', async (
     }),
   );
 
-  const cases = await loadCorpus(ctx.directory);
+  const cases = await ctx.loadCorpus(ctx.directory);
 
   expect(cases).toStrictEqual([
     {
@@ -138,10 +138,10 @@ test('it loads the silences a case expects, with and without an anchor', async (
   ]);
 });
 
-test('it rejects a silence that names no lens a finding can carry', async () => {
-  const ctx = await setupTest();
+test('it rejects a silence that names no lens a finding can carry', () => {
+  const ctx = setupTest();
 
-  await Bun.write(
+  ctx.files.write(
     join(ctx.directory, 'bad', 'case.json'),
     JSON.stringify({
       id: 'bad',
@@ -156,13 +156,13 @@ test('it rejects a silence that names no lens a finding can carry', async () => 
     }),
   );
 
-  expect(loadCorpus(ctx.directory)).rejects.toThrowWithMessage(Error, /silences/u);
+  expect(ctx.loadCorpus(ctx.directory)).rejects.toThrowWithMessage(Error, /silences/u);
 });
 
-test('it rejects a last reviewed head that is not a full commit sha', async () => {
-  const ctx = await setupTest();
+test('it rejects a last reviewed head that is not a full commit sha', () => {
+  const ctx = setupTest();
 
-  await Bun.write(
+  ctx.files.write(
     join(ctx.directory, 'bad', 'case.json'),
     JSON.stringify({
       id: 'bad',
@@ -177,13 +177,13 @@ test('it rejects a last reviewed head that is not a full commit sha', async () =
     }),
   );
 
-  expect(loadCorpus(ctx.directory)).rejects.toThrowWithMessage(Error, /reviewedHead/u);
+  expect(ctx.loadCorpus(ctx.directory)).rejects.toThrowWithMessage(Error, /reviewedHead/u);
 });
 
-test('it rejects a case that does not match the case schema', async () => {
-  const ctx = await setupTest();
+test('it rejects a case that does not match the case schema', () => {
+  const ctx = setupTest();
 
-  await Bun.write(
+  ctx.files.write(
     join(ctx.directory, 'bad', 'case.json'),
     JSON.stringify({
       id: 'bad',
@@ -197,14 +197,14 @@ test('it rejects a case that does not match the case schema', async () => {
     }),
   );
 
-  expect(loadCorpus(ctx.directory)).rejects.toThrowWithMessage(
+  expect(ctx.loadCorpus(ctx.directory)).rejects.toThrowWithMessage(
     Error,
     /case bad is not a valid case/u,
   );
 });
 
 test('it loads the answered fixes of a fix-check case with the verdict each one expects', async () => {
-  const ctx = await setupTest();
+  const ctx = setupTest();
 
   const corpusCase: Case = {
     id: 'cart-refusal',
@@ -230,17 +230,17 @@ test('it loads the answered fixes of a fix-check case with the verdict each one 
     ],
   };
 
-  await Bun.write(join(ctx.directory, 'cart-refusal', 'case.json'), JSON.stringify(corpusCase));
+  ctx.files.write(join(ctx.directory, 'cart-refusal', 'case.json'), JSON.stringify(corpusCase));
 
-  const cases = await loadCorpus(ctx.directory);
+  const cases = await ctx.loadCorpus(ctx.directory);
 
   expect(cases).toStrictEqual([corpusCase]);
 });
 
-test('it rejects an answered fix whose expected verdict is neither fixed nor not-fixed', async () => {
-  const ctx = await setupTest();
+test('it rejects an answered fix whose expected verdict is neither fixed nor not-fixed', () => {
+  const ctx = setupTest();
 
-  await Bun.write(
+  ctx.files.write(
     join(ctx.directory, 'cart-refusal', 'case.json'),
     JSON.stringify({
       id: 'cart-refusal',
@@ -267,16 +267,16 @@ test('it rejects an answered fix whose expected verdict is neither fixed nor not
     }),
   );
 
-  expect(loadCorpus(ctx.directory)).rejects.toThrowWithMessage(
+  expect(ctx.loadCorpus(ctx.directory)).rejects.toThrowWithMessage(
     Error,
     /case cart-refusal is not a valid case[\s\S]*fixes/u,
   );
 });
 
-test('it rejects a case whose list of answered fixes is empty', async () => {
-  const ctx = await setupTest();
+test('it rejects a case whose list of answered fixes is empty', () => {
+  const ctx = setupTest();
 
-  await Bun.write(
+  ctx.files.write(
     join(ctx.directory, 'cart-refusal', 'case.json'),
     JSON.stringify({
       id: 'cart-refusal',
@@ -291,8 +291,29 @@ test('it rejects a case whose list of answered fixes is empty', async () => {
     }),
   );
 
-  expect(loadCorpus(ctx.directory)).rejects.toThrowWithMessage(
+  expect(ctx.loadCorpus(ctx.directory)).rejects.toThrowWithMessage(
     Error,
     /case cart-refusal is not a valid case[\s\S]*fixes/u,
   );
+});
+
+test('it rejects a case file that holds JSON null', () => {
+  const ctx = setupTest();
+
+  ctx.files.write(join(ctx.directory, 'empty', 'case.json'), 'null');
+
+  expect(ctx.loadCorpus(ctx.directory)).rejects.toThrowWithMessage(
+    Error,
+    /case empty is not a valid case/u,
+  );
+});
+
+test('it skips a case folder that has no case file', async () => {
+  const ctx = setupTest();
+
+  ctx.files.makeFolder(join(ctx.directory, 'bare'));
+
+  const received = await ctx.loadCorpus(ctx.directory);
+
+  expect(received).toStrictEqual([]);
 });

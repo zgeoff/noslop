@@ -4,12 +4,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { configure, getLogger, reset } from '@logtape/logtape';
 import { buildCallOutputSchema } from '@noslop/contract';
-import { createRunner, readTempPrefix } from '@noslop/runner';
+import { buildStubRunner } from '@noslop/runner/test-utils/build-stub-runner';
 import { createStubModelCLI } from '@noslop/runner/test-utils/create-stub-model-cli';
+import { createTestRunner } from '@noslop/runner/test-utils/create-test-runner';
+import { readRunFolderPrefix } from '@zgeoff/testing/fs';
 import { createCodexAdapter } from './create-codex-adapter';
 
 async function setupTest() {
-  const directory = await mkdtemp(join(tmpdir(), `${readTempPrefix()}noslop-codex-`));
+  const directory = await mkdtemp(join(tmpdir(), `${readRunFolderPrefix('')}noslop-codex-`));
 
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
 
@@ -21,7 +23,7 @@ async function setupTest() {
 
   onTestFinished(() => reset());
 
-  return { directory, runner: createRunner(), logger: getLogger(['noslop', 'test']) };
+  return { directory, runner: createTestRunner(), logger: getLogger(['noslop', 'test']) };
 }
 
 test('it runs codex read-only with the schema, the effort and the user instructions kept', async () => {
@@ -543,18 +545,11 @@ test('it still turns off the MCP servers of a config whose model key has another
 test('it rejects a call that runs past its timeout', async () => {
   const ctx = await setupTest();
 
-  const stub = createStubModelCLI(ctx.directory, {
-    outputFlag: '-o',
-    lastMessage: '{"findings":{"security":[]}}',
-    stdout: '',
-    stderr: '',
-    exitCode: 0,
-    delayMs: 5000,
-  });
+  const stub = buildStubRunner([{ argv: ['codex'], result: { timedOut: true, durationMs: 300 } }]);
 
   const adapter = createCodexAdapter({
-    runner: ctx.runner,
-    command: stub.path,
+    runner: stub.runner,
+    command: 'codex',
     codexHome: join(ctx.directory, 'no-home'),
   });
 
@@ -572,5 +567,5 @@ test('it rejects a call that runs past its timeout', async () => {
       },
       { tempDir: ctx.directory, logger: ctx.logger },
     ),
-  ).rejects.toThrowWithMessage(Error, /codex timed out/u);
+  ).rejects.toThrowWithMessage(Error, /codex timed out after 300 ms on call security/u);
 });

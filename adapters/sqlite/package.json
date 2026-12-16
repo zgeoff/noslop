@@ -18,6 +18,6 @@
   "devDependencies": {
     "@faker-js/faker": "catalog:",
     "@logtape/logtape": "catalog:",
-    "@noslop/runner": "workspace:*"
+    "@zgeoff/testing": "catalog:"
   }
 }
