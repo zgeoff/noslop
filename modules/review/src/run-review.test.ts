@@ -519,9 +519,22 @@ test('it removes a submodule folder that the secrets risk class names and runs t
     { cwd: repo.path },
   );
 
-  await ctx.runner.run(['git', 'commit', '--quiet', '-m', 'Add the secrets module'], {
-    cwd: repo.path,
-  });
+  const commit = await ctx.runner.run(
+    [
+      'git',
+      '-c',
+      'user.name=Fixture',
+      '-c',
+      'user.email=fixture@example.com',
+      'commit',
+      '--quiet',
+      '-m',
+      'Add the secrets module',
+    ],
+    { cwd: repo.path },
+  );
+
+  expect(commit.exitCode).toBe(0);
 
   const head = await ctx.runner.run(['git', 'rev-parse', 'HEAD'], { cwd: repo.path });
 
