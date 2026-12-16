@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.32](https://github.com/zgeoff/noslop/compare/@noslop/cli@0.4.31...@noslop/cli@0.4.32) (2026-12-16)
+
+
+### Features
+
+* **github:** resolve noslop's review thread when it confirms a fix ([#502](https://github.com/zgeoff/noslop/issues/502)) ([a043bae](https://github.com/zgeoff/noslop/commit/a043baef66674980cbb4693632ea5a50c7a9e6c5))
+
 ## [0.4.31](https://github.com/zgeoff/noslop/compare/@noslop/cli@0.4.30...@noslop/cli@0.4.31) (2026-12-08)
 
 ### Bug Fixes
