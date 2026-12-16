@@ -492,11 +492,9 @@ test('it keeps the files of the secrets risk class out of the worktree the calls
     pastEscapes: [],
   });
 
-  const seenFiles = stub.seenFiles.map((files, index) =>
-    files.filter((file) => removedAtCall[index]?.includes(file) !== true),
-  );
-
-  expect(seenFiles).toStrictEqual([[join('src', 'total.ts')], [join('src', 'total.ts')]]);
+  // The fake file store never deletes, so the test checks that the removal was asked for before
+  // each call; the filesystem adapter's own tests show that a removal deletes the file.
+  expect(removedAtCall).toStrictEqual([['.env.local'], ['.env.local']]);
 });
 
 test('it removes a submodule folder that the secrets risk class names and runs the calls', async () => {
