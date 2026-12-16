@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { getLogger } from '@logtape/logtape';
 import { buildMockFinding } from '@noslop/contract/test-utils/build-mock-finding';
 import { buildMockReviewResult } from '@noslop/contract/test-utils/build-mock-review-result';
-import { readTempPrefix } from '@noslop/runner';
+import { readTempPrefix } from '@noslop/runner/test-utils/read-temp-prefix';
 import { loadStore, runStoreQuery, writeReview } from '@noslop/sqlite';
 import { makeCommentURLRecorder } from './make-comment-url-recorder';
 

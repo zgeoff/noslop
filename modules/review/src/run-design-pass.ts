@@ -1,4 +1,3 @@
-import { mkdtemp } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import type { Logger } from '@logtape/logtape';
 import type {
@@ -16,6 +15,7 @@ import { buildCallOutputSchema } from '@noslop/contract';
 import type { AssembledFindings } from '@noslop/findings';
 import { buildFindings } from '@noslop/findings';
 import { buildDesignPrompt, renderHunks } from '@noslop/lenses';
+import type { ReviewFiles } from './types';
 
 export interface DesignPassInput {
   title: string;
@@ -28,6 +28,7 @@ export interface DesignPassInput {
   riskClasses: readonly string[];
   config: ReviewConfig;
   adapter: ReviewAdapter;
+  disk: Pick<ReviewFiles, 'makeTempDir' | 'writeText'>;
   callID: string;
   depth: Depth;
 
@@ -149,11 +150,11 @@ async function writeDesignPrompt(input: DesignPassInput): Promise<string> {
 
   // mkdtemp adds a random suffix, so the folder's name matches no checked-out path and the hunks
   // file never replaces a file of the repo
-  const directory = await mkdtemp(join(input.worktree, '.noslop-design-'));
+  const directory = await input.disk.makeTempDir(input.worktree, '.noslop-design-');
 
   const hunksFile = join(relative(input.worktree, directory), 'hunks.md');
 
-  await Bun.write(join(input.worktree, hunksFile), `${renderHunks(files)}\n`);
+  await input.disk.writeText(join(input.worktree, hunksFile), `${renderHunks(files)}\n`);
 
   return buildDesignPrompt({ ...shared, hunksFile });
 }

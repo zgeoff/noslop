@@ -14,7 +14,7 @@ export type PlanReviewOptions = Pick<
   | 'mergeBase'
   | 'paths'
   | 'config'
-  | 'cacheDir'
+  | 'cache'
   | 'title'
   | 'body'
   | 'linkedIssue'
@@ -53,7 +53,7 @@ export async function planReview(options: PlanReviewOptions): Promise<ReviewPlan
     title: options.title,
     body: options.body,
     linkedIssue: options.linkedIssue,
-    cacheDir: options.cacheDir,
+    cache: options.cache,
     pastEscapes: options.pastEscapes,
     ...(options.readConsumerFile === undefined
       ? {}

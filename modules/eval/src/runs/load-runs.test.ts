@@ -1,20 +1,16 @@
-import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { expect, test } from 'bun:test';
 import { join } from 'node:path';
-import { readTempPrefix } from '@noslop/runner';
+import { buildFakeFiles } from '../test-utils/build-fake-files';
 import { loadRuns } from './load-runs';
 
-async function setupTest() {
-  const directory = await mkdtemp(join(tmpdir(), `${readTempPrefix()}noslop-runs-`));
+function setupTest() {
+  const files = buildFakeFiles();
 
-  onTestFinished(() => rm(directory, { recursive: true, force: true }));
-
-  return { directory };
+  return { directory: '/runs', files, loadRuns: (path: string) => loadRuns(path, files) };
 }
 
 test('it reads a recorded run of case reviews', async () => {
-  const ctx = await setupTest();
+  const ctx = setupTest();
 
   const runs = [
     {
@@ -37,15 +33,15 @@ test('it reads a recorded run of case reviews', async () => {
     },
   ];
 
-  await Bun.write(join(ctx.directory, 'run.json'), JSON.stringify(runs));
+  ctx.files.write(join(ctx.directory, 'run.json'), JSON.stringify(runs));
 
-  const loaded = await loadRuns(join(ctx.directory, 'run.json'));
+  const loaded = await ctx.loadRuns(join(ctx.directory, 'run.json'));
 
   expect(loaded).toStrictEqual(runs);
 });
 
 test('it reads the verdicts of the fix checks a case ran, with an unjudged one as null', async () => {
-  const ctx = await setupTest();
+  const ctx = setupTest();
 
   const runs = [
     {
@@ -65,17 +61,17 @@ test('it reads the verdicts of the fix checks a case ran, with an unjudged one a
     },
   ];
 
-  await Bun.write(join(ctx.directory, 'run.json'), JSON.stringify(runs));
+  ctx.files.write(join(ctx.directory, 'run.json'), JSON.stringify(runs));
 
-  const loaded = await loadRuns(join(ctx.directory, 'run.json'));
+  const loaded = await ctx.loadRuns(join(ctx.directory, 'run.json'));
 
   expect(loaded).toStrictEqual(runs);
 });
 
 test('it reads the lenses of the calls that failed', async () => {
-  const ctx = await setupTest();
+  const ctx = setupTest();
 
-  await Bun.write(
+  ctx.files.write(
     join(ctx.directory, 'run.json'),
     JSON.stringify([
       {
@@ -93,13 +89,13 @@ test('it reads the lenses of the calls that failed', async () => {
     ]),
   );
 
-  const runs = await loadRuns(join(ctx.directory, 'run.json'));
+  const runs = await ctx.loadRuns(join(ctx.directory, 'run.json'));
 
   expect(runs[0]?.review.failedLenses).toStrictEqual(['intent', 'design']);
 });
 
 test('it reads the criterion and the rule of a taste finding', async () => {
-  const ctx = await setupTest();
+  const ctx = setupTest();
 
   const finding = {
     lens: 'naming-shape-and-comments' as const,
@@ -110,7 +106,7 @@ test('it reads the criterion and the rule of a taste finding', async () => {
     rule: 'SKILL.md: Function naming',
   };
 
-  await Bun.write(
+  ctx.files.write(
     join(ctx.directory, 'run.json'),
     JSON.stringify([
       {
@@ -127,13 +123,13 @@ test('it reads the criterion and the rule of a taste finding', async () => {
     ]),
   );
 
-  const runs = await loadRuns(join(ctx.directory, 'run.json'));
+  const runs = await ctx.loadRuns(join(ctx.directory, 'run.json'));
 
   expect(runs[0]?.review.findings).toStrictEqual([finding]);
 });
 
 test('it reads the findings a review dropped, with the rule and the quote', async () => {
-  const ctx = await setupTest();
+  const ctx = setupTest();
 
   const dropped = [
     {
@@ -145,7 +141,7 @@ test('it reads the findings a review dropped, with the rule and the quote', asyn
     },
   ];
 
-  await Bun.write(
+  ctx.files.write(
     join(ctx.directory, 'run.json'),
     JSON.stringify([
       {
@@ -163,15 +159,15 @@ test('it reads the findings a review dropped, with the rule and the quote', asyn
     ]),
   );
 
-  const runs = await loadRuns(join(ctx.directory, 'run.json'));
+  const runs = await ctx.loadRuns(join(ctx.directory, 'run.json'));
 
   expect(runs[0]?.review.dropped).toStrictEqual(dropped);
 });
 
 test('it reads no cache counts from a run recorded before them', async () => {
-  const ctx = await setupTest();
+  const ctx = setupTest();
 
-  await Bun.write(
+  ctx.files.write(
     join(ctx.directory, 'run.json'),
     JSON.stringify([
       {
@@ -188,7 +184,7 @@ test('it reads no cache counts from a run recorded before them', async () => {
     ]),
   );
 
-  const loaded = await loadRuns(join(ctx.directory, 'run.json'));
+  const loaded = await ctx.loadRuns(join(ctx.directory, 'run.json'));
 
   expect(loaded[0]?.review.tokens).toStrictEqual({
     input: 9000,
@@ -198,10 +194,10 @@ test('it reads no cache counts from a run recorded before them', async () => {
   });
 });
 
-test('it rejects a run whose finding has no anchor', async () => {
-  const ctx = await setupTest();
+test('it rejects a run whose finding has no anchor', () => {
+  const ctx = setupTest();
 
-  await Bun.write(
+  ctx.files.write(
     join(ctx.directory, 'run.json'),
     JSON.stringify([
       {
@@ -218,7 +214,16 @@ test('it rejects a run whose finding has no anchor', async () => {
     ]),
   );
 
-  expect(loadRuns(join(ctx.directory, 'run.json'))).rejects.toMatchObject({
+  expect(ctx.loadRuns(join(ctx.directory, 'run.json'))).rejects.toMatchObject({
     issues: [{ path: [0, 'review', 'findings', 0, 'anchor'] }],
   });
+});
+
+test('it rejects a recorded run that does not exist', () => {
+  const ctx = setupTest();
+
+  expect(ctx.loadRuns(join(ctx.directory, 'run.json'))).rejects.toThrowWithMessage(
+    Error,
+    /does not exist/u,
+  );
 });

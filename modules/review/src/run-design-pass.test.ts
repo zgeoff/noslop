@@ -6,15 +6,16 @@ import { getLogger } from '@logtape/logtape';
 import { BUILT_IN_DEFAULTS } from '@noslop/config';
 import { buildMockChangedFile } from '@noslop/contract/test-utils/build-mock-changed-file';
 import { buildStubAdapter } from '@noslop/contract/test-utils/build-stub-adapter';
-import { readTempPrefix } from '@noslop/runner';
+import { readTempPrefix } from '@noslop/runner/test-utils/read-temp-prefix';
 import { runDesignPass } from './run-design-pass';
+import { buildDiskReviewFiles } from './test-utils/build-disk-review-files';
 
 async function setupTest() {
   const directory = await mkdtemp(join(tmpdir(), `${readTempPrefix()}noslop-design-`));
 
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
 
-  return { directory, logger: getLogger(['test']) };
+  return { directory, files: buildDiskReviewFiles(), logger: getLogger(['test']) };
 }
 
 test('it reports only the first design finding when the call returns 2', async () => {
@@ -69,6 +70,7 @@ test('it reports only the first design finding when the call returns 2', async (
     riskClasses: [],
     config: BUILT_IN_DEFAULTS,
     adapter: stub.adapter,
+    disk: ctx.files,
     callID: 'design',
     depth: 'standard',
     worktree: ctx.directory,
@@ -120,6 +122,7 @@ test('it reports the finding of a retry when the first design attempt fails', as
     riskClasses: [],
     config: BUILT_IN_DEFAULTS,
     adapter: stub.adapter,
+    disk: ctx.files,
     callID: 'design',
     depth: 'standard',
     worktree: ctx.directory,
@@ -165,6 +168,7 @@ test('it gives the hunks of every file but a data file when they fit the call li
     riskClasses: [],
     config: { ...BUILT_IN_DEFAULTS, data: ['samples/**'] },
     adapter: stub.adapter,
+    disk: ctx.files,
     callID: 'design',
     depth: 'standard',
     worktree: ctx.directory,
@@ -270,6 +274,7 @@ test('it writes the hunks of every file but a data file to a new file in the wor
       thresholds: { ...BUILT_IN_DEFAULTS.thresholds, maxCallChars: 40_000 },
     },
     adapter: stub.adapter,
+    disk: ctx.files,
     callID: 'design',
     depth: 'standard',
     worktree: ctx.directory,

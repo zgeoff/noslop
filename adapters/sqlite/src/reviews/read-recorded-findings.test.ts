@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildMockFinding } from '@noslop/contract/test-utils/build-mock-finding';
 import { buildMockReviewResult } from '@noslop/contract/test-utils/build-mock-review-result';
-import { readTempPrefix } from '@noslop/runner';
+import { readTempPrefix } from '@noslop/runner/test-utils/read-temp-prefix';
 import { loadStore } from '../store/load-store';
 import { readRecordedFindings } from './read-recorded-findings';
 import { writeReview } from './write-review';

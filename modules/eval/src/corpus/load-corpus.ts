@@ -1,26 +1,27 @@
-import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Case } from './case';
 import { caseSchema } from './case';
 
-export async function loadCorpus(corpusDir: string): Promise<Case[]> {
-  const entries = await readdir(corpusDir, { withFileTypes: true });
+export interface CorpusFiles {
+  // The names of the folders in a folder. Rejects when the folder does not exist.
+  listFolders: (directory: string) => Promise<string[]>;
 
-  const names = entries
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name)
-    .toSorted();
+  // The parsed JSON of the file, or null when it does not exist.
+  readJson: (path: string) => Promise<unknown>;
+}
 
+export async function loadCorpus(corpusDir: string, files: CorpusFiles): Promise<Case[]> {
+  const folders = await files.listFolders(corpusDir);
+
+  const names = folders.toSorted();
   const cases: Case[] = [];
 
   for (const name of names) {
-    const file = Bun.file(join(corpusDir, name, 'case.json'));
+    const raw = await files.readJson(join(corpusDir, name, 'case.json'));
 
-    if (!(await file.exists())) {
+    if (raw === null) {
       continue;
     }
-
-    const raw: unknown = await file.json();
 
     const parsed = caseSchema.safeParse(raw);
 

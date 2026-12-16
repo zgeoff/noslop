@@ -1,12 +1,13 @@
 import type { Finding, ReviewConfig } from '@noslop/contract';
 import { buildFindings } from '@noslop/findings';
 import type { Runner } from '@noslop/runner';
+import type { IndexCache } from '@noslop/static-stage';
 import { readChange, runStaticStage } from '@noslop/static-stage';
 
 export interface StaticRecheckOptions {
   config: ReviewConfig;
   linkedIssue: string | null;
-  cacheDir: string | null;
+  cache: IndexCache | null;
   author?: string;
 }
 
@@ -37,7 +38,7 @@ export async function runStaticRecheck(input: StaticRecheckInput): Promise<Findi
     title: input.title,
     body: input.body,
     linkedIssue: input.linkedIssue,
-    cacheDir: input.cacheDir,
+    cache: input.cache,
     pastEscapes: [],
     ...(input.author === undefined ? {} : { author: input.author }),
   });

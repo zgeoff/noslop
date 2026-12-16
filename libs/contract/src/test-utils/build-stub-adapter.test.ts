@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { getLogger } from '@logtape/logtape';
-import { readTempPrefix } from '@noslop/runner';
+import { readTempPrefix } from '@noslop/runner/test-utils/read-temp-prefix';
 import { buildCallOutputSchema } from '../index';
 import { buildStubAdapter } from './build-stub-adapter';
 

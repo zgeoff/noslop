@@ -8,6 +8,7 @@ import { findingListSchema, reviewResultSchema } from '@noslop/contract';
 import { buildMockFinding } from '@noslop/contract/test-utils/build-mock-finding';
 import { buildMockReviewResult } from '@noslop/contract/test-utils/build-mock-review-result';
 import { buildStubAdapter } from '@noslop/contract/test-utils/build-stub-adapter';
+import { createFileSystem } from '@noslop/filesystem';
 import { buildNetChangeKey, createGitHubReporter } from '@noslop/github';
 import { buildStubAppKey } from '@noslop/github/test-utils/build-stub-app-key';
 import { buildStubPrivateRepo } from '@noslop/github/test-utils/build-stub-private-repo';
@@ -16,11 +17,12 @@ import { githubCollections } from '@noslop/github/test-utils/github-collections'
 import { GITHUB_API_URL, STUB_APP_LOGIN } from '@noslop/github/test-utils/github-handlers';
 import { githubNetwork } from '@noslop/github/test-utils/github-network';
 import { watchGitHubRequests } from '@noslop/github/test-utils/watch-github-requests';
-import { createRunner, readTempPrefix } from '@noslop/runner';
 import {
   createFixtureRepo,
   createFixtureRepoAt,
 } from '@noslop/runner/test-utils/create-fixture-repo';
+import { createProcessRunner } from '@noslop/runner/test-utils/create-process-runner';
+import { readTempPrefix } from '@noslop/runner/test-utils/read-temp-prefix';
 import {
   createSQLiteReporter,
   loadStore,
@@ -29,6 +31,7 @@ import {
   writeReview,
 } from '@noslop/sqlite';
 import { seedNewerStore } from '@noslop/sqlite/test-utils/seed-newer-store';
+import { createFakeClock } from '@zgeoff/testing/clock';
 import { HttpResponse, http } from 'msw';
 import cliPackage from '../package.json' with { type: 'json' };
 import { readDeferralPolicy } from './config/read-deferral-policy';
@@ -61,7 +64,9 @@ async function setupTest() {
     adapter: ReviewAdapter,
     github: GitHubConnectionLoader = appLoader,
   ): CLIContext => ({
-    runner: createRunner(),
+    runner: createProcessRunner(),
+    files: createFileSystem(),
+    clock: createFakeClock({ startMs: Date.UTC(2026, 0, 2, 3, 4, 5) }),
     cwd,
     cacheDir: join(directory, 'cache'),
     dataDir: join(directory, 'data'),
@@ -399,11 +404,11 @@ test('it reviews a change with no --base from where it leaves main', async () =>
   ]);
 
   // the change sits on a detached HEAD, off the tip of main
-  await createRunner().run(['git', 'checkout', '-q', '--detach', repo.commits[1] ?? ''], {
+  await createProcessRunner().run(['git', 'checkout', '-q', '--detach', repo.commits[1] ?? ''], {
     cwd: repo.path,
   });
 
-  await createRunner().run(['git', 'branch', '-f', 'main', repo.commits[0] ?? ''], {
+  await createProcessRunner().run(['git', 'branch', '-f', 'main', repo.commits[0] ?? ''], {
     cwd: repo.path,
   });
 
@@ -428,7 +433,7 @@ test('it refuses a review with no --base in a repo with no origin/HEAD, main or 
     { message: 'base', files: { 'src/a.ts': 'export const a = 1;\n' } },
   ]);
 
-  await createRunner().run(['git', 'branch', '-m', 'main', 'trunk'], { cwd: repo.path });
+  await createProcessRunner().run(['git', 'branch', '-m', 'main', 'trunk'], { cwd: repo.path });
 
   const stub = buildStubAdapter({});
 

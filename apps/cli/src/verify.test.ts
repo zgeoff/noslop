@@ -4,10 +4,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadConfig } from '@noslop/config';
 import { buildMockReviewResult } from '@noslop/contract/test-utils/build-mock-review-result';
+import { createFileSystem } from '@noslop/filesystem';
 import { buildStubAppKey } from '@noslop/github/test-utils/build-stub-app-key';
 import { githubCollections } from '@noslop/github/test-utils/github-collections';
 import { watchGitHubRequests } from '@noslop/github/test-utils/watch-github-requests';
-import { readTempPrefix } from '@noslop/runner';
+import { readTempPrefix } from '@noslop/runner/test-utils/read-temp-prefix';
 import { verify } from './verify';
 
 test('it reads the pull request as the App whose keys the environment holds', async () => {
@@ -67,7 +68,10 @@ test('it verifies a result when the base config names the App of the keys', asyn
 
   await Bun.write(join(directory, 'review.json'), '{ "github": { "app": "noslop-review" } }\n');
 
-  const loaded = await loadConfig({ repoDir: directory });
+  const loaded = await loadConfig({
+    repoDir: directory,
+    readLocalFile: createFileSystem().readText,
+  });
 
   await githubCollections.pullRequests.create({
     owner: 'example',

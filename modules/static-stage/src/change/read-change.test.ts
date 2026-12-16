@@ -3,8 +3,9 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BUILT_IN_DEFAULTS } from '@noslop/config';
-import { createRunner, readTempPrefix } from '@noslop/runner';
 import { createFixtureRepo } from '@noslop/runner/test-utils/create-fixture-repo';
+import { createProcessRunner } from '@noslop/runner/test-utils/create-process-runner';
+import { readTempPrefix } from '@noslop/runner/test-utils/read-temp-prefix';
 import { readChange } from './read-change';
 
 async function setupTest() {
@@ -12,7 +13,7 @@ async function setupTest() {
 
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
 
-  return { directory, runner: createRunner() };
+  return { directory, runner: createProcessRunner() };
 }
 
 test('it reads the changed files between 2 commits with their line counts', async () => {

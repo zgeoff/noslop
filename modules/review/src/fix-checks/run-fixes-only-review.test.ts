@@ -5,8 +5,10 @@ import { join } from 'node:path';
 import { getLogger } from '@logtape/logtape';
 import { BUILT_IN_DEFAULTS } from '@noslop/config';
 import { buildStubAdapter } from '@noslop/contract/test-utils/build-stub-adapter';
-import { createRunner, readTempPrefix } from '@noslop/runner';
 import { createFixtureRepo } from '@noslop/runner/test-utils/create-fixture-repo';
+import { createProcessRunner } from '@noslop/runner/test-utils/create-process-runner';
+import { readTempPrefix } from '@noslop/runner/test-utils/read-temp-prefix';
+import { createFakeClock } from '@zgeoff/testing/clock';
 import { buildCountingRunner } from '../test-utils/build-counting-runner';
 import { runFixesOnlyReview } from './run-fixes-only-review';
 
@@ -15,7 +17,12 @@ async function setupTest() {
 
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
 
-  return { directory, runner: createRunner(), logger: getLogger(['test']) };
+  return {
+    directory,
+    runner: createProcessRunner(),
+    clock: createFakeClock({ startMs: Date.UTC(2026, 0, 2, 3, 4, 5) }),
+    logger: getLogger(['test']),
+  };
 }
 
 test('it lists the verdict of each fix check and raises no finding', async () => {
@@ -35,6 +42,7 @@ test('it lists the verdict of each fix check and raises no finding', async () =>
 
   const result = await runFixesOnlyReview({
     runner: ctx.runner,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/app',
     pullRequest: { owner: 'example', repo: 'app', number: 9 },
@@ -60,7 +68,7 @@ test('it lists the verdict of each fix check and raises no finding', async () =>
     tempDir: ctx.directory,
     logger: ctx.logger,
     body: '',
-    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cacheDir: null },
+    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cache: null },
   });
 
   expect(result.fixChecks).toStrictEqual([
@@ -70,6 +78,11 @@ test('it lists the verdict of each fix check and raises no finding', async () =>
   expect(result.findings).toStrictEqual([]);
   expect(result.lenses).toStrictEqual([]);
   expect(result.failedCalls).toStrictEqual([]);
+
+  expect([result.startedAt, result.endedAt]).toStrictEqual([
+    '2026-01-02T03:04:05.000Z',
+    '2026-01-02T03:04:05.000Z',
+  ]);
 });
 
 test('it confirms the fix of a finding about the body from the edited body, with no new commit', async () => {
@@ -89,6 +102,7 @@ test('it confirms the fix of a finding about the body from the edited body, with
 
   const result = await runFixesOnlyReview({
     runner: ctx.runner,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/app',
     pullRequest: { owner: 'example', repo: 'app', number: 9 },
@@ -114,7 +128,7 @@ test('it confirms the fix of a finding about the body from the edited body, with
     adapter: stub.adapter,
     tempDir: ctx.directory,
     logger: ctx.logger,
-    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cacheDir: null },
+    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cache: null },
   });
 
   expect(result.fixChecks).toStrictEqual([
@@ -143,6 +157,7 @@ test('it keeps a finding about the body not fixed while the body still holds the
 
   const result = await runFixesOnlyReview({
     runner: ctx.runner,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/app',
     pullRequest: { owner: 'example', repo: 'app', number: 9 },
@@ -168,7 +183,7 @@ test('it keeps a finding about the body not fixed while the body still holds the
     adapter: stub.adapter,
     tempDir: ctx.directory,
     logger: ctx.logger,
-    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cacheDir: null },
+    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cache: null },
   });
 
   expect(result.fixChecks).toStrictEqual([
@@ -204,6 +219,7 @@ test("it gives the call the whole numbered file at the head and the pull request
 
   await runFixesOnlyReview({
     runner: ctx.runner,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/app',
     pullRequest: { owner: 'example', repo: 'app', number: 9 },
@@ -229,7 +245,7 @@ test("it gives the call the whole numbered file at the head and the pull request
     tempDir: ctx.directory,
     logger: ctx.logger,
     body: '',
-    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cacheDir: null },
+    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cache: null },
   });
 
   expect(stub.requests[0]?.prompt).toInclude(
@@ -275,6 +291,7 @@ test('it judges a fixed answer whose commit a rebase left off the branch at the 
 
   const result = await runFixesOnlyReview({
     runner: ctx.runner,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/app',
     pullRequest: { owner: 'example', repo: 'app', number: 9 },
@@ -300,7 +317,7 @@ test('it judges a fixed answer whose commit a rebase left off the branch at the 
     tempDir: ctx.directory,
     logger: ctx.logger,
     body: '',
-    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cacheDir: null },
+    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cache: null },
   });
 
   expect(result.fixChecks).toStrictEqual([
@@ -349,6 +366,7 @@ test('it judges a fixed answer whose commit a squash of the layer below replaced
 
   const result = await runFixesOnlyReview({
     runner: ctx.runner,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/app',
     pullRequest: { owner: 'example', repo: 'app', number: 9 },
@@ -374,7 +392,7 @@ test('it judges a fixed answer whose commit a squash of the layer below replaced
     tempDir: ctx.directory,
     logger: ctx.logger,
     body: '',
-    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cacheDir: null },
+    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cache: null },
   });
 
   expect(result.fixChecks).toStrictEqual([
@@ -403,6 +421,7 @@ test('it judges a bare fixed answer, which names no commit, at the head', async 
 
   const result = await runFixesOnlyReview({
     runner: ctx.runner,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/app',
     pullRequest: { owner: 'example', repo: 'app', number: 9 },
@@ -428,7 +447,7 @@ test('it judges a bare fixed answer, which names no commit, at the head', async 
     tempDir: ctx.directory,
     logger: ctx.logger,
     body: '',
-    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cacheDir: null },
+    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cache: null },
   });
 
   expect(result.fixChecks).toStrictEqual([
@@ -462,6 +481,7 @@ test("it traces the finding's line past the lines a later commit adds above it",
 
   await runFixesOnlyReview({
     runner: ctx.runner,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/app',
     pullRequest: { owner: 'example', repo: 'app', number: 9 },
@@ -487,7 +507,7 @@ test("it traces the finding's line past the lines a later commit adds above it",
     tempDir: ctx.directory,
     logger: ctx.logger,
     body: '',
-    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cacheDir: null },
+    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cache: null },
   });
 
   expect(stub.requests[0]?.prompt).toInclude(
@@ -518,6 +538,7 @@ test('it gives the call the whole file at the head when a later commit rewrote t
 
   await runFixesOnlyReview({
     runner: ctx.runner,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/app',
     pullRequest: { owner: 'example', repo: 'app', number: 9 },
@@ -543,7 +564,7 @@ test('it gives the call the whole file at the head when a later commit rewrote t
     tempDir: ctx.directory,
     logger: ctx.logger,
     body: '',
-    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cacheDir: null },
+    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cache: null },
   });
 
   expect(stub.requests[0]?.prompt).toInclude(
@@ -568,6 +589,7 @@ test('it gives the call the whole file at the head when the repo holds no commit
 
   await runFixesOnlyReview({
     runner: ctx.runner,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/app',
     pullRequest: { owner: 'example', repo: 'app', number: 9 },
@@ -593,7 +615,7 @@ test('it gives the call the whole file at the head when the repo holds no commit
     tempDir: ctx.directory,
     logger: ctx.logger,
     body: '',
-    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cacheDir: null },
+    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cache: null },
   });
 
   expect(stub.requests[0]?.prompt).toInclude(
@@ -618,6 +640,7 @@ test("it judges a fix whose commit only adds a test in another file from that te
 
   const result = await runFixesOnlyReview({
     runner: ctx.runner,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/app',
     pullRequest: { owner: 'example', repo: 'app', number: 9 },
@@ -643,7 +666,7 @@ test("it judges a fix whose commit only adds a test in another file from that te
     tempDir: ctx.directory,
     logger: ctx.logger,
     body: '',
-    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cacheDir: null },
+    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cache: null },
   });
 
   expect(stub.requests[0]?.prompt).toInclude('+test("it splits on a colon", () => {});');
@@ -684,6 +707,7 @@ test('it gives the call the net diff where a later commit moved the code and the
 
   await runFixesOnlyReview({
     runner: ctx.runner,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/app',
     pullRequest: { owner: 'example', repo: 'app', number: 9 },
@@ -710,7 +734,7 @@ test('it gives the call the net diff where a later commit moved the code and the
     tempDir: ctx.directory,
     logger: ctx.logger,
     body: '',
-    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cacheDir: null },
+    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cache: null },
   });
 
   expect(stub.requests[0]?.prompt).toInclude(
@@ -746,6 +770,7 @@ test('it asks nothing about a fix whose file at the head passes the file limit, 
 
   const result = await runFixesOnlyReview({
     runner: ctx.runner,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/app',
     pullRequest: { owner: 'example', repo: 'app', number: 9 },
@@ -771,7 +796,7 @@ test('it asks nothing about a fix whose file at the head passes the file limit, 
     tempDir: ctx.directory,
     logger: ctx.logger,
     body: '',
-    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cacheDir: null },
+    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cache: null },
   });
 
   expect(stub.requests).toStrictEqual([]);
@@ -801,6 +826,7 @@ test('it asks nothing about a fix whose diff passes the file limit and names the
 
   const result = await runFixesOnlyReview({
     runner: ctx.runner,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/app',
     pullRequest: { owner: 'example', repo: 'app', number: 9 },
@@ -826,7 +852,7 @@ test('it asks nothing about a fix whose diff passes the file limit and names the
     tempDir: ctx.directory,
     logger: ctx.logger,
     body: '',
-    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cacheDir: null },
+    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cache: null },
   });
 
   expect(stub.requests).toStrictEqual([]);
@@ -857,6 +883,7 @@ test("it reads the finding file's diff alone by its literal path, though the pat
 
   const result = await runFixesOnlyReview({
     runner: ctx.runner,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/app',
     pullRequest: { owner: 'example', repo: 'app', number: 9 },
@@ -882,7 +909,7 @@ test("it reads the finding file's diff alone by its literal path, though the pat
     tempDir: ctx.directory,
     logger: ctx.logger,
     body: '',
-    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cacheDir: null },
+    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cache: null },
   });
 
   expect(result.fixChecks).toStrictEqual([
@@ -915,6 +942,7 @@ test("it gives the call the finding file's diff alone when the whole diff passes
 
   const result = await runFixesOnlyReview({
     runner: ctx.runner,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/app',
     pullRequest: { owner: 'example', repo: 'app', number: 9 },
@@ -940,7 +968,7 @@ test("it gives the call the finding file's diff alone when the whole diff passes
     tempDir: ctx.directory,
     logger: ctx.logger,
     body: '',
-    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cacheDir: null },
+    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cache: null },
   });
 
   const prompt = stub.requests[0]?.prompt ?? '';
@@ -970,6 +998,7 @@ test('it gives the call the diff of a fix in a file whose name git quotes', asyn
 
   await runFixesOnlyReview({
     runner: ctx.runner,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/app',
     pullRequest: { owner: 'example', repo: 'app', number: 9 },
@@ -995,7 +1024,7 @@ test('it gives the call the diff of a fix in a file whose name git quotes', asyn
     tempDir: ctx.directory,
     logger: ctx.logger,
     body: '',
-    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cacheDir: null },
+    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cache: null },
   });
 
   expect(stub.requests[0]?.prompt).toInclude('+test("it splits on a colon", () => {});');
@@ -1025,6 +1054,7 @@ test("it traces a finding in a file whose name is a glob through that one file's
 
   await runFixesOnlyReview({
     runner: ctx.runner,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/app',
     pullRequest: { owner: 'example', repo: 'app', number: 9 },
@@ -1050,7 +1080,7 @@ test("it traces a finding in a file whose name is a glob through that one file's
     tempDir: ctx.directory,
     logger: ctx.logger,
     body: '',
-    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cacheDir: null },
+    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cache: null },
   });
 
   expect(stub.requests[0]?.prompt).toInclude(
@@ -1073,6 +1103,7 @@ test('it lists no verdict and records the failed call when the call fails', asyn
 
   const result = await runFixesOnlyReview({
     runner: ctx.runner,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/app',
     pullRequest: { owner: 'example', repo: 'app', number: 9 },
@@ -1098,7 +1129,7 @@ test('it lists no verdict and records the failed call when the call fails', asyn
     tempDir: ctx.directory,
     logger: ctx.logger,
     body: '',
-    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cacheDir: null },
+    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cache: null },
   });
 
   expect(result.fixChecks).toStrictEqual([]);
@@ -1137,6 +1168,7 @@ test('it confirms the fix of a static finding that the static stage no longer re
 
   const result = await runFixesOnlyReview({
     runner: ctx.runner,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/app',
     pullRequest: { owner: 'example', repo: 'app', number: 9 },
@@ -1162,7 +1194,7 @@ test('it confirms the fix of a static finding that the static stage no longer re
     tempDir: ctx.directory,
     logger: ctx.logger,
     body: '',
-    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cacheDir: null },
+    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cache: null },
   });
 
   expect(stub.requests).toStrictEqual([]);
@@ -1204,6 +1236,7 @@ test('it rejects the fix of a static finding that the static stage still reports
 
   const result = await runFixesOnlyReview({
     runner: ctx.runner,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/app',
     pullRequest: { owner: 'example', repo: 'app', number: 9 },
@@ -1229,7 +1262,7 @@ test('it rejects the fix of a static finding that the static stage still reports
     tempDir: ctx.directory,
     logger: ctx.logger,
     body: '',
-    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cacheDir: null },
+    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cache: null },
   });
 
   expect(stub.requests).toStrictEqual([]);
@@ -1268,6 +1301,7 @@ test('it judges 2 static findings with one title by their places when a fix remo
 
   const result = await runFixesOnlyReview({
     runner: ctx.runner,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/app',
     pullRequest: { owner: 'example', repo: 'app', number: 9 },
@@ -1303,7 +1337,7 @@ test('it judges 2 static findings with one title by their places when a fix remo
     tempDir: ctx.directory,
     logger: ctx.logger,
     body: '',
-    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cacheDir: null },
+    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cache: null },
   });
 
   expect(result.fixChecks).toStrictEqual([
@@ -1345,6 +1379,7 @@ test('it rejects the fix of a static finding whose fix rewrites the anchored lin
 
   const result = await runFixesOnlyReview({
     runner: ctx.runner,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/app',
     pullRequest: { owner: 'example', repo: 'app', number: 9 },
@@ -1370,7 +1405,7 @@ test('it rejects the fix of a static finding whose fix rewrites the anchored lin
     tempDir: ctx.directory,
     logger: ctx.logger,
     body: '',
-    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cacheDir: null },
+    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cache: null },
   });
 
   expect(result.fixChecks).toStrictEqual([
@@ -1407,6 +1442,7 @@ test('it confirms the fix of a static finding whose fix deletes the test while a
 
   const result = await runFixesOnlyReview({
     runner: ctx.runner,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/app',
     pullRequest: { owner: 'example', repo: 'app', number: 9 },
@@ -1432,7 +1468,7 @@ test('it confirms the fix of a static finding whose fix deletes the test while a
     tempDir: ctx.directory,
     logger: ctx.logger,
     body: '',
-    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cacheDir: null },
+    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cache: null },
   });
 
   expect(result.fixChecks).toStrictEqual([
@@ -1460,6 +1496,7 @@ test('it runs with no fixed answer to check over a commit that no lens read, and
 
   const result = await runFixesOnlyReview({
     runner: ctx.runner,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/app',
     pullRequest: { owner: 'example', repo: 'app', number: 9 },
@@ -1474,7 +1511,7 @@ test('it runs with no fixed answer to check over a commit that no lens read, and
     tempDir: ctx.directory,
     logger: ctx.logger,
     body: '',
-    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cacheDir: null },
+    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cache: null },
   });
 
   expect(stub.requests).toStrictEqual([]);
@@ -1502,6 +1539,7 @@ test('it runs with no fixed answer to check and no commit since the last review'
 
   const result = await runFixesOnlyReview({
     runner: ctx.runner,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/app',
     pullRequest: { owner: 'example', repo: 'app', number: 9 },
@@ -1516,7 +1554,7 @@ test('it runs with no fixed answer to check and no commit since the last review'
     tempDir: ctx.directory,
     logger: ctx.logger,
     body: '',
-    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cacheDir: null },
+    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cache: null },
   });
 
   expect(stub.requests).toStrictEqual([]);
@@ -1547,6 +1585,7 @@ test('it runs the fix call of a fixed answer over a merge of a branch the base d
 
   const result = await runFixesOnlyReview({
     runner: ctx.runner,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/app',
     pullRequest: { owner: 'example', repo: 'app', number: 9 },
@@ -1572,7 +1611,7 @@ test('it runs the fix call of a fixed answer over a merge of a branch the base d
     tempDir: ctx.directory,
     logger: ctx.logger,
     body: '',
-    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cacheDir: null },
+    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cache: null },
   });
 
   expect(stub.requests.map((request) => request.callID)).toStrictEqual(['fix-1111111111111111']);
@@ -1606,6 +1645,7 @@ test('it runs the fix call of a fixed answer when a merge of the base came after
 
   const result = await runFixesOnlyReview({
     runner: ctx.runner,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/app',
     pullRequest: { owner: 'example', repo: 'app', number: 9 },
@@ -1631,7 +1671,7 @@ test('it runs the fix call of a fixed answer when a merge of the base came after
     tempDir: ctx.directory,
     logger: ctx.logger,
     body: '',
-    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cacheDir: null },
+    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cache: null },
   });
 
   expect(stub.requests.map((request) => request.callID)).toStrictEqual(['fix-1111111111111111']);
@@ -1675,6 +1715,7 @@ test('it makes no call and raises no finding over a merge that resolved a confli
 
   const result = await runFixesOnlyReview({
     runner: ctx.runner,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/app',
     pullRequest: { owner: 'example', repo: 'app', number: 9 },
@@ -1689,7 +1730,7 @@ test('it makes no call and raises no finding over a merge that resolved a confli
     tempDir: ctx.directory,
     logger: ctx.logger,
     body: '',
-    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cacheDir: null },
+    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cache: null },
   });
 
   expect(stub.requests).toStrictEqual([]);
@@ -1734,6 +1775,7 @@ test('it confirms a fix whose commit changes only a helper, from that helper rea
 
   const result = await runFixesOnlyReview({
     runner: ctx.runner,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/app',
     pullRequest: { owner: 'example', repo: 'app', number: 9 },
@@ -1759,7 +1801,7 @@ test('it confirms a fix whose commit changes only a helper, from that helper rea
     tempDir: ctx.directory,
     logger: ctx.logger,
     body: '',
-    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cacheDir: null },
+    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cache: null },
   });
 
   expect(result.fixChecks).toStrictEqual([
@@ -1810,6 +1852,7 @@ test("it confirms a fix whose commit removes the finding's file and moves the fi
 
   const result = await runFixesOnlyReview({
     runner: ctx.runner,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/app',
     pullRequest: { owner: 'example', repo: 'app', number: 9 },
@@ -1835,7 +1878,7 @@ test("it confirms a fix whose commit removes the finding's file and moves the fi
     tempDir: ctx.directory,
     logger: ctx.logger,
     body: '',
-    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cacheDir: null },
+    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cache: null },
   });
 
   expect(result.fixChecks).toStrictEqual([
@@ -1880,6 +1923,7 @@ test('it keeps a fix not fixed when its commit changes no code the defect runs t
 
   const result = await runFixesOnlyReview({
     runner: ctx.runner,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/app',
     pullRequest: { owner: 'example', repo: 'app', number: 9 },
@@ -1905,7 +1949,7 @@ test('it keeps a fix not fixed when its commit changes no code the defect runs t
     tempDir: ctx.directory,
     logger: ctx.logger,
     body: '',
-    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cacheDir: null },
+    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cache: null },
   });
 
   expect(result.fixChecks).toStrictEqual([
@@ -1950,6 +1994,7 @@ test('it keeps the call within the call limit for a large fix commit and names t
 
   const result = await runFixesOnlyReview({
     runner: ctx.runner,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/app',
     pullRequest: { owner: 'example', repo: 'app', number: 9 },
@@ -1975,7 +2020,7 @@ test('it keeps the call within the call limit for a large fix commit and names t
     tempDir: ctx.directory,
     logger: ctx.logger,
     body: '',
-    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cacheDir: null },
+    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cache: null },
   });
 
   expect(result.fixChecks).toStrictEqual([
@@ -2019,6 +2064,7 @@ test("it reads the pull request's net diff when the answer names a commit the ba
 
   await runFixesOnlyReview({
     runner: ctx.runner,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/app',
     pullRequest: { owner: 'example', repo: 'app', number: 9 },
@@ -2044,7 +2090,7 @@ test("it reads the pull request's net diff when the answer names a commit the ba
     tempDir: ctx.directory,
     logger: ctx.logger,
     body: '',
-    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cacheDir: null },
+    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cache: null },
   });
 
   const prompt = stub.requests[0]?.prompt;
@@ -2070,6 +2116,7 @@ test("it reads the pull request's net diff when the answer names a commit the re
 
   await runFixesOnlyReview({
     runner: ctx.runner,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/app',
     pullRequest: { owner: 'example', repo: 'app', number: 9 },
@@ -2095,7 +2142,7 @@ test("it reads the pull request's net diff when the answer names a commit the re
     tempDir: ctx.directory,
     logger: ctx.logger,
     body: '',
-    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cacheDir: null },
+    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cache: null },
   });
 
   const prompt = stub.requests[0]?.prompt;
@@ -2121,6 +2168,7 @@ test("it asks nothing about a fix whose commit's diff of the finding's file pass
 
   const result = await runFixesOnlyReview({
     runner: ctx.runner,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/app',
     pullRequest: { owner: 'example', repo: 'app', number: 9 },
@@ -2146,7 +2194,7 @@ test("it asks nothing about a fix whose commit's diff of the finding's file pass
     tempDir: ctx.directory,
     logger: ctx.logger,
     body: '',
-    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cacheDir: null },
+    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cache: null },
   });
 
   expect(stub.requests).toStrictEqual([]);
@@ -2189,6 +2237,7 @@ test('it judges a fix whose commit touches 300 files within the call limit', asy
 
   const result = await runFixesOnlyReview({
     runner: ctx.runner,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/app',
     pullRequest: { owner: 'example', repo: 'app', number: 9 },
@@ -2214,7 +2263,7 @@ test('it judges a fix whose commit touches 300 files within the call limit', asy
     tempDir: ctx.directory,
     logger: ctx.logger,
     body: '',
-    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cacheDir: null },
+    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cache: null },
   });
 
   expect(result.fixChecks).toStrictEqual([
@@ -2268,6 +2317,7 @@ test('it gives the call the helper as the head holds it when a later commit undo
 
   const result = await runFixesOnlyReview({
     runner: ctx.runner,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/app',
     pullRequest: { owner: 'example', repo: 'app', number: 9 },
@@ -2293,7 +2343,7 @@ test('it gives the call the helper as the head holds it when a later commit undo
     tempDir: ctx.directory,
     logger: ctx.logger,
     body: '',
-    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cacheDir: null },
+    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cache: null },
   });
 
   expect(result.fixChecks).toStrictEqual([
@@ -2336,6 +2386,7 @@ test('it names a file the fix commit added and a later commit removed as absent 
 
   const result = await runFixesOnlyReview({
     runner: ctx.runner,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/app',
     pullRequest: { owner: 'example', repo: 'app', number: 9 },
@@ -2361,7 +2412,7 @@ test('it names a file the fix commit added and a later commit removed as absent 
     tempDir: ctx.directory,
     logger: ctx.logger,
     body: '',
-    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cacheDir: null },
+    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cache: null },
   });
 
   expect(result.fixChecks).toStrictEqual([
@@ -2405,6 +2456,7 @@ test('it runs at most 8 git processes at once across answers that name large fix
 
   const result = await runFixesOnlyReview({
     runner: counting.runner,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/app',
     pullRequest: { owner: 'example', repo: 'app', number: 9 },
@@ -2428,7 +2480,7 @@ test('it runs at most 8 git processes at once across answers that name large fix
     tempDir: ctx.directory,
     logger: ctx.logger,
     body: '',
-    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cacheDir: null },
+    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cache: null },
   });
 
   expect(result.fixChecks).toHaveLength(15);
@@ -2459,6 +2511,7 @@ test('it judges the answers to a finding and its later repeat in one call, and g
 
   const result = await runFixesOnlyReview({
     runner: ctx.runner,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/app',
     pullRequest: { owner: 'example', repo: 'app', number: 9 },
@@ -2494,7 +2547,7 @@ test('it judges the answers to a finding and its later repeat in one call, and g
     tempDir: ctx.directory,
     logger: ctx.logger,
     body: '',
-    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cacheDir: null },
+    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cache: null },
   });
 
   expect(result.fixChecks).toStrictEqual([
@@ -2529,6 +2582,7 @@ test('it judges the answers to a finding and its repeat in one call when one nam
 
   await runFixesOnlyReview({
     runner: ctx.runner,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/app',
     pullRequest: { owner: 'example', repo: 'app', number: 9 },
@@ -2564,7 +2618,7 @@ test('it judges the answers to a finding and its repeat in one call when one nam
     tempDir: ctx.directory,
     logger: ctx.logger,
     body: '',
-    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cacheDir: null },
+    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cache: null },
   });
 
   expect(stub.requests.map((request) => request.callID)).toStrictEqual(['fix-1111111111111111']);
@@ -2597,6 +2651,7 @@ test('it judges a line finding and its repeat in one call when both lines trace 
 
   await runFixesOnlyReview({
     runner: ctx.runner,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/app',
     pullRequest: { owner: 'example', repo: 'app', number: 9 },
@@ -2632,7 +2687,7 @@ test('it judges a line finding and its repeat in one call when both lines trace 
     tempDir: ctx.directory,
     logger: ctx.logger,
     body: '',
-    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cacheDir: null },
+    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cache: null },
   });
 
   expect(stub.requests.map((request) => request.callID)).toStrictEqual(['fix-1111111111111111']);
@@ -2666,6 +2721,7 @@ test('it judges 2 findings with one title at 2 places in one file in calls of th
 
   const result = await runFixesOnlyReview({
     runner: ctx.runner,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/app',
     pullRequest: { owner: 'example', repo: 'app', number: 9 },
@@ -2701,7 +2757,7 @@ test('it judges 2 findings with one title at 2 places in one file in calls of th
     tempDir: ctx.directory,
     logger: ctx.logger,
     body: '',
-    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cacheDir: null },
+    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cache: null },
   });
 
   expect(result.fixChecks).toIncludeSameMembers([
@@ -2734,6 +2790,7 @@ test('it judges the answers to 2 findings of one review in calls of their own', 
 
   await runFixesOnlyReview({
     runner: ctx.runner,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/app',
     pullRequest: { owner: 'example', repo: 'app', number: 9 },
@@ -2769,7 +2826,7 @@ test('it judges the answers to 2 findings of one review in calls of their own', 
     tempDir: ctx.directory,
     logger: ctx.logger,
     body: '',
-    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cacheDir: null },
+    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cache: null },
   });
 
   expect(stub.requests.map((request) => request.callID).toSorted()).toStrictEqual([
@@ -2806,6 +2863,7 @@ test('it judges a later finding in a call of its own when it repeats an older fi
 
   const result = await runFixesOnlyReview({
     runner: ctx.runner,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/app',
     pullRequest: { owner: 'example', repo: 'app', number: 9 },
@@ -2851,7 +2909,7 @@ test('it judges a later finding in a call of its own when it repeats an older fi
     tempDir: ctx.directory,
     logger: ctx.logger,
     body: '',
-    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cacheDir: null },
+    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cache: null },
   });
 
   expect(result.fixChecks).toIncludeSameMembers([
@@ -2888,6 +2946,7 @@ test('it judges the answers to 2 different findings in one file in calls of thei
 
   await runFixesOnlyReview({
     runner: ctx.runner,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/app',
     pullRequest: { owner: 'example', repo: 'app', number: 9 },
@@ -2923,7 +2982,7 @@ test('it judges the answers to 2 different findings in one file in calls of thei
     tempDir: ctx.directory,
     logger: ctx.logger,
     body: '',
-    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cacheDir: null },
+    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cache: null },
   });
 
   expect(stub.requests.map((request) => request.callID).toSorted()).toStrictEqual([

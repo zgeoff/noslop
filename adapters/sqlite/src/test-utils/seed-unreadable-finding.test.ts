@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildMockFinding } from '@noslop/contract/test-utils/build-mock-finding';
-import { readTempPrefix } from '@noslop/runner';
+import { readTempPrefix } from '@noslop/runner/test-utils/read-temp-prefix';
 import { readRecordedFindings } from '../reviews/read-recorded-findings';
 import { loadStore } from '../store/load-store';
 import { seedUnreadableFinding } from './seed-unreadable-finding';

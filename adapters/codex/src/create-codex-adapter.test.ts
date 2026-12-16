@@ -4,8 +4,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { configure, getLogger, reset } from '@logtape/logtape';
 import { buildCallOutputSchema } from '@noslop/contract';
-import { createRunner, readTempPrefix } from '@noslop/runner';
+import { createProcessRunner } from '@noslop/runner/test-utils/create-process-runner';
 import { createStubModelCLI } from '@noslop/runner/test-utils/create-stub-model-cli';
+import { readTempPrefix } from '@noslop/runner/test-utils/read-temp-prefix';
 import { createCodexAdapter } from './create-codex-adapter';
 
 async function setupTest() {
@@ -21,7 +22,7 @@ async function setupTest() {
 
   onTestFinished(() => reset());
 
-  return { directory, runner: createRunner(), logger: getLogger(['noslop', 'test']) };
+  return { directory, runner: createProcessRunner(), logger: getLogger(['noslop', 'test']) };
 }
 
 test('it runs codex read-only with the schema, the effort and the user instructions kept', async () => {

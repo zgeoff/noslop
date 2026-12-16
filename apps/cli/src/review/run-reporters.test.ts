@@ -7,7 +7,7 @@ import { buildMockFinding } from '@noslop/contract/test-utils/build-mock-finding
 import { buildMockReviewResult } from '@noslop/contract/test-utils/build-mock-review-result';
 import { buildStubAppKey } from '@noslop/github/test-utils/build-stub-app-key';
 import { githubCollections } from '@noslop/github/test-utils/github-collections';
-import { readTempPrefix } from '@noslop/runner';
+import { readTempPrefix } from '@noslop/runner/test-utils/read-temp-prefix';
 import { loadStore, runStoreQuery } from '@noslop/sqlite';
 import { createCLIContext } from '../context/create-cli-context';
 import { runReporters } from './run-reporters';

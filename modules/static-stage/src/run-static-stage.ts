@@ -22,7 +22,7 @@ import { buildScriptSlice } from './slices/build-script-slice';
 import { loadBaseIndex } from './slices/load-base-index';
 import { collectSourceFacts } from './source/collect-source-facts';
 import { parseSource } from './source/parse-source';
-import type { Change, ChangedFile, RiskSignals, Slices } from './types';
+import type { Change, ChangedFile, IndexCache, RiskSignals, Slices } from './types';
 
 export interface RunStaticStageOptions {
   runner: Runner;
@@ -32,7 +32,7 @@ export interface RunStaticStageOptions {
   title: string;
   body: string;
   linkedIssue: string | null;
-  cacheDir: string | null;
+  cache: IndexCache | null;
   pastEscapes: readonly string[];
   readConsumerFile?: (repo: string, path: string) => Promise<string | null>;
   author?: string;
@@ -139,7 +139,7 @@ export async function runStaticStage(options: RunStaticStageOptions): Promise<St
         repoDir: options.repoDir,
         base: change.base,
         config: options.config,
-        cacheDir: options.cacheDir,
+        cache: options.cache,
       })
     : [];
 

@@ -4,15 +4,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Finding } from '@noslop/contract';
 import { reviewResultSchema } from '@noslop/contract';
-import { createRunner, readTempPrefix } from '@noslop/runner';
 import { createFixtureRepo } from '@noslop/runner/test-utils/create-fixture-repo';
+import { createProcessRunner } from '@noslop/runner/test-utils/create-process-runner';
+import { readTempPrefix } from '@noslop/runner/test-utils/read-temp-prefix';
 
 async function setupTest() {
   const directory = await mkdtemp(join(tmpdir(), `${readTempPrefix()}noslop-e2e-`));
 
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
 
-  return { directory, runner: createRunner(), adapter: Bun.env['NOSLOP_MODEL_API_ADAPTER'] };
+  return { directory, runner: createProcessRunner(), adapter: Bun.env['NOSLOP_MODEL_API_ADAPTER'] };
 }
 
 test('it reports a dropped rollback and an injection sink at anchors in the diff', async () => {

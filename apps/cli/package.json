@@ -23,15 +23,19 @@
     "@noslop/config": "workspace:*",
     "@noslop/contract": "workspace:*",
     "@noslop/eval": "workspace:*",
+    "@noslop/filesystem": "workspace:*",
     "@noslop/github": "workspace:*",
+    "@noslop/process": "workspace:*",
     "@noslop/review": "workspace:*",
     "@noslop/runner": "workspace:*",
     "@noslop/sqlite": "workspace:*",
     "@noslop/webhook": "workspace:*",
+    "@zgeoff/std": "catalog:",
     "gunshi": "catalog:",
     "ts-pattern": "catalog:"
   },
   "devDependencies": {
+    "@zgeoff/testing": "catalog:",
     "msw": "catalog:"
   }
 }

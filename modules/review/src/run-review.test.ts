@@ -6,16 +6,25 @@ import { getLogger } from '@logtape/logtape';
 import { BUILT_IN_DEFAULTS } from '@noslop/config';
 import { buildStubAdapter } from '@noslop/contract/test-utils/build-stub-adapter';
 import { buildFindingID } from '@noslop/findings';
-import { createRunner, readTempPrefix } from '@noslop/runner';
 import { createFixtureRepo } from '@noslop/runner/test-utils/create-fixture-repo';
+import { createProcessRunner } from '@noslop/runner/test-utils/create-process-runner';
+import { readTempPrefix } from '@noslop/runner/test-utils/read-temp-prefix';
+import { createFakeClock } from '@zgeoff/testing/clock';
 import { runReview } from './run-review';
+import { buildDiskReviewFiles } from './test-utils/build-disk-review-files';
 
 async function setupTest() {
   const directory = await mkdtemp(join(tmpdir(), `${readTempPrefix()}noslop-review-`));
 
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
 
-  return { directory, runner: createRunner(), logger: getLogger(['test']) };
+  return {
+    directory,
+    runner: createProcessRunner(),
+    files: buildDiskReviewFiles(),
+    clock: createFakeClock({ startMs: Date.UTC(2026, 0, 2, 3, 4, 5) }),
+    logger: getLogger(['test']),
+  };
 }
 
 test('it reviews a small change at Light and reports the finding of its one call', async () => {
@@ -69,6 +78,8 @@ test('it reviews a small change at Light and reports the finding of its one call
 
   const run = await runReview({
     runner: ctx.runner,
+    files: ctx.files,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/total',
     base: repo.commits[0] ?? '',
@@ -79,7 +90,7 @@ test('it reviews a small change at Light and reports the finding of its one call
     adapter: stub.adapter,
     logger: ctx.logger,
     tempDir: join(ctx.directory, 'temp'),
-    cacheDir: null,
+    cache: null,
     title: 'Add the total',
     body: '',
     linkedIssue: null,
@@ -106,6 +117,11 @@ test('it reviews a small change at Light and reports the finding of its one call
       ],
     ],
     [],
+  ]);
+
+  expect([run.result.startedAt, run.result.endedAt]).toStrictEqual([
+    '2026-01-02T03:04:05.000Z',
+    '2026-01-02T03:04:05.000Z',
   ]);
 });
 
@@ -196,6 +212,8 @@ test('it merges the findings that the merge pass groups into the one with the hi
 
   const run = await runReview({
     runner: ctx.runner,
+    files: ctx.files,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/queue',
     base: repo.commits[0] ?? '',
@@ -207,7 +225,7 @@ test('it merges the findings that the merge pass groups into the one with the hi
     adapter: stub.adapter,
     logger: ctx.logger,
     tempDir: join(ctx.directory, 'temp'),
-    cacheDir: null,
+    cache: null,
     title: 'Flush the queue',
     body: '',
     linkedIssue: null,
@@ -295,6 +313,8 @@ test('it runs no merge pass when the config turns it off', async () => {
 
   const run = await runReview({
     runner: ctx.runner,
+    files: ctx.files,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/queue',
     base: repo.commits[0] ?? '',
@@ -305,7 +325,7 @@ test('it runs no merge pass when the config turns it off', async () => {
     adapter: stub.adapter,
     logger: ctx.logger,
     tempDir: join(ctx.directory, 'temp'),
-    cacheDir: null,
+    cache: null,
     title: 'Flush the queue',
     body: '',
     linkedIssue: null,
@@ -386,6 +406,8 @@ test('it keeps every finding and records the merge call as failed when the merge
 
   const run = await runReview({
     runner: ctx.runner,
+    files: ctx.files,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/queue',
     base: repo.commits[0] ?? '',
@@ -396,7 +418,7 @@ test('it keeps every finding and records the merge call as failed when the merge
     adapter: stub.adapter,
     logger: ctx.logger,
     tempDir: join(ctx.directory, 'temp'),
-    cacheDir: null,
+    cache: null,
     title: 'Flush the queue',
     body: '',
     linkedIssue: null,
@@ -437,6 +459,8 @@ test('it keeps the files of the secrets risk class out of the worktree the calls
 
   await runReview({
     runner: ctx.runner,
+    files: ctx.files,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/total',
     base: repo.commits[0] ?? '',
@@ -447,7 +471,7 @@ test('it keeps the files of the secrets risk class out of the worktree the calls
     adapter: stub.adapter,
     logger: ctx.logger,
     tempDir: join(ctx.directory, 'temp'),
-    cacheDir: null,
+    cache: null,
     title: 'Add one',
     body: '',
     linkedIssue: null,
@@ -497,6 +521,8 @@ test('it removes a submodule folder that the secrets risk class names and runs t
 
   await runReview({
     runner: ctx.runner,
+    files: ctx.files,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/total',
     base: repo.commits[0] ?? '',
@@ -507,7 +533,7 @@ test('it removes a submodule folder that the secrets risk class names and runs t
     adapter: stub.adapter,
     logger: ctx.logger,
     tempDir: join(ctx.directory, 'temp'),
-    cacheDir: null,
+    cache: null,
     title: 'Add one',
     body: '',
     linkedIssue: null,
@@ -535,6 +561,8 @@ test('it retries a failed call once and lists a call that fails twice', async ()
 
   const run = await runReview({
     runner: ctx.runner,
+    files: ctx.files,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/a',
     base: repo.commits[0] ?? '',
@@ -545,7 +573,7 @@ test('it retries a failed call once and lists a call that fails twice', async ()
     adapter: stub.adapter,
     logger: ctx.logger,
     tempDir: join(ctx.directory, 'temp'),
-    cacheDir: null,
+    cache: null,
     title: '',
     body: '',
     linkedIssue: null,
@@ -619,6 +647,8 @@ test('it keeps the planned order of the calls when they end in another order', a
 
   const run = await runReview({
     runner: ctx.runner,
+    files: ctx.files,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/jobs',
     base: repo.commits[0] ?? '',
@@ -629,7 +659,7 @@ test('it keeps the planned order of the calls when they end in another order', a
     adapter: stub.adapter,
     logger: ctx.logger,
     tempDir: join(ctx.directory, 'temp'),
-    cacheDir: null,
+    cache: null,
     title: 'Clear the jobs',
     body: '',
     linkedIssue: null,
@@ -699,6 +729,8 @@ test('it keeps a confirmed P1 at Standard and runs no call past the lens calls',
 
   const run = await runReview({
     runner: ctx.runner,
+    files: ctx.files,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/jobs',
     base: repo.commits[0] ?? '',
@@ -709,7 +741,7 @@ test('it keeps a confirmed P1 at Standard and runs no call past the lens calls',
     adapter: stub.adapter,
     logger: ctx.logger,
     tempDir: join(ctx.directory, 'temp'),
-    cacheDir: null,
+    cache: null,
     title: 'Clear the jobs',
     body: '',
     linkedIssue: null,
@@ -762,6 +794,8 @@ test('it runs no call on a release bump', async () => {
 
   const run = await runReview({
     runner: ctx.runner,
+    files: ctx.files,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/a',
     base: repo.commits[0] ?? '',
@@ -772,7 +806,7 @@ test('it runs no call on a release bump', async () => {
     adapter: stub.adapter,
     logger: ctx.logger,
     tempDir: join(ctx.directory, 'temp'),
-    cacheDir: null,
+    cache: null,
     title: 'Release 1.1.0',
     body: '',
     linkedIssue: null,
@@ -808,6 +842,8 @@ test('it runs only the group calls on a risk class change that holds no finding'
 
   const run = await runReview({
     runner: ctx.runner,
+    files: ctx.files,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/auth',
     base: repo.commits[0] ?? '',
@@ -818,7 +854,7 @@ test('it runs only the group calls on a risk class change that holds no finding'
     adapter: stub.adapter,
     logger: ctx.logger,
     tempDir: join(ctx.directory, 'temp'),
-    cacheDir: null,
+    cache: null,
     title: 'Rename the auth constants',
     body: '',
     linkedIssue: null,
@@ -861,6 +897,8 @@ test('it gives the calls only the reference rules whose globs match a changed pa
 
   await runReview({
     runner: ctx.runner,
+    files: ctx.files,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/total',
     base: repo.commits[0] ?? '',
@@ -875,7 +913,7 @@ test('it gives the calls only the reference rules whose globs match a changed pa
     adapter: stub.adapter,
     logger: ctx.logger,
     tempDir: join(ctx.directory, 'temp'),
-    cacheDir: null,
+    cache: null,
     title: 'Add one',
     body: '',
     linkedIssue: null,
@@ -942,6 +980,8 @@ test('it keeps a rule finding that quotes a closing tag word for word from the p
 
   const run = await runReview({
     runner: ctx.runner,
+    files: ctx.files,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/total',
     base: repo.commits[0] ?? '',
@@ -958,7 +998,7 @@ test('it keeps a rule finding that quotes a closing tag word for word from the p
     adapter: stub.adapter,
     logger: ctx.logger,
     tempDir: join(ctx.directory, 'temp'),
-    cacheDir: null,
+    cache: null,
     title: 'Add one',
     body: '',
     linkedIssue: null,
@@ -1022,6 +1062,8 @@ test('it keeps a rule finding from a skill file whose frontmatter holds its own 
 
   const run = await runReview({
     runner: ctx.runner,
+    files: ctx.files,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/total',
     base: repo.commits[0] ?? '',
@@ -1038,7 +1080,7 @@ test('it keeps a rule finding from a skill file whose frontmatter holds its own 
     adapter: stub.adapter,
     logger: ctx.logger,
     tempDir: join(ctx.directory, 'temp'),
-    cacheDir: null,
+    cache: null,
     title: 'Add one',
     body: '',
     linkedIssue: null,
@@ -1076,6 +1118,8 @@ test('it runs no call and records no lens as run when the file limit leaves out 
 
   const run = await runReview({
     runner: ctx.runner,
+    files: ctx.files,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/tables',
     base: repo.commits[0] ?? '',
@@ -1086,7 +1130,7 @@ test('it runs no call and records no lens as run when the file limit leaves out 
     adapter: stub.adapter,
     logger: ctx.logger,
     tempDir: join(ctx.directory, 'temp'),
-    cacheDir: null,
+    cache: null,
     title: 'Add the table',
     body: '',
     linkedIssue: null,
@@ -1122,6 +1166,8 @@ test('it records no lens as run when every file overflows a call alone', async (
 
   const run = await runReview({
     runner: ctx.runner,
+    files: ctx.files,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/tables',
     base: repo.commits[0] ?? '',
@@ -1135,7 +1181,7 @@ test('it records no lens as run when every file overflows a call alone', async (
     adapter: stub.adapter,
     logger: ctx.logger,
     tempDir: join(ctx.directory, 'temp'),
-    cacheDir: null,
+    cache: null,
     title: 'Add the tables',
     body: '',
     linkedIssue: null,
@@ -1174,6 +1220,8 @@ test('it lists a file over the file limit as too large in the review result', as
 
   const run = await runReview({
     runner: ctx.runner,
+    files: ctx.files,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/tables',
     base: repo.commits[0] ?? '',
@@ -1188,7 +1236,7 @@ test('it lists a file over the file limit as too large in the review result', as
     adapter: stub.adapter,
     logger: ctx.logger,
     tempDir: join(ctx.directory, 'temp'),
-    cacheDir: null,
+    cache: null,
     title: 'Add the tables',
     body: '',
     linkedIssue: null,
@@ -1233,6 +1281,8 @@ test('it lists a file under each lens whose call its function slice pushes over 
 
   const run = await runReview({
     runner: ctx.runner,
+    files: ctx.files,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/parser',
     base: repo.commits[0] ?? '',
@@ -1247,7 +1297,7 @@ test('it lists a file under each lens whose call its function slice pushes over 
     adapter: stub.adapter,
     logger: ctx.logger,
     tempDir: join(ctx.directory, 'temp'),
-    cacheDir: null,
+    cache: null,
     title: 'Add the parser',
     body: '',
     linkedIssue: 'Count the characters of a text.',
@@ -1282,6 +1332,8 @@ test('it lists the data file of a change that runs no call', async () => {
 
   const run = await runReview({
     runner: ctx.runner,
+    files: ctx.files,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/corpus',
     base: repo.commits[0] ?? '',
@@ -1292,7 +1344,7 @@ test('it lists the data file of a change that runs no call', async () => {
     adapter: stub.adapter,
     logger: ctx.logger,
     tempDir: join(ctx.directory, 'temp'),
-    cacheDir: null,
+    cache: null,
     title: 'Refresh the corpus',
     body: '',
     linkedIssue: null,
@@ -1336,6 +1388,8 @@ test('it lists a data file that only a merge from the base branch changes as not
 
   const run = await runReview({
     runner: ctx.runner,
+    files: ctx.files,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/corpus',
     base: repo.commits[1] ?? '',
@@ -1348,7 +1402,7 @@ test('it lists a data file that only a merge from the base branch changes as not
     adapter: stub.adapter,
     logger: ctx.logger,
     tempDir: join(ctx.directory, 'temp'),
-    cacheDir: null,
+    cache: null,
     title: 'Retitle the guide',
     body: '',
     linkedIssue: null,
@@ -1399,6 +1453,8 @@ test('it lists a source file over the file limit that only a merge from the base
 
   const run = await runReview({
     runner: ctx.runner,
+    files: ctx.files,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/table',
     base: repo.commits[1] ?? '',
@@ -1411,7 +1467,7 @@ test('it lists a source file over the file limit that only a merge from the base
     adapter: stub.adapter,
     logger: ctx.logger,
     tempDir: join(ctx.directory, 'temp'),
-    cacheDir: null,
+    cache: null,
     title: 'Retitle the guide',
     body: '',
     linkedIssue: null,
@@ -1470,6 +1526,8 @@ test('it splits a change over the prompt limit into calls that each fit and list
 
   const run = await runReview({
     runner: ctx.runner,
+    files: ctx.files,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/tables',
     base: repo.commits[0] ?? '',
@@ -1489,7 +1547,7 @@ test('it splits a change over the prompt limit into calls that each fit and list
     adapter: stub.adapter,
     logger: ctx.logger,
     tempDir: join(ctx.directory, 'temp'),
-    cacheDir: null,
+    cache: null,
     title: 'Add the tables',
     body: '',
     linkedIssue: null,
@@ -1580,6 +1638,8 @@ test('it reports the finding of the design pass on the first review of a pull re
 
   const run = await runReview({
     runner: ctx.runner,
+    files: ctx.files,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/parse',
     base: repo.commits[0] ?? '',
@@ -1591,7 +1651,7 @@ test('it reports the finding of the design pass on the first review of a pull re
     adapter: stub.adapter,
     logger: ctx.logger,
     tempDir: join(ctx.directory, 'temp'),
-    cacheDir: null,
+    cache: null,
     title: 'Parse the header line',
     body: 'Parses the header line.',
     linkedIssue: null,
@@ -1666,6 +1726,8 @@ test('it keeps the lens findings and lists the design call as failed when it fai
 
   const run = await runReview({
     runner: ctx.runner,
+    files: ctx.files,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/parse',
     base: repo.commits[0] ?? '',
@@ -1677,7 +1739,7 @@ test('it keeps the lens findings and lists the design call as failed when it fai
     adapter: stub.adapter,
     logger: ctx.logger,
     tempDir: join(ctx.directory, 'temp'),
-    cacheDir: null,
+    cache: null,
     title: 'Fix the parser',
     body: '',
     linkedIssue: null,
@@ -1714,6 +1776,8 @@ test('it runs no design pass on a first review when the config turns it off', as
 
   await runReview({
     runner: ctx.runner,
+    files: ctx.files,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/parse',
     base: repo.commits[0] ?? '',
@@ -1725,7 +1789,7 @@ test('it runs no design pass on a first review when the config turns it off', as
     adapter: stub.adapter,
     logger: ctx.logger,
     tempDir: join(ctx.directory, 'temp'),
-    cacheDir: null,
+    cache: null,
     title: 'Fix the parser',
     body: '',
     linkedIssue: null,
@@ -1751,6 +1815,8 @@ test('it runs no design pass on a later review of a pull request', async () => {
 
   await runReview({
     runner: ctx.runner,
+    files: ctx.files,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/parse',
     base: repo.commits[0] ?? '',
@@ -1762,7 +1828,7 @@ test('it runs no design pass on a later review of a pull request', async () => {
     adapter: stub.adapter,
     logger: ctx.logger,
     tempDir: join(ctx.directory, 'temp'),
-    cacheDir: null,
+    cache: null,
     title: 'Fix the parser',
     body: '',
     linkedIssue: null,
@@ -1862,6 +1928,8 @@ test('it gives the design pass the findings the merge pass keeps', async () => {
 
   await runReview({
     runner: ctx.runner,
+    files: ctx.files,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/queue',
     base: repo.commits[0] ?? '',
@@ -1873,7 +1941,7 @@ test('it gives the design pass the findings the merge pass keeps', async () => {
     adapter: stub.adapter,
     logger: ctx.logger,
     tempDir: join(ctx.directory, 'temp'),
-    cacheDir: null,
+    cache: null,
     title: 'Flush the queue',
     body: '',
     linkedIssue: null,
@@ -1930,6 +1998,8 @@ test('it gives the design call every file of a pull request whose hunks pass the
 
   const run = await runReview({
     runner: ctx.runner,
+    files: ctx.files,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/parse',
     base: repo.commits[0] ?? '',
@@ -1944,7 +2014,7 @@ test('it gives the design call every file of a pull request whose hunks pass the
     adapter: stub.adapter,
     logger: ctx.logger,
     tempDir: join(ctx.directory, 'temp'),
-    cacheDir: null,
+    cache: null,
     title: 'Parse the header line',
     body: 'Parses the header line.',
     linkedIssue: null,
@@ -1999,6 +2069,8 @@ test('it runs the design pass in the head worktree on a first review that routes
 
   const run = await runReview({
     runner: ctx.runner,
+    files: ctx.files,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/a',
     base: repo.commits[0] ?? '',
@@ -2010,7 +2082,7 @@ test('it runs the design pass in the head worktree on a first review that routes
     adapter: stub.adapter,
     logger: ctx.logger,
     tempDir: join(ctx.directory, 'temp'),
-    cacheDir: null,
+    cache: null,
     title: 'Release 1.1.0',
     body: '',
     linkedIssue: null,
@@ -2048,6 +2120,8 @@ test('it judges a fixed answer whose finding the review no longer reports with a
 
   const run = await runReview({
     runner: ctx.runner,
+    files: ctx.files,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/scan',
     base: repo.commits[1] ?? '',
@@ -2058,7 +2132,7 @@ test('it judges a fixed answer whose finding the review no longer reports with a
     adapter: stub.adapter,
     logger: ctx.logger,
     tempDir: join(ctx.directory, 'temp'),
-    cacheDir: null,
+    cache: null,
     title: 'Scan the header line',
     body: '',
     linkedIssue: null,
@@ -2115,6 +2189,8 @@ test("it gives the fix call the pull request's title and body as they stand now"
 
   await runReview({
     runner: ctx.runner,
+    files: ctx.files,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/scan',
     base: repo.commits[1] ?? '',
@@ -2125,7 +2201,7 @@ test("it gives the fix call the pull request's title and body as they stand now"
     adapter: stub.adapter,
     logger: ctx.logger,
     tempDir: join(ctx.directory, 'temp'),
-    cacheDir: null,
+    cache: null,
     title: 'Scan the header line',
     body: 'Splits each header line on a colon.',
     linkedIssue: null,
@@ -2232,6 +2308,8 @@ test('it makes no fix call for a fixed answer whose finding the review reports a
 
   const run = await runReview({
     runner: ctx.runner,
+    files: ctx.files,
+    clock: ctx.clock,
     repoDir: repo.path,
     repo: 'example/total',
     base: repo.commits[1] ?? '',
@@ -2242,7 +2320,7 @@ test('it makes no fix call for a fixed answer whose finding the review reports a
     adapter: stub.adapter,
     logger: ctx.logger,
     tempDir: join(ctx.directory, 'temp'),
-    cacheDir: null,
+    cache: null,
     title: 'Add the total',
     body: '',
     linkedIssue: null,

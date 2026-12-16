@@ -7,7 +7,7 @@ import { buildMockChangedFile } from '@noslop/contract/test-utils/build-mock-cha
 import { buildMockSlices } from '@noslop/contract/test-utils/build-mock-slices';
 import { buildStubAdapter } from '@noslop/contract/test-utils/build-stub-adapter';
 import { buildCallPrompt } from '@noslop/lenses';
-import { readTempPrefix } from '@noslop/runner';
+import { readTempPrefix } from '@noslop/runner/test-utils/read-temp-prefix';
 import { runPlannedCalls } from './run-planned-calls';
 
 async function setupTest() {
