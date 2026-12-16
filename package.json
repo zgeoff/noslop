@@ -65,7 +65,7 @@
     "@zgeoff/chex": "0.10.5",
     "@zgeoff/diet": "0.3.13",
     "@zgeoff/format-codemod": "0.4.2",
-    "@zgeoff/oxlint-config": "0.15.5",
+    "@zgeoff/oxlint-config": "0.16.12",
     "@zgeoff/rig": "0.3.20",
     "@zgeoff/testing": "catalog:",
     "knip": "6.53.0",
