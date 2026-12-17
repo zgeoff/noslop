@@ -13,7 +13,7 @@ export function parseDisposition(reply: string): ParsedDisposition | null {
     return { kind: 'fixed', value: '' };
   }
 
-  const match = /^(?<kind>\S+)\s+(?<value>.+)$/u.exec(firstLine);
+  const match = /^(?<kind>[^\s:]+)(?<colon>:?)\s+(?<value>.+)$/u.exec(firstLine);
   const kind = dispositionKindSchema.safeParse(match?.groups?.['kind']);
   const value = match?.groups?.['value']?.trim() ?? '';
 
@@ -22,7 +22,12 @@ export function parseDisposition(reply: string): ParsedDisposition | null {
   }
 
   if (kind.data === 'fixed') {
-    return parseFixedSha(value);
+    const fixed = parseFixedSha(value);
+
+    // the colon marks what follows as a note, so `fixed: renamed it` answers as a bare `fixed`
+    return fixed === null && match?.groups?.['colon'] === ':'
+      ? { kind: 'fixed', value: '' }
+      : fixed;
   }
 
   return { kind: kind.data, value };

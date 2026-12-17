@@ -17,6 +17,12 @@ test.each<[string, ReturnType<typeof parseDisposition>]>([
     'not-a-defect the caller holds the lock: src/queue/claim.ts:41',
     { kind: 'not-a-defect', value: 'the caller holds the lock: src/queue/claim.ts:41' },
   ],
+  ['fixed: the title marks the break now', { kind: 'fixed', value: '' }],
+  ['fixed: 1a2b3c4', { kind: 'fixed', value: '1a2b3c4' }],
+  [
+    'not-a-defect: the caller holds the lock',
+    { kind: 'not-a-defect', value: 'the caller holds the lock' },
+  ],
   ['deferred #123', { kind: 'deferred', value: '#123' }],
   [
     'accepted-risk single-tenant deploy; no shared rows\n\nMore context.',
@@ -29,6 +35,7 @@ test.each<[string, ReturnType<typeof parseDisposition>]>([
 test.each([
   ['free text', 'Good catch, I will look at it.'],
   ['a kind with no value', 'not-a-defect'],
+  ['a kind with a colon and no value', 'not-a-defect:'],
   ['a fixed with free text after it', 'fixed the loop'],
   ['a fixed with free text before the sha', 'fixed in 1a2b3c4'],
   ['a fixed with a sha shorter than 7 characters', 'fixed 1a2b3c.'],
