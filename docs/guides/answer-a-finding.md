@@ -1,9 +1,10 @@
 # Answer a finding
 
 Every finding noslop posts on a pull request needs an answer before the `noslop` check passes. You
-answer a finding with a reply whose first line is a disposition: a kind, then a space and a value,
-which a bare `fixed` leaves out. noslop judges each disposition against its rule, and the check
-passes once every finding holds a valid one. Read
+answer a finding with a reply whose first line is a disposition: a kind, then a value, with a space,
+a colon, a comma or a full stop between them. A `fixed` needs no value: you can leave it bare, name
+the commit, or write any note after it. noslop judges each disposition against its rule, and the
+check passes once every finding holds a valid one. Read
 [the GitHub App](../architecture/output/github-app.md) for those rules and the check, and
 [0009](../decisions/0009-the-merge-loop.md) for why the merge works this way.
 
@@ -72,14 +73,12 @@ and the reply answers none of the findings on its lines.
 | `deferred`      | an issue       | real, but it waits for a tracked issue | the issue exists, under [the limits below](#which-kinds-a-finding-can-take) |
 | `accepted-risk` | a reason       | real, and you accept it                | the author has admin permission on the repo                                 |
 
-A `fixed` reply may end at the word, or name a sha of 7 to 40 lowercase hex characters as a hint.
-Text after the sha is allowed once a space or a punctuation mark ends the sha, so `fixed 1a2b3c4.`
-and `fixed 1a2b3c4 and 5d6e7f8` both name `1a2b3c4`, the first sha. A `fixed` reply with any other
-text after the word, such as `fixed the loop`, is no disposition. A fix check judges the finding at
-the head whatever the sha names, so after a rebase or a squash you need not reply again. The issue
-of a `deferred` reply is `#<number>` in the same repo, `<owner>/<repo>#<number>`, an issue URL, or a
-key of another tracker that a pattern in the config's `issueKeys` matches, such as `ABC-41` under
-`^ABC-\d+$`.
+A `fixed` reply may end at the word, name a sha of 7 to 40 lowercase hex characters as a hint, or
+hold any note, such as `fixed the loop`. The hint is a sha straight after the word, so
+`fixed 1a2b3c4 and 5d6e7f8` names `1a2b3c4`. A fix check judges the finding at the head whatever the
+sha names, so after a rebase or a squash you need not reply again. The issue of a `deferred` reply
+is `#<number>` in the same repo, `<owner>/<repo>#<number>`, an issue URL, or a key of another
+tracker that a pattern in the config's `issueKeys` matches, such as `ABC-41` under `^ABC-\d+$`.
 
 ## Which kinds a finding can take
 
