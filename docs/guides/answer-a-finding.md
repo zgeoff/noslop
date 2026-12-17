@@ -1,12 +1,12 @@
 # Answer a finding
 
 Every finding noslop posts on a pull request needs an answer before the `noslop` check passes. You
-answer a finding with a reply whose first line is a disposition: a kind, then a space and a value,
-which a bare `fixed` leaves out. You can put a colon after the kind, and after `fixed:` you can
-write any note. noslop judges each disposition against its rule, and the check passes once every
-finding holds a valid one. Read [the GitHub App](../architecture/output/github-app.md) for those
-rules and the check, and [0009](../decisions/0009-the-merge-loop.md) for why the merge works this
-way.
+answer a finding with a reply whose first line is a disposition: a kind, then a space and a value. A
+`fixed` needs no value: you can leave it bare, name the commit, or write any note after it. You can
+put a colon after any kind. noslop judges each disposition against its rule, and the check passes
+once every finding holds a valid one. Read [the GitHub App](../architecture/output/github-app.md)
+for those rules and the check, and [0009](../decisions/0009-the-merge-loop.md) for why the merge
+works this way.
 
 ## Write the reply
 
