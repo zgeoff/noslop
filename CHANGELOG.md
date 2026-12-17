@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.33](https://github.com/zgeoff/noslop/compare/@noslop/cli@0.4.32...@noslop/cli@0.4.33) (2026-12-17)
+
+### Bug Fixes
+
+- **github:** read any reply that starts with fixed as fixed
+  ([#511](https://github.com/zgeoff/noslop/issues/511))
+  ([5ad5e78](https://github.com/zgeoff/noslop/commit/5ad5e78879f1d9821c40421dfc9317108bfdd758))
+
 ## [0.4.32](https://github.com/zgeoff/noslop/compare/@noslop/cli@0.4.31...@noslop/cli@0.4.32) (2026-12-16)
 
 ### Features
