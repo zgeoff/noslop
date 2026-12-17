@@ -44,6 +44,7 @@ test.each<[string, ReturnType<typeof parseDisposition>]>([
 test.each([
   ['free text', 'Good catch, I will look at it.'],
   ['a kind with no value', 'not-a-defect'],
+  ['a kind joined to other text', 'not-a-defect/typo'],
   ['a kind with a colon and no value', 'not-a-defect:'],
   ['a word that starts with a kind', 'fixedly wrong'],
   ['an unknown kind', 'wontfix later'],

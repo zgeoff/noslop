@@ -8,7 +8,7 @@ export interface ParsedDisposition {
 
 export function parseDisposition(reply: string): ParsedDisposition | null {
   const firstLine = reply.trim().split('\n', 1)[0]?.trim() ?? '';
-  const match = /^(?<kind>[a-z-]+)(?![\w-])[:.,]?\s*(?<value>.*)$/u.exec(firstLine);
+  const match = /^(?<kind>[a-z-]+)(?![\w-])(?<separator>[:.,]?\s*)(?<value>.*)$/u.exec(firstLine);
   const kind = dispositionKindSchema.safeParse(match?.groups?.['kind']);
   const value = match?.groups?.['value']?.trim() ?? '';
 
@@ -21,7 +21,11 @@ export function parseDisposition(reply: string): ParsedDisposition | null {
     return { kind: 'fixed', value: findSha(value) ?? '' };
   }
 
-  return value === '' ? null : { kind: kind.data, value };
+  if (value === '' || match?.groups?.['separator'] === '') {
+    return null;
+  }
+
+  return { kind: kind.data, value };
 }
 
 function findSha(value: string): string | undefined {
