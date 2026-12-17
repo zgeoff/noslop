@@ -8,7 +8,7 @@ export interface ParsedDisposition {
 
 export function parseDisposition(reply: string): ParsedDisposition | null {
   const firstLine = reply.trim().split('\n', 1)[0]?.trim() ?? '';
-  const match = /^(?<kind>[a-z-]+)(?![\w-])[:.,]?(?:\s+(?<value>.+))?$/u.exec(firstLine);
+  const match = /^(?<kind>[a-z-]+)(?![\w-])[:.,]?\s*(?<value>.*)$/u.exec(firstLine);
   const kind = dispositionKindSchema.safeParse(match?.groups?.['kind']);
   const value = match?.groups?.['value']?.trim() ?? '';
 

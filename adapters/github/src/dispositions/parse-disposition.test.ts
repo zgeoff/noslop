@@ -19,6 +19,7 @@ test.each<[string, ReturnType<typeof parseDisposition>]>([
   ],
   ['fixed: the title marks the break now', { kind: 'fixed', value: '' }],
   ['fixed the loop', { kind: 'fixed', value: '' }],
+  ['fixed:done', { kind: 'fixed', value: '' }],
   ['fixed, the loop stops now', { kind: 'fixed', value: '' }],
   ['fixed in 1a2b3c4', { kind: 'fixed', value: '' }],
   ['fixed 1a2b3c.', { kind: 'fixed', value: '' }],

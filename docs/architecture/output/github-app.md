@@ -165,10 +165,10 @@ deferred #123
 accepted-risk single-tenant deploy; no shared rows
 ```
 
-A `fixed` line is the bare word, or the word, a space and a sha of 7 to 40 lowercase hex characters.
-Text may follow the sha after a space or a punctuation mark, and the disposition keeps the first sha
-alone, so `fixed 1a2b3c4 and 5d6e7f8.` names `1a2b3c4`. Any other text after `fixed`, such as
-`fixed the loop`, makes the line no disposition.
+A line whose first word is `fixed` answers as fixed, whatever follows the word. When a sha of 7 to
+40 lowercase hex characters comes straight after it, the disposition keeps that sha alone, so
+`fixed 1a2b3c4 and 5d6e7f8.` names `1a2b3c4`. The disposition drops any other text, such as the note
+in `fixed the loop`. A colon, a comma or a full stop may follow any kind.
 
 A reply to a comment that folds several findings gives each finding the disposition on its first
 line, or answers each finding on its own line. In the second form, each of the reply's first lines
