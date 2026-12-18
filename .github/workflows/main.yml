@@ -30,12 +30,12 @@ jobs:
     permissions:
       contents: read
       actions: read # reads past runs to find the base
-    uses: zgeoff/tools/.github/workflows/pick-tests.yml@9faa51e4e4a56940d430cda72c8676ab8b571557 # main
+    uses: zgeoff/tools/.github/workflows/pick-tests.yml@f7b781cd3b3efa7b07ee35e082c2cb4774fe5ea9 # main
     with:
       only: ${{ inputs.tests }}
 
   checks:
-    uses: zgeoff/tools/.github/workflows/checks.yml@9faa51e4e4a56940d430cda72c8676ab8b571557 # main
+    uses: zgeoff/tools/.github/workflows/checks.yml@f7b781cd3b3efa7b07ee35e082c2cb4774fe5ea9 # main
 
   # The release jobs run only on a push to main, and only after every test job passed or was
   # skipped for its files: a skipped job counts as passed, and a failed or cancelled one stops the
@@ -60,7 +60,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    uses: zgeoff/tools/.github/workflows/release-please.yml@9faa51e4e4a56940d430cda72c8676ab8b571557 # main
+    uses: zgeoff/tools/.github/workflows/release-please.yml@f7b781cd3b3efa7b07ee35e082c2cb4774fe5ea9 # main
     with:
       app-id: ${{ vars.RELEASE_APP_ID }}
       # below 1.0 a breaking change is a minor bump, so no release waits to batch several
@@ -122,7 +122,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: zgeoff/tools/.github/workflows/npm-publish.yml@9faa51e4e4a56940d430cda72c8676ab8b571557 # main
+    uses: zgeoff/tools/.github/workflows/npm-publish.yml@f7b781cd3b3efa7b07ee35e082c2cb4774fe5ea9 # main
     with:
       artifact: cli-tarball
       packed: ${{ needs.pack.outputs.packed }}
