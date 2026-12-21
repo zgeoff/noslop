@@ -6,25 +6,23 @@ reasons.
 
 ## Guides
 
-- [Set up a repo](guides/set-up-a-repo.md): install noslop, review a branch, then review each pull
-  request
-- [Add your own rules](guides/add-your-own-rules.md): write a rules file, point `review.json` at it,
-  and extend a shared config
-- [Enforce a review with a relay](guides/enforce-a-review-with-a-relay.md): review on each
-  developer's machine, post through your own relay, and gate the merge in CI
-- [Answer a finding](guides/answer-a-finding.md): reply to a finding with a disposition, and how the
-  check run follows
+- Follow [Set up a repo](guides/set-up-a-repo.md) to install noslop and review a branch or pull
+  request.
+- Follow [Add your own rules](guides/add-your-own-rules.md) to load rules or extend a shared config.
+- Follow [Enforce a review with a relay](guides/enforce-a-review-with-a-relay.md) to post local
+  reviews through a relay and gate merges in CI.
+- Follow [Answer a finding](guides/answer-a-finding.md) to reply and check whether noslop accepted
+  it.
 
 ## Runbooks
 
-- [Development](runbooks/development.md): contributor setup, the checks, and running the CLI from
-  source
-- [Running the eval](runbooks/running-the-eval.md): replay a labelled corpus and read its scores
+- Use [Development](runbooks/development.md) to check a change before pushing.
+- Use [Running the eval](runbooks/running-the-eval.md) to replay a labelled corpus and compare
+  scores.
 
 ## Reference
 
-- [review.schema.json](reference/review.schema.json): the JSON Schema of `review.json`, generated
-  from the config schema
+- Use [the generated JSON Schema](reference/review.schema.json) to validate `review.json`.
 
 ## Architecture
 
@@ -41,28 +39,25 @@ reasons.
 
 ## Decisions
 
-- [0001: Scope and your own rules](decisions/0001-scope-and-your-own-rules.md): a reviewer for
-  agent-written code that needs little config, with no rule set of its own
-- [0002: The pipeline](decisions/0002-the-pipeline.md): lint first, outside noslop, then one static
-  stage, then lenses
-- [0003: What counts as a finding](decisions/0003-what-counts-as-a-finding.md): reach with a cited
-  location, exposed defects only, anchors, named taste rules
-- [0004: Severity and verdicts](decisions/0004-severity-and-verdicts.md): P1 to P3 by named
-  criteria, CONFIRMED and PLAUSIBLE
-- [0005: The lens set](decisions/0005-the-lens-set.md): one lens per concern
-- [0007: Depth and models](decisions/0007-depth-and-models.md): Light, Standard and Deep by the risk
-  signals, with model effort set by depth. See how noslop splits the diff across calls in
-  [Prompt coverage](architecture/review-scope.md#prompt-coverage).
-- [0009: The merge loop](decisions/0009-the-merge-loop.md): inline comments, a check of open
-  findings, typed dispositions, the pull request fixes what it wrote
-- [0010: The reviewer config](decisions/0010-the-reviewer-config.md): `review.json`, built-in
-  defaults, `extends` and merge rules
-- [0011: Model adapters](decisions/0011-model-adapters.md): each model CLI behind a read-only
-  adapter, one npm package with versioned JSON output
-- [0012: The findings store](decisions/0012-the-findings-store.md): one store, measures per lens,
-  the eval harness
-- [0015: Reporters and disposition sources](decisions/0015-reporters.md): one result, a list of
-  reporters out, dispositions back in
-- [0016: The stack](decisions/0016-the-stack.md): the libraries noslop builds on
-- [0017: Fix confirmation at the head](decisions/0017-fix-confirmation-at-the-head.md): a fix judged
-  at the head, a review keyed on the net change
+- Read [Scope and your own rules](decisions/0001-scope-and-your-own-rules.md) to see why you supply
+  the rules for agent-written code.
+- Read [The pipeline](decisions/0002-the-pipeline.md) to see where static checks and lenses run.
+- Read [What counts as a finding](decisions/0003-what-counts-as-a-finding.md) for the evidence,
+  location and rule a finding needs.
+- Read [Severity and verdicts](decisions/0004-severity-and-verdicts.md) to see how noslop grades
+  severity and confidence.
+- Read [The lens set](decisions/0005-the-lens-set.md) to see why each lens checks one concern.
+- Read [Depth and models](decisions/0007-depth-and-models.md) to see how risk sets depth and depth
+  sets default model effort. See [Prompt coverage](architecture/review-scope.md#prompt-coverage) for
+  how noslop splits the diff across calls.
+- Read [The merge loop](decisions/0009-the-merge-loop.md) to see how comments and replies affect the
+  merge check.
+- Read [The reviewer config](decisions/0010-the-reviewer-config.md) to see how repos inherit policy.
+- Read [Model adapters](decisions/0011-model-adapters.md) to see how noslop runs model CLIs.
+- Read [The findings store](decisions/0012-the-findings-store.md) to see what noslop records and
+  measures.
+- Read [Reporters and disposition sources](decisions/0015-reporters.md) to see how noslop publishes
+  results and reads replies.
+- Read [The stack](decisions/0016-the-stack.md) for the libraries noslop builds on.
+- Read [Fix confirmation at the head](decisions/0017-fix-confirmation-at-the-head.md) to see where
+  noslop judges a fix and how it keys reviews.

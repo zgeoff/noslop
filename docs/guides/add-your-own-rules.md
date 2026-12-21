@@ -27,7 +27,7 @@ in a review.
    List multiple paths in an array. If a rule applies only to certain changes, add it as a
    `references` entry with path globs. To load `nix.md` beside `rules.md` when a change touches a
    Nix file, use `{ "path": "./rules.md", "references": { "nix.md": ["**/*.nix"] } }` as a rules
-   entry. See [how noslop merges inherited rules](../decisions/0010-the-reviewer-config.md).
+   entry. See [the config inheritance decision](../decisions/0010-the-reviewer-config.md).
 
 ## Share rules across repos
 
@@ -79,21 +79,21 @@ in a review.
    without a required file, noslop can stop on a later review. Restore the missing file or revert
    the config change on the target branch, then rerun the review.
 
-   Merge the change into the branch you want the rules to apply to. `noslop config` reads
-   uncommitted edits. When noslop reviews a pull request, it reads policy from the target branch
-   tip. When it reviews a local commit range, it reads policy from the range's base commit. See
-   [why reviews read policy from the base](../architecture/review-trust.md#review-policy).
+   Merge the change into the branch your pull request targets. See
+   [how noslop selects review policy](../architecture/review-trust.md#review-policy).
 
 3. Use a test pull request that breaks one rule. Run a full review to recheck a change you reviewed
    before. If you post the test review to GitHub, readers can keep copies of its findings. To check
-   from the CLI without posting, run this command.
+   from the CLI without posting, replace `<number>` with the pull request number.
 
    ```sh
-   noslop review --pr <number> --full --json --report json
+   noslop review --pr "<number>" --full --json --report json
    ```
 
    Look for `rules.md: Error handling` in the finding's `rule` field. If your review setup posts the
-   finding to GitHub, look in **Details** for the same citation. If you see no finding, check for
-   failed calls and [what the review covered](../architecture/review-scope.md). If posting stops
-   part way, see
+   finding to GitHub, look in **Details** for the same citation. Noslop drops taste findings without
+   a
+   [matching quote from the cited rule](../architecture/review-trust.md#access-to-the-proposed-code).
+   If you see no finding, check the loaded rules, failed calls and
+   [what the review covered](../architecture/review-scope.md). If posting stops partway through, see
    [how to retry with the saved result](../architecture/publishing-reviews.md#posting-a-saved-result).

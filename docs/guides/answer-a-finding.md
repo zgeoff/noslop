@@ -27,6 +27,8 @@ check passes. See [finding dispositions](../architecture/finding-dispositions.md
 
 Use the reason in the `noslop` check to decide what to do.
 
+- If noslop cannot read a finding marker, ask whoever runs the GitHub App to restore the original
+  App comment body and rerun the check.
 - If noslop refuses your answer, correct it in a new reply. When noslop cannot read the reply, use
   the forms shown on the finding.
 - If noslop still finds the defect, revise the fix or choose another valid answer.
@@ -36,13 +38,15 @@ Use the reason in the `noslop` check to decide what to do.
   [when a fix stays unjudged](../architecture/finding-dispositions.md#fix-checks).
 
   To post the fix verdict and check to GitHub, run the command below from your repository checkout
-  with the GitHub App credentials set. You can also ask whoever runs reviews to run the command.
+  with the GitHub App credentials set. Replace `<number>` with the pull request number, or ask
+  whoever runs reviews to run the command.
 
   ```sh
-  noslop review --pr <number> --fixes-only --report github
+  noslop review --pr "<number>" --fixes-only --report github
   ```
 
 - If the check is missing or stale after a reply, refresh it with
-  `noslop check --pr <number> --repo <owner>/<repo>` and the App credentials. If you replied with a
-  fix and the review summary has no verdict, rerun the fix checks first. See
+  `noslop check --pr "<number>" --repo "<owner/repo>"` and the App credentials. Replace
+  `<owner/repo>` with the target repository. If you replied with a fix and the summary has no
+  verdict, rerun the fix checks first. See
   [how noslop publishes reviews](../architecture/publishing-reviews.md#github-posts-and-retries).

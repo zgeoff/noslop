@@ -1,9 +1,7 @@
 # Development
 
-Run focused checks while you work on noslop. Run noslop from source when you need to review another
-repository. Run the live model tests to check behavior that a stub cannot reproduce.
-
-## Check a change before pushing
+Check your noslop change before pushing. Start with focused tests, then run a smoke test or live
+model tests when the change calls for them.
 
 1. Run `bun test` with the paths of the test files you worked on. Follow the targeted checks in
    [AGENTS.md](../../AGENTS.md). Leave the full suite and type-aware lint over the whole tree to CI.
@@ -12,12 +10,11 @@ repository. Run the live model tests to check behavior that a stub cannot reprod
 3. If the hook cannot find its shared config, run `bun install` from the worktree root. If the hook
    cannot find `gitleaks`, make it available on `PATH`. Retry after fixing the reported cause.
 
-## Review another repository from source
+## Smoke-test the CLI
 
-1. When you run a review, you send code to the model. Configured reporters can send results outside
-   your machine. For a smoke test, use a disposable repository with code you can share and only
-   local reporters. See [Review trust](../architecture/review-trust.md) for the limits on model
-   access.
+1. A review can send code to the model and results to remote reporters. Use a disposable repo with
+   code you can share and only local reporters. See [Review trust](../architecture/review-trust.md)
+   for the limits on model access.
 2. Bun can run preloads and read `.env` files from the repository you review. Run the CLI from that
    repository with the flags below. Use the noslop checkout's absolute path for `<noslop_repo>`.
 

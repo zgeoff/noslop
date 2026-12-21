@@ -24,10 +24,8 @@ GitHub App and run noslop from your automation.
    check each value and its source. Fix any config error or missing rules file before you commit. If
    you choose Claude Code as the adapter, sign in to its CLI wherever you run reviews.
 
-4. Merge the policy into each branch that your pull requests will target because noslop reads policy
-   from the target branch tip. For a local review, noslop reads policy from the review range’s base
-   commit. To try a policy change locally, choose a base commit that includes the change. Use
-   `noslop config` to inspect edits in your working tree. See
+4. Merge the policy into each branch your pull requests target. To test a policy change locally,
+   choose a base commit that includes it. See
    [review policy](../architecture/review-trust.md#review-policy).
 
 ## Review pull requests
@@ -59,21 +57,25 @@ GitHub App and run noslop from your automation.
    repo’s Bun config cannot read the App key. Keep the saved result private because it contains
    review details.
 
-8. Choose a fresh output path outside the clone. From the clone, review a test pull request against
-   the branch you plan to protect.
+8. Choose a fresh output path outside the clone. Replace the placeholders to review a test pull
+   request from the clone against the branch you plan to protect.
 
    ```bash
-   bun --config="<bun_config_path>" "$(command -v noslop)" review \
+   bun --config="<bun_config_path>" --no-env-file "$(command -v noslop)" review \
      --pr "<pull_request_number>" --repo "<owner/repo>" --report github --json > "<result_path>"
    ```
 
    Look for a summary comment and any findings from the App. Verify that the pull request’s head
    commit has a `noslop` check.
 
-   If posting stops partway through, fix the reported error. Run `noslop post "<result_path>"` with
-   the same trusted Bun config and App credentials to finish from the saved result. Run the review
-   again with `--full` if you have no complete result, the head or policy has changed, or a newer
-   review has posted. See
+   If posting stops partway through, fix the reported error and retry with the saved result.
+
+   ```bash
+   bun --config="<bun_config_path>" --no-env-file "$(command -v noslop)" post "<result_path>"
+   ```
+
+   Run the review again with `--full` if you have no complete result, the head or policy has
+   changed, or a newer review has posted. See
    [how retries pick up earlier writes](../architecture/publishing-reviews.md#github-posts-and-retries).
 
 9. Run the review command from your automation when a pull request opens and on each push. On later
@@ -81,10 +83,15 @@ GitHub App and run noslop from your automation.
    [what the next review covers](../architecture/review-scope.md#the-next-review).
 
 10. After a reply to a finding, wait until noslop has posted a review for the current head. Then run
-    `noslop check --pr "<pull_request_number>" --repo "<owner/repo>"` with the same trusted Bun
-    config and App credentials. The check can pass before a review posts because `noslop check`
-    reads findings from GitHub. Rely on a review to confirm a fix. See
-    [how replies affect the check](../architecture/finding-dispositions.md).
+    the check with the App credentials.
+
+    ```bash
+    bun --config="<bun_config_path>" --no-env-file "$(command -v noslop)" check \
+      --pr "<pull_request_number>" --repo "<owner/repo>"
+    ```
+
+    The check can pass before a review posts because it reads findings from GitHub. Rely on a review
+    to confirm a fix. See [how replies affect the check](../architecture/finding-dispositions.md).
 
     You may be unable to merge when the check is required and the runner stops or the App loses
     access.
