@@ -5,18 +5,19 @@ repository. Run the live model tests to check behavior that a stub cannot reprod
 
 ## Check a change before pushing
 
-1. Pass the paths of the test files you worked on to `bun test`. Follow the targeted checks in
+1. Run `bun test` with the paths of the test files you worked on. Follow the targeted checks in
    [AGENTS.md](../../AGENTS.md). Leave the full suite and type-aware lint over the whole tree to CI.
-2. A formatter can restage changes before a later check stops the commit. If a commit hook fails,
-   inspect the staged diff before you retry.
+2. If a commit hook fails, inspect the staged diff before you retry. A formatter can restage changes
+   before a later check stops the commit.
 3. If the hook cannot find its shared config, run `bun install` from the worktree root. If the hook
    cannot find `gitleaks`, make it available on `PATH`. Retry after fixing the reported cause.
 
 ## Review another repository from source
 
-1. A review sends code to the model, and configured reporters can send results outside your machine.
-   For a smoke test, use a disposable repository with code you can share and only local reporters.
-   See [Review trust](../architecture/review-trust.md) for the limits on model access.
+1. When you run a review, you send code to the model. Configured reporters can send results outside
+   your machine. For a smoke test, use a disposable repository with code you can share and only
+   local reporters. See [Review trust](../architecture/review-trust.md) for the limits on model
+   access.
 2. Bun can run preloads and read `.env` files from the repository you review. Run the CLI from that
    repository with the flags below. Use the noslop checkout's absolute path for `<noslop_repo>`.
 
@@ -31,9 +32,9 @@ repository. Run the live model tests to check behavior that a stub cannot reprod
 
 1. Sign in to `codex` or `claude`. If you need the owner's account or approval, ask the owner to
    complete sign-in.
-2. Each run spends model quota, even if a test fails. Check that your account has quota. From the
-   noslop worktree, run the tests with the adapter for the CLI you signed in to. Set
-   `RIG_ALLOW_WIDE_RUN` for this command because rig otherwise refuses the lane on an agent host.
+2. Check that your account has quota. A failed test can still use quota. From the noslop worktree,
+   run the tests with the adapter for the CLI you signed in to. Set `RIG_ALLOW_WIDE_RUN` for this
+   command because rig blocks these tests by default on an agent host.
 
    ```bash
    RIG_ALLOW_WIDE_RUN=1 NOSLOP_MODEL_API_ADAPTER=codex bun run test:model-api

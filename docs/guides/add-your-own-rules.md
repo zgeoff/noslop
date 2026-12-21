@@ -1,8 +1,9 @@
 # Add your own rules
 
 Write the rules you want noslop to check in Markdown and list the files in `review.json`. You can
-keep rules in one repo or share them through a config repo. Check edits with `noslop config`, then
-land the repo's files on the branch your pull requests target before you test them in a review.
+keep rules in one repo or share them through a config repo. Check edits with `noslop config`. Merge
+the repo's config and rules files into the branch your pull requests target before testing the rules
+in a review.
 
 ## Add rules to your repo
 
@@ -24,19 +25,13 @@ land the repo's files on the branch your pull requests target before you test th
    ```
 
    List multiple paths in an array. If a rule applies only to certain changes, add it as a
-   `references` entry with path globs. For example, use
-   `{ "path": "./rules.md", "references": { "nix.md": ["**/*.nix"] } }` as a rules entry to load
-   `nix.md` beside `rules.md` when a change touches a Nix file. See
-   [how noslop merges inherited rules](../decisions/0010-the-reviewer-config.md).
+   `references` entry with path globs. To load `nix.md` beside `rules.md` when a change touches a
+   Nix file, use `{ "path": "./rules.md", "references": { "nix.md": ["**/*.nix"] } }` as a rules
+   entry. See [how noslop merges inherited rules](../decisions/0010-the-reviewer-config.md).
 
 ## Share rules across repos
 
-1. When you publish a change to the shared repo's default branch, you can affect reviews in every
-   repo that extends the shared config without a pin. Revert a bad change on the shared repo's
-   default branch or pin an affected repo to a known good commit. If the shared repo is public,
-   anyone can keep a copy of rules you publish there.
-
-   Put this `review.json` in the shared repo. Add `common.md` beside it before you publish.
+1. Put this `review.json` in the shared repo. Add `common.md` beside it before you publish.
 
    ```json
    {
@@ -45,8 +40,13 @@ land the repo's files on the branch your pull requests target before you test th
    ```
 
    Keep common rules in `common.md`. Put repo-specific testing rules in `docs/testing.md` in each
-   reviewed repo that needs them. You can use the shared config without that file. Merge the shared
-   files into the shared repo's default branch.
+   reviewed repo that needs them. You can use the shared config without that file.
+
+   When you publish to the shared repo's default branch, you can affect reviews in every repo that
+   extends the shared config without a pin. If the shared repo is public, anyone can keep a copy of
+   the rules you publish there. Merge the shared files into the shared repo's default branch. If you
+   publish a bad change, revert it on the default branch or pin an affected repo to a known good
+   commit.
 
 2. Add `extends` to each reviewed repo's `review.json`. You can keep the repo's own rules in the
    same file.
@@ -64,8 +64,8 @@ land the repo's files on the branch your pull requests target before you test th
 3. For a private shared repo, give the GitHub App installation read access to its contents. Set
    `NOSLOP_GITHUB_APP_ID`, `NOSLOP_GITHUB_APP_PRIVATE_KEY` and `NOSLOP_GITHUB_APP_INSTALLATION_ID`
    where you run noslop. If you run without the App, set `GH_TOKEN` to a token that can read the
-   repo. Noslop uses the App when configured. If the read fails, check that the selected
-   installation or token can read the shared repo and rerun the config check. See
+   repo. Noslop uses the App when configured. If the read fails, check that the installation or
+   token you use can read the shared repo, then rerun the config check. See
    [how noslop passes credentials to subprocesses](../architecture/review-trust.md).
 
 ## Check the rules and use them in a review
@@ -75,18 +75,17 @@ land the repo's files on the branch your pull requests target before you test th
    rules file, restore the file or correct the path. If noslop reports a missing `repo:` file or
    reference you meant to use, add it and rerun the check.
 
-2. If you merge the config without a required file, noslop can stop on a later review. Restore the
-   missing file or revert the config change on the target branch, then rerun the review.
-
-   Put `review.json` and its required rules files into the same change.
+2. Put `review.json` and its required rules files in the same change. If you merge the config
+   without a required file, noslop can stop on a later review. Restore the missing file or revert
+   the config change on the target branch, then rerun the review.
 
    Merge the change into the branch you want the rules to apply to. `noslop config` reads
    uncommitted edits. When noslop reviews a pull request, it reads policy from the target branch
    tip. When it reviews a local commit range, it reads policy from the range's base commit. See
    [why reviews read policy from the base](../architecture/review-trust.md#review-policy).
 
-3. If you post a test review to GitHub, readers can keep copies of its findings. Use a test pull
-   request that breaks one rule. Run a full review to recheck a change you reviewed before. To check
+3. Use a test pull request that breaks one rule. Run a full review to recheck a change you reviewed
+   before. If you post the test review to GitHub, readers can keep copies of its findings. To check
    from the CLI without posting, run this command.
 
    ```sh

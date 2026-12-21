@@ -21,12 +21,12 @@ GitHub App and run noslop from your automation.
    [how noslop picks the local range](../architecture/overview.md).
 
 3. If you need your own policy, add `review.json` at the root of the repo. Run `noslop config` and
-   check the values and where they came from. Fix any config error or missing rules file before you
-   commit. If you choose Claude Code as the adapter, sign in to its CLI wherever you run reviews.
+   check each value and its source. Fix any config error or missing rules file before you commit. If
+   you choose Claude Code as the adapter, sign in to its CLI wherever you run reviews.
 
-4. Merge the policy into each branch that your pull requests will target. Pull request reviews read
-   policy from the target branch tip. Local reviews read policy from the review range’s base commit.
-   To try a policy change in a local review, choose a base commit that includes the change. Use
+4. Merge the policy into each branch that your pull requests will target because noslop reads policy
+   from the target branch tip. For a local review, noslop reads policy from the review range’s base
+   commit. To try a policy change locally, choose a base commit that includes the change. Use
    `noslop config` to inspect edits in your working tree. See
    [review policy](../architecture/review-trust.md#review-policy).
 
@@ -35,14 +35,14 @@ GitHub App and run noslop from your automation.
 5. Register a GitHub App with its webhook disabled. Give the App read access to Contents and
    Metadata and write access to Pull requests, Issues and Checks.
 
-   With Contents write access, the App can push to the repo. Grant that access only if you want
-   noslop to resolve its threads when it confirms fixes. If you grant read access and your merge
+   Grant Contents write access only if you want noslop to resolve its threads when it confirms
+   fixes. With that access, the App can push to the repo. If you grant read access and your merge
    rules require resolved threads, resolve them yourself.
 
    Anyone who copies the App’s private key can act as the App until you revoke the key.
 
-6. Install the App on the repo and generate a private key. If the key leaks, revoke it and give the
-   runner a new one.
+6. Install the App on the repo. Generate an App private key. If the key leaks, revoke it and replace
+   it on the runner.
 
 7. Set these variables on the review runner. Set `NOSLOP_GITHUB_APP_PRIVATE_KEY` to the contents of
    the private key.
@@ -51,11 +51,11 @@ GitHub App and run noslop from your automation.
    - `NOSLOP_GITHUB_APP_INSTALLATION_ID`
    - `NOSLOP_GITHUB_APP_PRIVATE_KEY`
 
-   Give the runner a clone whose `origin` points to the target repo and can fetch from it. Install
-   noslop and sign in to the model CLI on the runner.
+   Give the runner a clone with the target repo as `origin`. Make sure the runner can fetch from
+   `origin`. Install noslop and sign in to the model CLI on the runner.
 
-   GitHub may notify readers as soon as the App posts. Deleting a comment cannot recall a
-   notification. Use a trusted runner and an empty Bun config outside the repo so preloads in the
+   GitHub may notify readers as soon as the App posts. You cannot recall a notification by deleting
+   the comment. Use a trusted runner and an empty Bun config outside the repo so preloads in the
    repo’s Bun config cannot read the App key. Keep the saved result private because it contains
    review details.
 
@@ -67,8 +67,8 @@ GitHub App and run noslop from your automation.
      --pr "<pull_request_number>" --repo "<owner/repo>" --report github --json > "<result_path>"
    ```
 
-   Look for the App’s findings, if any, a summary comment and a `noslop` check on the pull request’s
-   head commit.
+   Look for a summary comment and any findings from the App. Verify that the pull request’s head
+   commit has a `noslop` check.
 
    If posting stops partway through, fix the reported error. Run `noslop post "<result_path>"` with
    the same trusted Bun config and App credentials to finish from the saved result. Run the review
@@ -82,11 +82,12 @@ GitHub App and run noslop from your automation.
 
 10. After a reply to a finding, wait until noslop has posted a review for the current head. Then run
     `noslop check --pr "<pull_request_number>" --repo "<owner/repo>"` with the same trusted Bun
-    config and App credentials. A check can pass before a review posts because it reads findings
-    from GitHub. A fix still needs confirmation from a review. See
+    config and App credentials. The check can pass before a review posts because `noslop check`
+    reads findings from GitHub. Rely on a review to confirm a fix. See
     [how replies affect the check](../architecture/finding-dispositions.md).
 
-    A required check can block merges when the runner stops or the App loses access.
+    You may be unable to merge when the check is required and the runner stops or the App loses
+    access.
 
 11. Make the `noslop` check required after you see it fail on an open finding and pass after a valid
     answer. If the check stops updating, restore the runner or App access and rerun the failed job

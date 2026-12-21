@@ -8,18 +8,18 @@ check passes. See [finding dispositions](../architecture/finding-dispositions.md
 1. Choose an answer from the finding's **Reply options**. Check the
    [rules for deferring a finding or accepting its risk](../architecture/finding-dispositions.md#replies)
    before choosing either.
-2. If you are fixing the code, commit the fix locally. For a finding about the pull request title or
-   description, edit it on GitHub.
+2. If you are fixing the code, commit the fix locally. If the finding is about the pull request
+   title or description, edit the affected field on GitHub.
 3. Remove anything private before you post. You cannot take back a reply that someone has read or
    copied.
 
-   Post your answer in the finding's thread. For a finding in the pull request conversation, follow
-   the finding's instructions to post a separate comment. To give different answers to findings in
-   one comment, follow its instructions for answering them separately.
+   Post your answer in the finding's thread. For a finding in the pull request conversation, post a
+   separate comment using the instructions on the finding. If you give different answers to findings
+   in one comment, follow the instructions in that comment to answer each finding separately.
 
 4. If you committed a fix, push it now. The next review can read both your reply and the fix. See
    [how noslop confirms a fix](../architecture/finding-dispositions.md#fix-checks).
-5. Read the `noslop` check on the latest commit after your automation runs. When noslop accepts an
+5. After your automation runs, read the `noslop` check on the latest commit. When noslop accepts an
    answer, it removes the finding from the list of open findings. Once noslop confirms fixes for all
    findings in a comment, it strikes through the comment's heading.
 
@@ -35,8 +35,8 @@ Use the reason in the `noslop` check to decide what to do.
   the reason in the check before retrying. See
   [when a fix stays unjudged](../architecture/finding-dispositions.md#fix-checks).
 
-  To write the fix verdict and check to GitHub, run the command below from your repository checkout
-  with the GitHub App credentials set, or ask whoever runs reviews to run it.
+  To post the fix verdict and check to GitHub, run the command below from your repository checkout
+  with the GitHub App credentials set. You can also ask whoever runs reviews to run the command.
 
   ```sh
   noslop review --pr <number> --fixes-only --report github

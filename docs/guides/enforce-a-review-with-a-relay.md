@@ -1,8 +1,8 @@
 # Enforce a review with a relay
 
-Run noslop on each developer's machine and send the result to a relay you host. The relay posts as
-your GitHub App. Require a CI job that reads the App's findings and fails when any are open. If you
-require a review of the current commit, enforce that rule separately.
+Run noslop on each developer's machine and send the result to a relay you host. Use the relay to
+post as your GitHub App. Require a CI job that reads the App's findings and fails when any are open.
+If you require a review of the current commit, enforce that rule separately.
 
 ```mermaid
 flowchart LR
@@ -11,15 +11,15 @@ flowchart LR
     GitHub -->|Read findings and replies| CI[Required CI job]
 ```
 
-1. Install a GitHub App on the repository with the permissions to
+1. Install a GitHub App on the repository with permission to
    [post pull request reviews](./set-up-a-repo.md#review-pull-requests). Store
    `NOSLOP_GITHUB_APP_ID`, `NOSLOP_GITHUB_APP_PRIVATE_KEY`, and `NOSLOP_GITHUB_APP_INSTALLATION_ID`
    only on the relay.
 
    Anyone with the relay secret can ask the relay to publish as your App on the allowed
-   repositories.
-   [Verification checks the result against GitHub](../architecture/review-trust.md#verification-before-posting).
-   You cannot use verification to establish who ran the review or whether the findings are sound.
+   repositories. Use [verification](../architecture/review-trust.md#verification-before-posting) to
+   check the result against GitHub. Verification cannot tell you who ran the review or whether the
+   findings are sound.
 
 2. Host an HTTPS endpoint that checks a shared secret and accepts results only for repositories you
    allow. Save the original JSON before posting. Post one result at a time per pull request, even
@@ -29,7 +29,7 @@ flowchart LR
    noslop post <saved_result.json>
    ```
 
-   Keep verification enabled. The command checks the head and base branch policy before writing.
+   Keep verification enabled. The command checks the head and the base branch policy before posting.
    Either can change between the check and the post. Return a successful HTTP status only after
    posting succeeds. On GitHub, expect the App's findings, if any, a summary comment, and a `noslop`
    check run.
@@ -50,11 +50,11 @@ flowchart LR
    }
    ```
 
-   Use the same header and secret on the relay. With the App named in the base branch config, noslop
-   reads that App's earlier review to [choose what to review next](../architecture/review-scope.md).
+   Use the same header and secret on the relay. Name the App in the base branch config so noslop can
+   read that App's earlier review to [choose what to review next](../architecture/review-scope.md).
 
-   Use a test pull request. People with access to it can read the App's comments as soon as GitHub
-   accepts them. GitHub keeps those comments if a later write fails.
+   Use a test pull request. Anyone with access to the pull request can read the App's comments as
+   soon as GitHub accepts them. GitHub keeps those comments if a later write fails.
 
 4. Set `NOSLOP_RELAY_SECRET` on the developer's machine. For a private repository, set `GH_TOKEN`
    with read access. Run the review from a clone of the repository.
@@ -66,9 +66,9 @@ flowchart LR
    Expect exit code 0 after delivery. If delivery fails, check the relay before starting another
    review. If the relay received the result, fix the posting error and run `noslop post` again with
    the same saved JSON. noslop skips findings it recognizes and can finish a partial post. If
-   verification rejects the old head or policy, run a fresh review. If a newer review has posted,
-   replaying the old result cannot recover findings missing from the old post. If the relay never
-   received the result, fix the connection or secret and run the review again. See
+   verification rejects the old head or policy, run a fresh review. Once GitHub has a newer review,
+   you cannot recover the old post's missing findings by posting the old result again. If the relay
+   never received the result, fix the connection or secret and run the review again. See
    [what a retry can recover](../architecture/publishing-reviews.md#github-posts-and-retries).
 
 5. Install noslop in a CI job for pull requests. Give the job's token read access to contents, pull
@@ -83,13 +83,13 @@ flowchart LR
    after replies change. In GitHub Actions, rerun the pull request job if a conversation comment
    triggers a workflow on the default branch. See
    [the GitHub Actions comment event](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#issue_comment).
-   If a `fixed` reply stays open, run another review through the relay to
+   If a finding stays open after a `fixed` reply, run another review through the relay to
    [confirm the fix](../architecture/finding-dispositions.md#fix-checks).
 
-   A passing job can mean that the App has posted no findings yet. The App's own `noslop` check run
-   can still show the outcome from before the latest reply.
+   The job can pass before the App posts any findings. The App's own `noslop` check run can still
+   show the outcome from before the latest reply.
 
 6. Require the CI job in your branch rules after you see it fail on an open finding and pass after a
-   valid answer. If you require a review of each head, require a separate status that your relay
-   sets for the reviewed commit after a successful post. See
+   valid answer. If you require a review of each head commit, require a separate status that your
+   relay sets for the reviewed commit after a successful post. See
    [why the relay owns extra merge rules](../decisions/0009-the-merge-loop.md).
