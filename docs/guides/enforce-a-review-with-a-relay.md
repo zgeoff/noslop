@@ -40,8 +40,8 @@ runs no login.
    }
    ```
 
-   See the [config schema](../reference/review.schema.json) for webhook options. Keep the secret in
-   each developer's environment and out of the config file. The slug is the name in the App's URL,
+   Keep the secret in each developer's environment and out of the config file. See the webhook
+   options in the [schema](../reference/review.schema.json). The slug is the name in the App's URL,
    `https://github.com/apps/<app_slug>`. A developer's review trusts only the comments of
    `<app_slug>[bot]`, so it runs as a delta from the App's last summary, drops a finding answered
    `not-a-defect`, and confirms a fix. The App's own reviews refuse a slug that names another App.
@@ -98,8 +98,8 @@ Bun.serve({
 `verify` refuses a result that reviews a commit other than the pull request's head, and a result
 whose config hash differs from the config on the base branch, so a stale review or one under another
 config never posts. See [Review trust](../architecture/review-trust.md#verification-before-posting)
-for the check. A relay without that code can run the same steps with `noslop verify <file>` and
-`noslop post <file>`.
+for the check. If your relay uses the CLI, run `noslop verify <file>` and `noslop post <file>` to
+verify and post the result.
 
 Post every result from one relay process, one result at a time. noslop runs the posts for one pull
 request in turn inside a process, and nothing orders posts across processes, so two processes that

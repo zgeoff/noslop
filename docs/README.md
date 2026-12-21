@@ -52,8 +52,8 @@ reasons.
 - [0005: The lens set](decisions/0005-the-lens-set.md): one lens per concern
 - [0006: Routing](decisions/0006-routing.md): static triggers, forced lenses, and special changes
 - [0007: Depth and models](decisions/0007-depth-and-models.md): Light, Standard and Deep by the risk
-  signals, effort by depth. See [prompt coverage](architecture/review-scope.md#prompt-coverage) for
-  how calls split the diff.
+  signals, with model effort set by depth. See how noslop splits the diff across calls in
+  [Prompt coverage](architecture/review-scope.md#prompt-coverage).
 - [0008: Stacking lenses into calls](decisions/0008-stacking-lenses-into-calls.md): each lens a
   separate unit, grouping as config
 - [0009: The merge loop](decisions/0009-the-merge-loop.md): inline comments, a check of open

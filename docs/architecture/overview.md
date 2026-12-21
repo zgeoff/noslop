@@ -49,16 +49,16 @@ flowchart LR
     Check[Check process] -->|Read pull request state| GH
 ```
 
-Lens and design calls can read surrounding code at the same revision as the patch. The pull
-request's base branch tip supplies review policy even when the diff starts at an older merge base.
+Lens and design calls can read the code around the patch at the reviewed revision. noslop reads
+policy from the pull request's base branch tip, even when the diff starts at an older merge base.
 [Review trust](review-trust.md) covers policy, model access, and how noslop verifies a result before
 posting.
 
 `noslop review --pr <number> --json` writes the `ReviewResult` to stdout. The result carries the
 target, commits, config hash, and review outcomes, so `noslop verify <file>` and
-`noslop post <file>` can run without a clone or model CLI. An organisation can receive the same JSON
-through the `webhook` reporter and run verification and posting in its own relay service. The relay
-can apply the organisation's merge policy.
+`noslop post <file>` can run without a clone or model CLI. An organisation can use the `webhook`
+reporter to send the same JSON to its own relay service, where it can verify and post the review and
+apply its merge policy.
 
 ## Review records
 
@@ -69,15 +69,15 @@ dropped findings, dispositions, and reports of defects a review missed. GitHub k
 replies, summary, and check runs. [Publishing reviews](publishing-reviews.md) covers how posting
 uses these records.
 
-The [eval](../runbooks/running-the-eval.md) replays labelled cases and saves each run so you can
-score or compare runs and resume an interrupted run.
+The [eval](../runbooks/running-the-eval.md) replays labelled cases. It saves the runs so you can
+score them, compare them, or resume an interrupted run.
 
 ## The GitHub check
 
 The GitHub reporter writes the `noslop` check on the head it reads from GitHub.
 `noslop check --repo <owner/name> --pr <number>` recomputes the outcome from GitHub state, writes it
-as the App, and records dispositions in SQLite. The check calls no model and fails on an open
-finding or an unreadable finding marker in the App's comments, and can pass before a review covers
+as the App, and records dispositions in SQLite. The check calls no model. It fails on an open
+finding or an unreadable finding marker in the App's comments. It can pass before a review covers
 the head. `noslop review --pr <number> --fixes-only` can judge proposed fixes without raising new
 findings. [Finding dispositions](finding-dispositions.md) covers which replies count and how a
 review confirms a fix.

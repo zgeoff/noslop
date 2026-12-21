@@ -55,12 +55,12 @@ check using GitHub state and the head read for that check. If the pull request's
 from the one in the policy the reporter read, the reporter refuses to set the check. The reporter
 may have already posted the finding comments and summary.
 
-The reporter paces finding writes to reduce rate-limit refusals. If GitHub rejects an inline
-comment's location, the reporter can post the finding in the pull request conversation. The retry
-policy can back off on rate limits. If the reporter cannot tell whether GitHub created a finding
-comment, it leaves a later post to reconcile the write against the comments. Edits, summary writes,
-and check runs can retry after server errors. If GitHub saved a summary creation before returning an
-error, the retry can leave two summaries and later reads use the latest readable one.
+The reporter spaces out finding writes to avoid hitting rate limits. If GitHub rejects an inline
+comment's location, the reporter can post the finding in the pull request conversation. The reporter
+can back off when GitHub rate-limits a request. If the reporter cannot tell whether GitHub created a
+finding comment, it checks the existing comments on a later post. The reporter can retry edits,
+summary writes, and check runs after server errors. If GitHub created a summary before returning an
+error, a retry can leave two summaries. Later reads use the latest readable summary.
 
 ## Findings an earlier post missed
 

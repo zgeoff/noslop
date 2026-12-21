@@ -3,7 +3,7 @@
 noslop reviews the net change in a pull request. Before a regular review calls a model, noslop uses
 static evidence to choose the review depth and lenses. A lens call can leave out files that exceed
 the prompt limits. With per-file keys, noslop compares patches with those from the last clean lens
-review, so a new commit alone does not make it reread the change.
+review and skips rereading the change when a new commit leaves those patches unchanged.
 
 ```mermaid
 flowchart LR
@@ -40,8 +40,8 @@ the review.
 
 For changes limited to prose and instructions, the router considers only the corresponding lenses.
 For sync and release changes, noslop runs the static checks and skips the regular lenses. The design
-pass can run without a regular lens call. In a regular pull request review, it runs when enabled and
-neither a lens head nor a lens key is available from the summary.
+pass can run without a regular lens call. In a regular pull request review, noslop runs the design
+pass if it is enabled and the summary has neither a lens head nor a lens key.
 
 ## Prompt coverage
 
@@ -51,11 +51,10 @@ which kinds of hunks and slices enter its prompt. The prompt planner leaves out 
 counts slices as well as hunks, so a file can exceed the limit in one group's prompt and fit in
 another's.
 
-When a prompt exceeds `thresholds.maxCallChars`, the planner can split it at file boundaries,
-omitting any file that cannot fit on its own. If listing every file as omitted would put the shared
-prompt over the limit, the planner sends a single oversized prompt with the remaining files. The
-design pass supplies its non-data hunks through a file when its inline prompt exceeds the call
-limit.
+When a prompt exceeds `thresholds.maxCallChars`, the planner can split it at file boundaries and
+leave out any file that cannot fit on its own. If listing every file as omitted would put the shared
+prompt over the limit, the planner sends one oversized prompt with the remaining files. If the
+design pass's inline prompt exceeds the call limit, noslop sends its non-data hunks in a file.
 
 When a group leaves out a file, the result lists the omission for that group's lenses if another
 planned part keeps the file and reads its kind of hunk. A lens call that fails again after a retry
