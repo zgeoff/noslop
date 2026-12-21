@@ -28,8 +28,9 @@ noslop is one Bun workspace, and `bun run check` runs every check CI runs. See
 
 ## Run the checks
 
-CI runs every check on each pull request. To run them all on a machine with the memory for it, set
-`CHEX_ALLOW_CI_ONLY=1`, because `lint` and `typecheck` refuse a whole-repo run outside CI:
+CI runs every check on each pull request, and `bun run check` runs the ones the repo's scripts
+cover. To run them all on a machine with the memory for it, set `CHEX_ALLOW_CI_ONLY=1`, because
+`lint` and `typecheck` refuse a whole-repo run outside CI:
 
 ```bash
 CHEX_ALLOW_CI_ONLY=1 bun run check
@@ -65,11 +66,12 @@ lefthook runs the hooks that `bun install` installed.
   TypeScript, and scans the staged diff with gitleaks.
 - On the commit message, it runs commitlint.
 - Before a push, it runs the dependency boundaries, the docs checks and the package-types check,
-  then the format check and typecheck over the whole tree, then lint and the related tests over what
-  the branch changes.
+  then the format check over the whole tree, then typecheck of the packages the branch changes and
+  their dependents, then type-aware lint, the dead-code check and the related tests over what the
+  branch changes.
 
-The type-aware lint, the dead-code check and the whole test suite run only in `bun run check` and
-CI, so a push that passes the hooks can still fail CI.
+The type-aware lint over the whole tree and the whole test suite run only in `bun run check` and CI,
+so a push that passes the hooks can still fail CI.
 
 ## Run the CLI from source
 

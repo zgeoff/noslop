@@ -143,5 +143,6 @@ Before you commit, grep the diff for `sk-ant`, `GOCSPX`, `AGE-SECRET-KEY`, `ops_
   `typecheck` runs `tsrs --fast`. `lint:full` runs in CI, never in a git hook.
 - lefthook runs oxlint, oxfmt, format-codemod and gitleaks before a commit, and commitlint on the
   message. Before a push it runs boundaries, the docs checks and the package-types check, then the
-  shared pre-push baseline: the format check and typecheck over the whole tree, and lint and the
-  tests over what the branch changes.
+  shared pre-push baseline: the format check over the whole tree, typecheck of the packages the
+  branch changes and their dependents, and the type-aware lint, dead-code check and related tests
+  over what the branch changes.
