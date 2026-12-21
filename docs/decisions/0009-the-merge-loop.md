@@ -7,12 +7,12 @@
 
 ## Decision
 
-noslop posts each finding inline as its own GitHub App. The `noslop` check passes only when every
-finding, from P1 to P3, has a valid typed reply in its thread. Free text leaves the finding open, and
-noslop shows the reply forms it accepts.
+noslop uses its own GitHub App identity to post each finding inline. The `noslop` check passes only
+when every finding, from P1 to P3, has a valid reply in its thread in a form noslop accepts. Free
+text leaves the finding open, and noslop shows which reply forms it accepts.
 
-The repository's relay applies its merge policy, which can require passing CI checks or a review
-of the latest commit. Without a relay, the repository can require the check in its branch rules.
+The repository's relay applies its merge policy, which can require passing CI checks or a review of
+the latest commit. Without a relay, the repository can require the check in its branch rules.
 
 Authors can report a fix, explain why a finding is wrong, defer it, or give a reason to accept the
 risk. noslop verifies fixes at the pull request's latest commit. Only repository admins can accept
@@ -24,14 +24,14 @@ pull request exposes, cases where a consumer or fix is in another repository, an
 synced from another repository. Authors cannot defer security findings, P1 findings, or findings in
 areas marked as risky.
 
-At a new head, noslop reviews only changed patches and posts any new findings. A clean rebase adds
-no findings. noslop omits findings that match ones dismissed as incorrect. See
-[Finding dispositions](../architecture/finding-dispositions.md).
+When the pull request's latest commit changes, noslop reviews only changed patches and posts any new
+findings. A clean rebase adds no findings. noslop omits findings that match ones dismissed as
+incorrect. See [Finding dispositions](../architecture/finding-dispositions.md).
 
 ## Why
 
 - The App's identity keeps authors from passing off their own summary as the App's review.
-- Requiring every answer lets repositories block merges with open findings.
+- Requiring an answer to every finding lets repositories block merges with open findings.
 - noslop considers only answers to findings, so the check has the same meaning across repositories.
 - It costs less to fix code in the pull request that introduced it.
 

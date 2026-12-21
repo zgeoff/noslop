@@ -20,13 +20,13 @@ Assign each finding one named criterion with a fixed severity. Use severity to o
   success paths.
 
 Use `design-defect` only when the structure breaks a written rule and makes the next change harder.
-Only `taste-rule` marks a taste finding. When a finding cites a written rule, use the criterion and
+Use only `taste-rule` for taste findings. When a finding cites a written rule, use the criterion and
 severity for the defect it reports.
 
 Mark a finding `CONFIRMED` after checking how the defect happens. When the finding depends on an
-unchecked fact, mark it `PLAUSIBLE` and state that fact. Keep a plausible P1 at P1 until someone
-checks the fact. Lower the severity only when the evidence you checked supports a lower-severity
-criterion.
+unchecked fact, mark it `PLAUSIBLE` and state that fact. If a P1 finding is `PLAUSIBLE`, keep its
+severity until someone checks the fact. Lower the severity only after checking evidence that
+supports a lower-severity criterion.
 
 ## Why
 
@@ -36,8 +36,8 @@ criterion.
 
 ## Rejected alternatives
 
-| Option                                           | Why not                                                    |
-| ------------------------------------------------ | ---------------------------------------------------------- |
-| A fourth, “drop everything” level                | P1 covers those cases. Splitting P1 adds a judgement call. |
-| A numeric confidence score                       | A score leaves the reader guessing what to check.          |
-| Severity based on blast radius and reversibility | Reviewers can judge both differently across runs.          |
+| Option                                                    | Why not                                                    |
+| --------------------------------------------------------- | ---------------------------------------------------------- |
+| A fourth level for findings that need immediate attention | P1 covers those cases. Splitting P1 adds a judgement call. |
+| A numeric confidence score                                | A score leaves the reader guessing what to check.          |
+| Severity based on blast radius and reversibility          | Reviewers can judge both differently across runs.          |

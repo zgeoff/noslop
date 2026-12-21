@@ -7,14 +7,14 @@
 
 ## Decision
 
-The repository handles all linting before noslop reviews a change. Noslop runs one shared
-static analysis stage on every change, including changes with no code. Noslop uses the results to
-select review routes and trigger lenses. It reports static analysis findings without calling a
+The repository runs all lint checks before noslop reviews a change. Noslop runs one shared static
+analysis stage on every change, including changes with no code. Noslop uses the results to choose
+review routes and decide which lenses to run. It reports static analysis findings without calling a
 model. Each lens uses the results it needs and judges only what static analysis cannot decide.
 
-After the selected lenses run, noslop merges their findings as specified in [the decision on review
-depth and models](0007-depth-and-models.md). Noslop runs [the design lens](0005-the-lens-set.md)
-only on the first review of a pull request, after the merge pass.
+After the selected lenses run, noslop [merges their findings](0007-depth-and-models.md). Noslop runs
+[the design lens](0005-the-lens-set.md) only on the first review of a pull request, after the merge
+pass.
 
 ## Why
 
@@ -24,8 +24,8 @@ only on the first review of a pull request, after the merge pass.
 
 ## Rejected alternatives
 
-| Option                             | Why not                                                                                           |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------- |
-| Run lint inside noslop.            | Noslop would repeat the repository's checks and depend on its lint setup.                         |
-| Parse separately for each lens.    | Each lens would pay for its own parse, and lenses could get different results.                    |
-| Send the whole diff to every lens. | Each call would pay to process the whole diff, and each lens would read code outside its concern. |
+| Option                             | Why not                                                                                                         |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Run lint inside noslop.            | Noslop would repeat the repository's checks and depend on its lint setup.                                       |
+| Parse separately for each lens.    | Noslop would pay to parse the same input for each lens, and lenses could get different results.                 |
+| Send the whole diff to every lens. | Noslop would pay to process the whole diff on each call, and each lens would read code unrelated to its review. |

@@ -7,20 +7,19 @@
 
 ## Decision
 
-Report only discrete, actionable defects the author would fix if told. The change must introduce
-the defect, make it reachable, or start to depend on it. Exclude intentional changes and defects
-that depend on unstated assumptions.
+Report only discrete, actionable defects the author would fix if told. Skip intentional changes and
+defects that rest on unstated assumptions. A defect qualifies only if the change introduces it,
+makes it reachable, or starts to depend on it.
 
 Reviewers can read beyond the diff, including consumer code, deployment facts, and design records.
 Anchor every finding to a line in the diff. When a change is missing, anchor the finding to the
-changed line that needs it. Cite affected code outside the diff separately by path and line at a
-pinned commit. Report a break outside the diff only when you have evidence for it. Use
-`CONFIRMED` or `PLAUSIBLE` for each verdict under the
-[severity and verdict rules](0004-severity-and-verdicts.md).
+changed line that requires it. Report a break outside the diff only with evidence. Cite affected
+code outside the diff separately by path and line at a pinned commit. Assign each finding a verdict
+of `CONFIRMED` or `PLAUSIBLE` using the [severity and verdict rules](0004-severity-and-verdicts.md).
 
-If a finding rests on a rule, name the rules file and quote the rule word for word. This applies to
-every criterion. Drop the finding if the file lacks that quote. Every taste finding requires a
-rule. Lens prompts apply only the rules in rules files.
+Report a taste finding only when a rule supports it. For any finding based on a rule, name the rules
+file and quote the rule word for word. Drop the finding if the file lacks the quote. Lens prompts
+apply only the rules in rules files.
 
 ## Why
 
@@ -29,7 +28,7 @@ rule. Lens prompts apply only the rules in rules files.
 - An anchor in the diff shows which change made the defect the author's responsibility.
 - Readers use the exact quote to verify taste findings, and noslop uses it to reject invented rules.
 - Coding agents know the rules before the first review when they read the same rules as reviewers.
-  Rules kept in a lens prompt reach the coding agent one finding at a time.
+  Coding agents learn rules kept in a lens prompt one finding at a time.
 
 ## Rejected alternatives
 
