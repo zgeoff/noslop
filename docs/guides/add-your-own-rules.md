@@ -27,7 +27,7 @@ in a review.
    List multiple paths in an array. If a rule applies only to certain changes, add it as a
    `references` entry with path globs. To load `nix.md` beside `rules.md` when a change touches a
    Nix file, use `{ "path": "./rules.md", "references": { "nix.md": ["**/*.nix"] } }` as a rules
-   entry. See [the config inheritance decision](../decisions/0010-the-reviewer-config.md).
+   entry. See [how config inheritance works](../decisions/0010-the-reviewer-config.md).
 
 ## Share rules across repos
 
@@ -94,6 +94,6 @@ in a review.
    finding to GitHub, look in **Details** for the same citation. Noslop drops taste findings without
    a
    [matching quote from the cited rule](../architecture/review-trust.md#access-to-the-proposed-code).
-   If you see no finding, check the loaded rules, failed calls and
+   If you see no finding, check which rules loaded, which calls failed and
    [what the review covered](../architecture/review-scope.md). If posting stops partway through, see
    [how to retry with the saved result](../architecture/publishing-reviews.md#posting-a-saved-result).

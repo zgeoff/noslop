@@ -12,9 +12,9 @@ model tests when the change calls for them.
 
 ## Smoke-test the CLI
 
-1. A review can send code to the model and results to remote reporters. Use a disposable repo with
-   code you can share and only local reporters. See [Review trust](../architecture/review-trust.md)
-   for the limits on model access.
+1. You can send code to the model and results to remote reporters. Use a disposable repo with code
+   you can share. Use local reporters only. See [Review trust](../architecture/review-trust.md) for
+   the limits on model access.
 2. Bun can run preloads and read `.env` files from the repository you review. Run the CLI from that
    repository with the flags below. Use the noslop checkout's absolute path for `<noslop_repo>`.
 

@@ -6,13 +6,12 @@ reasons.
 
 ## Guides
 
-- Follow [Set up a repo](guides/set-up-a-repo.md) to install noslop and review a branch or pull
-  request.
-- Follow [Add your own rules](guides/add-your-own-rules.md) to load rules or extend a shared config.
-- Follow [Enforce a review with a relay](guides/enforce-a-review-with-a-relay.md) to post local
-  reviews through a relay and gate merges in CI.
+- Install noslop and review a branch or pull request with [Set up a repo](guides/set-up-a-repo.md).
+- Load rules or extend a shared config with [Add your own rules](guides/add-your-own-rules.md).
+- Post local reviews through a relay and gate merges in CI with
+  [Enforce a review with a relay](guides/enforce-a-review-with-a-relay.md).
 - Follow [Answer a finding](guides/answer-a-finding.md) to reply and check whether noslop accepted
-  it.
+  your reply.
 
 ## Runbooks
 
@@ -47,9 +46,10 @@ reasons.
 - Read [Severity and verdicts](decisions/0004-severity-and-verdicts.md) to see how noslop grades
   severity and confidence.
 - Read [The lens set](decisions/0005-the-lens-set.md) to see why each lens checks one concern.
-- Read [Depth and models](decisions/0007-depth-and-models.md) to see how risk sets depth and depth
-  sets default model effort. See [Prompt coverage](architecture/review-scope.md#prompt-coverage) for
-  how noslop splits the diff across calls.
+- Read [Depth and models](decisions/0007-depth-and-models.md) for how noslop uses risk to choose
+  depth and depth to set default model effort. See
+  [Prompt coverage](architecture/review-scope.md#prompt-coverage) for how noslop splits the diff
+  across calls.
 - Read [The merge loop](decisions/0009-the-merge-loop.md) to see how comments and replies affect the
   merge check.
 - Read [The reviewer config](decisions/0010-the-reviewer-config.md) to see how repos inherit policy.
@@ -60,4 +60,4 @@ reasons.
   results and reads replies.
 - Read [The stack](decisions/0016-the-stack.md) for the libraries noslop builds on.
 - Read [Fix confirmation at the head](decisions/0017-fix-confirmation-at-the-head.md) to see where
-  noslop judges a fix and how it keys reviews.
+  noslop checks fixes and how it identifies each review.

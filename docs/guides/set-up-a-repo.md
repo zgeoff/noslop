@@ -57,8 +57,8 @@ GitHub App and run noslop from your automation.
    repo’s Bun config cannot read the App key. Keep the saved result private because it contains
    review details.
 
-8. Choose a fresh output path outside the clone. Replace the placeholders to review a test pull
-   request from the clone against the branch you plan to protect.
+8. Choose a fresh output path outside the clone. From the clone, review a test pull request against
+   the branch you plan to protect. Replace the placeholders in the command below.
 
    ```bash
    bun --config="<bun_config_path>" --no-env-file "$(command -v noslop)" review \

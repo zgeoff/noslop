@@ -27,7 +27,8 @@ baseline to measure how much two runs can differ on their own. See the
    approved that provider for the corpus, get approval before running the sample. See
    [review trust](../architecture/review-trust.md).
 
-   Replace the paths with your corpus and a fresh output directory.
+   Replace `<corpus_folder>` with the path to your corpus and `<sample_output>` with a fresh output
+   directory.
 
    ```bash
    noslop eval --corpus "<corpus_folder>" --adapter codex --limit 3 --out "<sample_output>"
@@ -40,9 +41,9 @@ baseline to measure how much two runs can differ on their own. See the
 4. A replay can overwrite recorded results and deletes the `work` subdirectory inside its output
    directory on completion.
 
-   Repeat the sample command without `--limit` for two baselines and the candidate. Use a fresh
-   `--out` for each run and keep each `runs.json`. Hold the cases, rules, and model settings fixed
-   across runs except for the change you're testing.
+   Run the sample command twice for the baselines, then once for the candidate. Omit `--limit`. Use
+   a fresh `--out` for each run and keep each `runs.json`. Hold the cases, rules, and model settings
+   fixed across runs except for the change you're testing.
 
    If a run stops partway, repeat its command with `--resume` and use the original directory for
    `--out`. The CLI skips every case ID in `runs.json`, including recorded failures. To retry those
@@ -52,9 +53,9 @@ baseline to measure how much two runs can differ on their own. See the
 
 5. **Compare the candidate with the baselines.** On the candidate run, pass the first baseline
    `runs.json` to `--baseline`. Set `first_runs` and `second_runs` to the baseline file paths and
-   pass `--noise-floor "$first_runs,$second_runs"`. The report shows finding agreement for cases
-   present in both baselines and marked failed in neither. Check failures and gaps in coverage
-   before comparing scores.
+   pass `--noise-floor "$first_runs,$second_runs"`. Look for finding agreement in the report. Only
+   cases in both baselines with no recorded failure in either count toward that measure. Check
+   failures and gaps in coverage before comparing scores.
 
    For each score you compare, check the difference between the two baseline scores. Treat changes
    within that range as inconclusive. Check which defects the candidate found or missed. If the

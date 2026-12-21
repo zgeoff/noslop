@@ -31,8 +31,8 @@ flowchart LR
 
    Keep verification enabled. The command checks the head and the base branch policy before posting.
    Either can change between the check and the post. Return a successful HTTP status only after
-   posting succeeds. Expect a `noslop` check run. When the result can update the summary, expect the
-   summary and any new findings.
+   posting succeeds. Look for a `noslop` check run on GitHub. If the result can update the summary,
+   look for the summary and any new findings.
 
 3. Add these settings to `review.json` on each branch that pull requests target. Use your App's slug
    and your relay's URL.
@@ -56,10 +56,11 @@ flowchart LR
    Use a test pull request. Anyone with access to the pull request can read the App's comments as
    soon as GitHub accepts them. GitHub keeps those comments if a later write fails.
 
-4. Model subprocesses inherit `NOSLOP_RELAY_SECRET` and `GH_TOKEN` when set. See
+4. Model subprocesses inherit `NOSLOP_RELAY_SECRET` and `GH_TOKEN` if you set them. See
    [which variables subprocesses inherit](../architecture/review-trust.md#access-to-the-proposed-code).
    Set `NOSLOP_RELAY_SECRET`. For a private repo, set `GH_TOKEN` with read access and verify that
-   Git can fetch from `origin`. Run from the clone. Replace `<number>` with the pull request number.
+   Git can fetch from `origin`. Run the review from the clone with the pull request number in place
+   of `<number>`.
 
    ```bash
    noslop review --pr "<number>" --report webhook
@@ -74,7 +75,7 @@ flowchart LR
    [what a retry can recover](../architecture/publishing-reviews.md#github-posts-and-retries).
 
 5. Install noslop in a CI job for pull requests. Give the job's token read access to contents, pull
-   requests, and issues. Expose it as `GITHUB_TOKEN`. Replace `<number>` with the pull request
+   requests, and issues. Set that token as `GITHUB_TOKEN`. Replace `<number>` with the pull request
    number and `<owner/name>` with the target repository.
 
    ```bash
