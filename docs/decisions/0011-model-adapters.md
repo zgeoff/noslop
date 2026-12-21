@@ -1,58 +1,33 @@
 # 0011: Model adapters
 
 - Date: 2026-10-17
+- Decided by: the owner
 - Status: decided
-- Updated: 2026-11-17
 
-Each model CLI sits behind an adapter. An adapter takes a prompt and an output schema, runs the CLI,
-and returns JSON. It maps the 3 depths onto the CLI's own effort names. Every adapter in noslop is
-configured read-only in its own code: no writes to the repo, no tests, no network to production.
-noslop ships a Codex adapter and a Claude adapter.
+## Decision
 
-noslop itself is a versioned CLI with JSON output, so other tools pin a version and read its
-results. It ships as one npm package, `@noslop/cli`, which holds the `noslop` bin and runs on Bun.
-The package is one Bun bundle of the CLI and every workspace package it imports, lens prompts
-included. Its one dependency is oxc-parser, whose native build npm installs for each platform. No
-workspace package is published on its own. release-please releases the package under the `@noslop`
-npm org, with trusted publishing. A review writes only to its own temp folder outside `/tmp`, and
-deletes that folder whether it passes or fails. When an adapter adds to a CLI's instructions, it
-appends to the user's own instructions and never replaces them. The Claude adapter loads no settings
-files, so it keeps no user instructions: the user's settings would also load their hooks and plugins
-into every call.
+noslop runs Codex and Claude through read-only adapters. Each adapter enforces its own restrictions. A model CLI must never write to the repository, run tests or access production over the network.
 
-A review that runs unattended, such as in CI or on a scheduled runner, runs its model CLI on an API
-key, not on a subscription login.
+On success, adapters return JSON that conforms to the supplied schema. Each adapter maps noslop's three review depths to its CLI's effort levels.
+
+Adapters append their instructions to the user's instructions. The Claude adapter skips the user's instructions because loading the user's settings would also load hooks and plugins on every call.
+
+noslop publishes one versioned npm package, `@noslop/cli`, under the `@noslop` organization using trusted publishing. The package bundles the `noslop` command and its internal packages. The command runs on Bun and returns JSON.
+
+During a review, noslop writes only to that review's temporary workspace and removes it on success or failure. Unattended reviews, including CI and scheduled runs, authenticate to the model CLI with API keys.
 
 ## Why
 
-- Routing, depth and blocking live in noslop, so swapping the model changes none of them.
-- A second adapter keeps reviews running when one model's service is down.
-- A pinned CLI version lets other tools upgrade on their own schedule.
-- One bundled package pins every part of noslop at one version, and the workspace packages stay
-  internal, consumed as source.
-- Trusted publishing lets the release workflow publish with no npm token stored in the repo.
-- A subscription login belongs to one person's interactive use, and an unattended job has nobody to
-  sign it in again when it lapses.
+- noslop controls routing, depth and blocking across models. Reviewers can switch providers during an outage without changing those rules.
+- Callers can pin a CLI version, read its JSON output and upgrade on their own schedule.
+- One bundle keeps every part of noslop on the same version and keeps the workspace packages internal.
+- Trusted publishing keeps npm tokens out of the repository.
+- Subscription logins belong to individual users for interactive use. An unattended job has nobody to sign in again when a login expires.
 
-## Alternatives
+## Rejected alternatives
 
-- **One model CLI, called directly.** An outage of that service stops every review.
-- **A runtime check that an adapter is read-only.** The adapters ship inside noslop, so their own
-  configuration is the place to set it.
-- **Publish each workspace package to npm.** Every internal boundary becomes a public API with a
-  version of its own, and each package exports TypeScript source that would need a build of its own.
-
-## Consequences
-
-- An adapter declares its effort mapping and its timeout.
-
-## Changes
-
-- 2026-10-17: the Claude adapter loads no settings files, so it keeps no user instructions, because
-  user settings would also load hooks and plugins into every call.
-- 2026-10-18: noslop publishes one npm package, `@noslop/cli`, as a Bun bundle of the CLI and the
-  workspace packages it imports, with oxc-parser as its one dependency.
-- 2026-10-18: release-please releases `@noslop/cli` with trusted publishing, and an unattended
-  review runs its model CLI on an API key.
-- 2026-11-17: an unattended review runs in CI or on a scheduled runner, now that noslop has no App
-  server.
+| Option | Why not |
+| --- | --- |
+| Call one model CLI directly. | An outage at that provider stops every review. |
+| Check at runtime that an adapter is read-only. | noslop ships the adapters and can set the restrictions in each one. |
+| Publish each workspace package separately. | Each internal boundary becomes a versioned public API, and each package needs a separate TypeScript build. |
