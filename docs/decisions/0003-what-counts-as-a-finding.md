@@ -18,8 +18,9 @@ code outside the diff separately by path and line at a pinned commit. Assign eac
 of `CONFIRMED` or `PLAUSIBLE` using the [severity and verdict rules](0004-severity-and-verdicts.md).
 
 Report a taste finding only when a rule supports it. For any finding based on a rule, name the rules
-file and quote the rule word for word. Drop the finding if the file lacks the quote. Lens prompts
-apply only the rules in rules files.
+file and quote the rule word for word. Drop the finding if the file lacks the quote. Record the file
+and nearest heading above the verified quote as the rule’s identity. Lens prompts apply only the
+rules in rules files.
 
 ## Why
 

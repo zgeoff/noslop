@@ -10,8 +10,6 @@ noslop owns one store for every finding and its disposition. Other tools read fr
 keep no copies. Before shipping a change to prompts or grouping, noslop tests it by replaying a
 labelled set of past changes at the commits originally reviewed.
 
-For replay instructions, see [Running the eval](../runbooks/running-the-eval.md).
-
 noslop measures each lens.
 
 - Yield is the share of a lens's findings that end as `fixed`.

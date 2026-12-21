@@ -1,28 +1,28 @@
 # 0010: Config inheritance and trusted review policy
 
 - Date: 2026-10-17
-- Updated: 2026-10-21
+- Updated: 2026-11-06
 - Decided by: the owner
 - Status: decided
 
 ## Decision
 
-Repos start with built-in defaults and can name a shared parent config. Repos can add rules and
-synced file patterns to the lists they inherit. They replace other lists as a whole.
+Repos start with built-in defaults and can name a shared parent config. Objects merge by key and
+`null` removes a key. Rules and synced file patterns append. A rule entry for the same path replaces
+the inherited entry. Other lists replace their inherited lists.
 
-Noslop takes config and rules for pull requests from the base branch tip. Local reviews use the
-starting commit. Maintainers can try config changes in the working tree.
+Noslop takes config and rules for pull requests from the base branch tip, as agreed in
+[the review policy change](https://github.com/zgeoff/noslop/pull/73). Local reviews use the starting
+commit. Maintainers can try config changes in the working tree.
 
 By default, noslop uses Codex and includes generic lenses and shared risk classes. Repos supply
 taste rules. They can set stack patterns, define risk classes and their required lenses, group
 calls, and choose a model and effort for each lens.
 
-Noslop loads each rule file and reference in full. Shared config can point to each repo's own rules.
-A review includes a reference only when the change touches a path the reference covers. Taste
-findings quote the rule they cite.
+Noslop loads rule files in full and loads references in full when their paths match the change.
+Shared config can point to each repo’s own rules. Taste findings quote the rule they cite.
 
-Add your own rules with the [setup guide](../guides/add-your-own-rules.md). See
-[how noslop loads policy](../architecture/review-trust.md#review-policy).
+See [how noslop loads policy](../architecture/review-trust.md#review-policy).
 
 ## Why
 
@@ -31,7 +31,8 @@ Add your own rules with the [setup guide](../guides/add-your-own-rules.md). See
 - Pull requests cannot weaken their own reviews because review and verification both use the current
   tip of the base branch.
 - Risk classes guide both review depth and lens routing.
-- Renaming a heading leaves the rule in effect.
+- Authors write headings for agents. Exact quotes tie findings to words in the file, even when
+  authors rename headings.
 
 ## Rejected alternatives
 
