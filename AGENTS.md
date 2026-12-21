@@ -126,14 +126,13 @@ Before you commit, grep the diff for `sk-ant`, `GOCSPX`, `AGE-SECRET-KEY`, `ops_
 - Bun is pinned in `.bun-version`. `bun run format` fixes formatting.
 - `bun run check` is CI's run, not a local step. It runs the audit, dead code, the format check, the
   type-aware lint, typecheck, boundaries, the docs checks, the tests and the package-types check
-  over the whole repo. Leave it, and every whole-repo run, to CI: on a small host they are slow and
+  over the whole repo. Leave it and the whole test suite to CI: on a small host they are slow and
   can time out tests your change didn't break.
 - Rerun the test files you're working on by naming them. The pre-push hook runs the related tests of
   the files you push, so don't run `bun run test:related` by hand first. Leave folders, lanes and
   whole suites to CI.
-- A bare `bun run lint` or `bun run typecheck` refuses outside CI. To check your work before a push,
-  lint named files with `bun run lint <file>...`, or run `bun run typecheck` in one package's
-  folder.
+- Run `bun run lint` and `bun run typecheck` over the whole repo before a push when you want to.
+  Both are fast enough on a small host.
 - Leave `bun run lint:full`, the type-aware lint, to CI. It can run out of memory on a small host.
 - CI runs the shared checks of zgeoff/tools on each pull request and each push to `main`. They run
   the audit and the docs checks, then each script that `.github/ci.yml` lists. When you change that
