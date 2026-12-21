@@ -28,11 +28,16 @@ reasons.
 
 ## Architecture
 
-- Start with [the overview](architecture/overview.md) to follow a Git change through review and the GitHub check.
-- Read [Review trust](architecture/review-trust.md) to see which base branch supplies policy, what models can read and what noslop verifies before posting.
-- Read [Review scope](architecture/review-scope.md) to see how noslop picks lenses and depth and which files it reviews on each run.
-- Read [Finding dispositions](architecture/finding-dispositions.md) to see which replies and fix verdicts clear a finding.
-- Read [Publishing reviews](architecture/publishing-reviews.md) for SQLite records, GitHub posting and retries, and what happens when you post a saved result.
+- Start with [the overview](architecture/overview.md) to follow a Git change through review and the
+  GitHub check.
+- Read [Review trust](architecture/review-trust.md) to see which base branch supplies policy, what
+  models can read and what noslop verifies before posting.
+- Read [Review scope](architecture/review-scope.md) to see how noslop picks lenses and depth and
+  which files it reviews on each run.
+- Read [Finding dispositions](architecture/finding-dispositions.md) to see which replies and fix
+  verdicts clear a finding.
+- Read [Publishing reviews](architecture/publishing-reviews.md) for SQLite records, GitHub posting
+  and retries, and what happens when you post a saved result.
 
 ## Decisions
 

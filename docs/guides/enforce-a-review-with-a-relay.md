@@ -40,11 +40,11 @@ runs no login.
    }
    ```
 
-   Keep the secret in each developer's environment and out of the config file.
-   Use the name in the App's URL, `https://github.com/apps/<app_slug>`, as the slug.
-   A developer's review trusts only the comments of `<app_slug>[bot]`, so it runs as a delta
-   from the App's last summary, drops a finding answered `not-a-defect`, and confirms a fix.
-   The App's own reviews refuse a slug that names another App.
+   See [Reporters](../architecture/publishing-reviews.md) for the options. Keep the secret in each
+   developer's environment and out of the config file. The slug is the name in the App's URL,
+   `https://github.com/apps/<app_slug>`. A developer's review trusts only the comments of
+   `<app_slug>[bot]`, so it runs as a delta from the App's last summary, drops a finding answered
+   `not-a-defect`, and confirms a fix. The App's own reviews refuse a slug that names another App.
 
 2. On a developer's machine, set `NOSLOP_RELAY_SECRET` and `GH_TOKEN`, and review the pull request:
 
@@ -97,8 +97,7 @@ Bun.serve({
 
 `verify` refuses a result that reviews a commit other than the pull request's head, and a result
 whose config hash differs from the config on the base branch, so a stale review or one under another
-config never posts. Read what noslop
-[verifies before posting](../architecture/review-trust.md#verification-before-posting). A relay
+config never posts. See [Verifying a result](../architecture/overview.md) for the check. A relay
 without that code can run the same steps with `noslop verify <file>` and `noslop post <file>`.
 
 Post every result from one relay process, one result at a time. noslop runs the posts for one pull
@@ -143,8 +142,8 @@ call failed. To require a review of each new head commit, add the rule in
 Leave the `noslop` check run out of the branch rules. The relay sets it only when it posts, and an
 answer to a finding sets nothing, so the check run shows the state at post time. Require it only
 when your relay also runs `noslop check` with the App's keys on each comment webhook, so the check
-run updates after each answer. Read about the head commit and result in
-[The GitHub check](../architecture/overview.md#the-github-check).
+run updates after each answer, as [the check run](../architecture/finding-dispositions.md)
+describes.
 
 ## Add your own merge rules
 
@@ -156,5 +155,5 @@ branch rules next to the CI job:
 - To cap the reviews of a pull request, have the relay count the results it posts, and past the cap
   refuse each result that holds a finding. Past the cap, a developer runs
   `noslop review --pr <number> --fixes-only` in place of a review. That run checks each `fixed`
-  answer and raises no new finding. Read how noslop
-  [checks fixes](../architecture/finding-dispositions.md#fix-checks).
+  answer and raises no new finding, under
+  [the fixes-only run](../architecture/finding-dispositions.md).

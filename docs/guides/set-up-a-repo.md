@@ -1,8 +1,9 @@
 # Set up a repo
 
 You install the `noslop` CLI, review a branch on your own machine, and then, if you want, add a
-`review.json` and have noslop post its review of every pull request as a GitHub App you register.
-You can run your first review with the built-in defaults.
+`review.json` and have noslop post its review of every pull request as a GitHub App you register. A
+repo needs no config for the first review: the built-in defaults review any change. See
+[the reviewer config](../architecture/review-trust.md) for what they hold.
 
 ## Install the CLI
 
@@ -12,8 +13,8 @@ noslop runs on Bun and calls a model CLI for each review, so put these three on 
   version.
 - `git`, because every review reads the change from a git repo.
 - The Codex CLI (`codex`) or the Claude Code CLI (`claude`), signed in. noslop uses Codex unless
-  your config or the `--adapter` flag sets `claude`. Read how noslop
-  [limits what each model can access](../architecture/review-trust.md#access-to-the-proposed-code).
+  your config or the `--adapter` flag sets `claude`. See [adapters](../architecture/review-trust.md)
+  for how each one runs.
 
 Install the CLI from npm:
 
@@ -34,8 +35,8 @@ Expect the second command to print the version you installed.
    ```
 
    noslop reviews what the branch changed since it left the default branch, and prints a summary:
-   the depth, the lenses that ran, each finding with its file and lines, and each failed call. Read how
-   noslop [picks the base and head commits](../architecture/overview.md#the-commits-under-review).
+   the depth, the lenses that ran, each finding with its file and lines, and each failed call. See
+   [The CLI](../architecture/overview.md) for how it picks the base and the head.
 
 3. To review a different range, name the commits:
 
@@ -46,8 +47,8 @@ Expect the second command to print the version you installed.
 4. To use Claude Code for one run, add `--adapter claude`.
 
 A bare `noslop review` prints its result and stores nothing. To keep each review in the findings
-store, add `--report sqlite`, and read the store with `noslop store query <name>`. Read what noslop
-[records for each review](../architecture/publishing-reviews.md#the-review-record).
+store, add `--report sqlite`, and read the store with `noslop store query <name>`. See
+[the findings store](../architecture/publishing-reviews.md) for what it holds.
 
 ## Add a review.json
 
@@ -80,9 +81,9 @@ see [Add your own rules](./add-your-own-rules.md).
 
 noslop posts its findings, a summary comment and a `noslop` check run on a pull request as a GitHub
 App that you register. noslop runs no server: your own automation, such as a CI job or a service
-your org runs, runs the CLI with the App's keys on each push and after each reply. Read how noslop
-[posts reviews](../architecture/publishing-reviews.md)
-and [decides whether the check passes](../architecture/finding-dispositions.md).
+your org runs, runs the CLI with the App's keys on each push and after each reply. See
+[the GitHub App](../architecture/publishing-reviews.md) for what the App posts and when the check
+passes.
 
 1. Register a GitHub App on your account or organization:
    - Leave its webhook off, because noslop acts only when a command runs.

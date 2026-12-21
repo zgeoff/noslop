@@ -85,9 +85,8 @@ Expect the same summary an installed `noslop review` prints.
 
 Keep the `--config` flag. Bun reads `bunfig.toml` from the working directory, so without the flag it
 loads the other repo's Bun config, and any preload in it runs inside the CLI's process. The flag
-makes Bun read noslop's own config instead. Read which
-[App credentials noslop removes](../architecture/review-trust.md#access-to-the-proposed-code)
-from the model subprocess environment.
+makes Bun read noslop's own config instead. See [The App's keys](../architecture/review-trust.md)
+for how the CLI keeps the App's keys from the reviewed repo's code.
 
 Add `--verbose` to see the debug log on stderr. Every other flag is in `noslop <command> --help`.
 
@@ -121,7 +120,7 @@ CI does not run this lane.
 `bun run build:cli` bundles the CLI and every workspace package it imports into `apps/cli/dist`,
 with a manifest that holds no workspace dependency, and prints
 `built @noslop/cli@<version> in apps/cli/dist`. Use it to check the package that a release
-publishes.
+publishes. See [The CLI](../architecture/overview.md) for what the bundle holds.
 
 `bun run check:package-types` builds and packs the package, installs the tarball in 2 scratch
 projects, and runs tsc on a file that imports each library subpath. One project has no zod of its

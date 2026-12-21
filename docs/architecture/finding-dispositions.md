@@ -1,11 +1,10 @@
 # Finding dispositions
 
-noslop keeps a posted finding open until the latest disposition meets the rules for its type.
-After a `fixed` reply, noslop checks the fix at the pull request head, even if the reply includes a
-commit.
-During review, noslop can leave the finding open, confirm the fix, or reopen a finding it reports
-again. The `noslop` check fails on any open finding, including a P3, and leaves merge policy and
-review freshness to the repository.
+noslop keeps a posted finding open until the latest disposition meets the rules for its type. After
+a `fixed` reply, noslop checks the fix at the pull request head, even if the reply includes a
+commit. During review, noslop can leave the finding open, confirm the fix, or reopen a finding it
+reports again. The `noslop` check fails on any open finding, including a P3, and leaves merge policy
+and review freshness to the repository.
 
 ```mermaid
 stateDiagram-v2
@@ -38,46 +37,45 @@ finding whose latest answer is `not-a-defect`. Matching code or nearby lines can
 dismissal for the same criterion and rule in the same file. A new P1 or `security-defect` report
 must match by ID.
 
-noslop requires GitHub repository admin permission for `accepted-risk`. For `deferred`, it
-checks that a GitHub issue exists or that an external key matches `issueKeys` on the base branch.
-For an external key, the pattern match is enough. noslop refuses deferral for findings on code
-written in the pull request. It also refuses deferral for P1, security lens and risk-class findings.
-It treats paths marked `synced` as code written outside the pull request.
+noslop requires GitHub repository admin permission for `accepted-risk`. For `deferred`, it checks
+that a GitHub issue exists or that an external key matches `issueKeys` on the base branch. For an
+external key, the pattern match is enough. noslop refuses deferral for findings on code written in
+the pull request. It also refuses deferral for P1, security lens and risk-class findings. It treats
+paths marked `synced` as code written outside the pull request.
 
 ## Fix checks
 
 In a normal review, noslop checks pending `fixed` answers unless it reports the same finding ID
-again. A fresh report keeps the finding open.
-`noslop review --pr <number> --fixes-only` checks pending answers without running the lenses for
-new findings. It can record fix verdicts without advancing the baseline used for
-[review scope](./review-scope.md).
+again. A fresh report keeps the finding open. `noslop review --pr <number> --fixes-only` checks
+pending answers without running the lenses for new findings. It can record fix verdicts without
+advancing the baseline used for [review scope](./review-scope.md).
 
 The model judges the finding against the code and pull request description at review time. noslop
 traces the original line to the head and can fall back to the whole file. A commit on the head's
 side of the merge base can point to a fix in another file. noslop can include that commit's patch
 and read each file it touched as of the head. If a rebase or squash makes the commit reference
-unusable, noslop can still judge the fix from the head and its diff from the merge base. For a static
-finding, noslop reruns the static checks on that change and can use the original location to
+unusable, noslop can still judge the fix from the head and its diff from the merge base. For a
+static finding, noslop reruns the static checks on that change and can use the original location to
 distinguish a persisting report from one elsewhere.
 
-noslop drops whole pieces of evidence to fit the model call. When the required evidence exceeds
-the model call's limit or the call fails, noslop leaves the fix unjudged. A verdict that the finding
+noslop drops whole pieces of evidence to fit the model call. When the required evidence exceeds the
+model call's limit or the call fails, noslop leaves the fix unjudged. A verdict that the finding
 still holds counts as a report and keeps the finding open despite the `fixed` reply. A later lens
 review may skip the relevant code, so the absence of a report alone cannot confirm a fix.
 
 ## Confirmations and the check
 
 The reporter matches a fresh verdict by finding ID. When posting, it records confirmation against
-that ID and the current `fixed` answer's commit text, or an empty value for a bare `fixed`.
-It carries an earlier confirmation forward for the same pair when the new summary leaves the
-finding out. Changing the commit text in the reply prevents reuse of the earlier confirmation.
-The disappearance of the commit by itself leaves the confirmation intact. Before confirmation, an
-ancestry check can show that noslop has yet to read the named commit. The verdict comes from the
-fix check.
+that ID and the current `fixed` answer's commit text, or an empty value for a bare `fixed`. It
+carries an earlier confirmation forward for the same pair when the new summary leaves the finding
+out. Changing the commit text in the reply prevents reuse of the earlier confirmation. The
+disappearance of the commit by itself leaves the confirmation intact. Before confirmation, an
+ancestry check can show that noslop has yet to read the named commit. The verdict comes from the fix
+check.
 
-The check and `noslop findings --json` judge the latest replies against the App's summary and
-the live permission and issue evidence. noslop can store replies in SQLite for later use. The check
-gets its evidence from GitHub. If an App comment has an unreadable marker with the finding marker
-prefix, the check fails and `noslop findings --json` refuses to return a partial set. The reporter
-marks a shared comment fixed when it has confirmations for all findings in the comment. The reporter
-tries to resolve inline threads after marking comments fixed, regardless of the summary verdict.
+The check and `noslop findings --json` judge the latest replies against the App's summary and the
+live permission and issue evidence. noslop can store replies in SQLite for later use. The check gets
+its evidence from GitHub. If an App comment has an unreadable marker with the finding marker prefix,
+the check fails and `noslop findings --json` refuses to return a partial set. The reporter marks a
+shared comment fixed when it has confirmations for all findings in the comment. The reporter tries
+to resolve inline threads after marking comments fixed, regardless of the summary verdict.

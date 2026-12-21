@@ -37,8 +37,8 @@ When the head moves, the App reviews only the files whose patch changed since th
 each review posts its new findings on the pull request. A push that changes no patch, such as a
 clean rebase, therefore gets a review that reads no file and posts no finding. A later review also
 drops each new finding that matches one the author answered `not-a-defect`, under
-[the rules for replies](../architecture/finding-dispositions.md#replies),
-so the author answers each finding once.
+[findings answered not-a-defect](../architecture/finding-dispositions.md), so the author answers
+each finding once.
 
 ## Why
 

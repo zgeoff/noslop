@@ -3,7 +3,7 @@
 `noslop eval` replays a labelled corpus of past changes through noslop with the config of the repo
 you run it from, and scores each lens against the labels. Run it before and after a change to a
 prompt, the call grouping or a threshold, and compare the two reports. The harness reports counts
-and decides nothing.
+and decides nothing. For how it replays, matches and scores, read the eval harness.
 
 ## Build a corpus
 
@@ -34,10 +34,10 @@ repo.
      the silence covers only the lines near it. A silence with no anchor covers the whole change.
    - `fixes`, optional: the posted findings an author replied `fixed` to. A case with `fixes` is a
      fix-check case. The eval runs no lens on it: it runs the
-     [fix check](../architecture/finding-dispositions.md#fix-checks) for each finding. Each
-     check calls the model once to judge whether the head fixes the finding. Set `head` to the pull
-     request head that the live fix check judged, and keep `findings` and `escapes` empty.
-     Each entry of `fixes` holds these fields:
+     [fix check](../architecture/finding-dispositions.md) of each finding, the one model call that
+     judges whether the head fixes the finding. Set `head` to the pull request head that the live
+     fix check judged, and keep `findings` and `escapes` empty. Each entry of `fixes` holds these
+     fields:
 
      | Field        | Holds                                                                                |
      | ------------ | ------------------------------------------------------------------------------------ |

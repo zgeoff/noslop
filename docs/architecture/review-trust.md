@@ -19,24 +19,24 @@ The base branch is the branch the pull request targets. The head is the commit i
 
 ## Review policy
 
-`noslop review --pr` takes the head and base from GitHub and rejects explicit `--base` and
-`--head` arguments. It looks up `review.json` at the target branch tip because GitHub's base
-commit for the pull request can be older than the tip. The merge base determines where the patch
-starts. A local commit-range review loads policy from the range's base commit.
+`noslop review --pr` takes the head and base from GitHub and rejects explicit `--base` and `--head`
+arguments. It looks up `review.json` at the target branch tip because GitHub's base commit for the
+pull request can be older than the tip. The merge base determines where the patch starts. A local
+commit-range review loads policy from the range's base commit.
 
-Noslop layers the base configuration and its `extends` chain over built-in defaults, so a
-repository can share policy and still supply its own rules. Noslop resolves `repo:` rule paths
-relative to the reviewed repository, even for paths from shared configuration. If the repository
-has no configuration, noslop uses the defaults. Noslop stops loading policy if the merged
-configuration is invalid, a required input is missing or the inheritance chain contains a cycle.
-Missing `repo:` rules and rule references can leave a review with fewer rules.
+Noslop layers the base configuration and its `extends` chain over built-in defaults, so a repository
+can share policy and still supply its own rules. Noslop resolves `repo:` rule paths relative to the
+reviewed repository, even for paths from shared configuration. If the repository has no
+configuration, noslop uses the defaults. Noslop stops loading policy if the merged configuration is
+invalid, a required input is missing or the inheritance chain contains a cycle. Missing `repo:`
+rules and rule references can leave a review with fewer rules.
 
 The reviewer takes the expected author of stored review comments from `github.app` or from the
 authenticated App's identity. A token can grant read access. The reviewer accepts summaries and
 finding markers only from the expected App login. If the configuration specifies an App, the
 reviewer refuses keys for a different App. The reviewer discards the loaded policy and retries if
-the base branch name changes between its reads. It stops when repeated retargeting prevents it
-from reading policy and pull request state for the same target.
+the base branch name changes between its reads. It stops when repeated retargeting prevents it from
+reading policy and pull request state for the same target.
 
 ## Access to the proposed code
 
@@ -48,12 +48,11 @@ it. Git objects and evidence that noslop has already read from Git for the promp
 the removed files' contents. Merge and fix confirmation calls start from the review's temporary
 directory with their evidence in the prompt.
 
-Both adapters tell the model to treat repository instructions as material under review. Codex
-runs in its read-only sandbox. The adapter disables automatic project instructions and turns off
-the MCP servers it reads from user and repository configuration. The adapter refuses to start
-Codex if it cannot override a server name from that configuration. The Claude adapter sets its
-tool list to `Read`, `Grep` and `Glob`, excludes user and project settings and uses strict MCP
-configuration.
+Both adapters tell the model to treat repository instructions as material under review. Codex runs
+in its read-only sandbox. The adapter disables automatic project instructions and turns off the MCP
+servers it reads from user and repository configuration. The adapter refuses to start Codex if it
+cannot override a server name from that configuration. The Claude adapter sets its tool list to
+`Read`, `Grep` and `Glob`, excludes user and project settings and uses strict MCP configuration.
 Both adapters validate the model's output against the call's schema. Noslop checks rule citations
 against loaded rules before accepting findings that rely on a quote.
 
@@ -63,23 +62,23 @@ including `GH_TOKEN` and `GITHUB_TOKEN`.
 
 ## Verification before posting
 
-`noslop verify` and `noslop post` with verification enabled require a versioned review result
-that identifies a pull request. The verifier reads the pull request from GitHub, compares its head
-to the result's `head` and recomputes `configHash` from the current base branch tip. The hash covers the
-merged config and rules, including whether a rules source was missing. Noslop normalizes local
-rule paths relative to the repository so the review and the verifier can agree across machines.
-An unpinned shared configuration can change the hash even when the base branch tip stays the same.
+`noslop verify` and `noslop post` with verification enabled require a versioned review result that
+identifies a pull request. The verifier reads the pull request from GitHub, compares its head to the
+result's `head` and recomputes `configHash` from the current base branch tip. The hash covers the
+merged config and rules, including whether a rules source was missing. Noslop normalizes local rule
+paths relative to the repository so the review and the verifier can agree across machines. An
+unpinned shared configuration can change the hash even when the base branch tip stays the same.
 
-The verifier reads policy through GitHub without a checkout. Both readers follow relative
-symlinks within the repository, including links in a directory path. The local commit reader can
-resolve a path outside the repository on disk. GitHub cannot supply that content, so the verifier
-treats the source as missing. A missing required source stops verification. The hash can differ
-when the local reader includes an optional source that the verifier treats as missing.
+The verifier reads policy through GitHub without a checkout. Both readers follow relative symlinks
+within the repository, including links in a directory path. The local commit reader can resolve a
+path outside the repository on disk. GitHub cannot supply that content, so the verifier treats the
+source as missing. A missing required source stops verification. The hash can differ when the local
+reader includes an optional source that the verifier treats as missing.
 
 The verifier rejects a stale head, a different policy hash or an authenticated App that conflicts
 with `github.app`. A match confirms that the result agrees with the head and policy the verifier
 read. The result leaves open who ran the review, which patch base they used and whether the findings
-are sound. Posting requires App credentials. `noslop post` compares the saved result with GitHub
-by default. With `--no-verify`, it skips that comparison and still requires a valid result, a pull
+are sound. Posting requires App credentials. `noslop post` compares the saved result with GitHub by
+default. With `--no-verify`, it skips that comparison and still requires a valid result, a pull
 request and an App. When `noslop review` calls the reporter directly, the reporter uses the result
 from the same process without comparing it with GitHub.
