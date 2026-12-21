@@ -23,10 +23,10 @@ Use `design-defect` only when the structure breaks a written rule and makes the 
 Use only `taste-rule` for taste findings. When a finding cites a written rule, use the criterion and
 severity for the defect it reports.
 
-Mark a finding `CONFIRMED` after checking its mechanism in the code. When the finding depends on a
-fact the lens could not read, mark it `PLAUSIBLE` and state that fact. If a P1 finding is
-`PLAUSIBLE`, keep its severity until someone checks the fact. Lower the severity only after checking
-evidence that supports a lower-severity criterion.
+Mark a finding `CONFIRMED` after checking in the code how the defect occurs. If the lens cannot read
+a fact the finding depends on, mark the finding `PLAUSIBLE` and name the fact. Keep a `PLAUSIBLE` P1
+at P1 until someone checks that fact. Lower the severity only after checking evidence that supports
+a lower-severity criterion.
 
 ## Why
 

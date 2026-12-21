@@ -7,9 +7,10 @@
 
 ## Decision
 
-Repos start with built-in defaults and can name a shared parent config. Objects merge by key and
-`null` removes a key. Rules and synced file patterns append. A rule entry for the same path replaces
-the inherited entry. Other lists replace their inherited lists.
+Repos start with built-in defaults and can name a shared parent config. Objects merge by key, and
+`null` removes a key. Rules and synced file patterns go at the end of the inherited lists. A rule
+entry with the same path replaces the inherited entry. All other lists replace their inherited
+lists.
 
 Noslop takes config and rules for pull requests from the base branch tip, as agreed in
 [the review policy change](https://github.com/zgeoff/noslop/pull/73). Local reviews use the starting
@@ -19,8 +20,8 @@ By default, noslop uses Codex and includes generic lenses and shared risk classe
 taste rules. They can set stack patterns, define risk classes and their required lenses, group
 calls, and choose a model and effort for each lens.
 
-Noslop loads rule files in full and loads references in full when their paths match the change.
-Shared config can point to each repo’s own rules. Taste findings quote the rule they cite.
+Noslop loads rule files in full and loads references in full when the change touches a path they
+cover. Shared config can point to each repo’s own rules. Taste findings quote the rule they cite.
 
 See [how noslop loads policy](../architecture/review-trust.md#review-policy).
 

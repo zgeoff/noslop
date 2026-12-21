@@ -42,6 +42,6 @@ findings store.
 | Option                         | Why it lost                                                                                                                |
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
 | Pino for logging               | Pino suits long-running services. In October 2026, it emitted logs by default.                                             |
-| Execa for launching other CLIs | Execa added startup cost and a second way to spawn processes (October 2026).                                               |
+| Execa for launching other CLIs | In October 2026, Execa added startup cost and a second way to spawn processes.                                             |
 | Citty for the CLI              | In October 2026, Citty had gone months without a release. Gunshi covered its features.                                     |
 | TypeScript 6 for declarations  | Older bundlers use the TypeScript 6 JavaScript API. Declaration bundling would run one major version behind type checking. |

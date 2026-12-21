@@ -16,8 +16,8 @@ from the [review defaults](0010-the-reviewer-config.md). noslop ships without a 
 users supply no rules, noslop reports only defects as findings. A design review can still suggest
 simpler approaches.
 
-Developers start reviews and check-only CI checks the results. Organisations that need unattended
-reviews [use model API keys](0011-model-adapters.md). noslop
+Developers start reviews. Check-only CI verifies the results. For unattended reviews, organisations
+[use model API keys](0011-model-adapters.md). noslop
 [validates review results](../architecture/review-trust.md). Organisations manage transport,
 identity and hosting, and set policy, including whether to block a merge.
 

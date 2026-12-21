@@ -12,8 +12,8 @@ analysis stage on every change, including changes with no code. Noslop uses the 
 review routes and decide which lenses to run. It reports static analysis findings without calling a
 model. Each lens uses the results it needs and judges only what static analysis cannot decide.
 
-At any depth, noslop runs one low-cost model pass to merge two or more model findings unless config
-disables merging. It keeps one finding per defect per file. Noslop then runs
+At any depth, if there are two or more model findings and merging is enabled, noslop merges them in
+one low-cost model pass. It keeps one finding per defect in each file. Noslop then runs
 [the design lens](0005-the-lens-set.md) on the first review of a pull request.
 
 ## Why
@@ -30,5 +30,5 @@ disables merging. It keeps one finding per defect per file. Noslop then runs
 | Run lint inside noslop.            | Noslop would repeat the repository's checks and depend on its lint setup.                                       |
 | Parse separately for each lens.    | Noslop would pay to parse the same input for each lens, and lenses could get different results.                 |
 | Send the whole diff to every lens. | Noslop would pay to process the whole diff on each call, and each lens would read code unrelated to its review. |
-| Merge repeats by title alone.      | Different defects can have similar titles.                                                                      |
+| Merge findings by title alone.     | Different defects can have similar titles.                                                                      |
 | Always end with merging.           | The first pull request review needs a design pass.                                                              |

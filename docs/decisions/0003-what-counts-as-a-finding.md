@@ -19,8 +19,8 @@ of `CONFIRMED` or `PLAUSIBLE` using the [severity and verdict rules](0004-severi
 
 Report a taste finding only when a rule supports it. For any finding based on a rule, name the rules
 file and quote the rule word for word. Drop the finding if the file lacks the quote. Record the file
-and nearest heading above the verified quote as the rule’s identity. Lens prompts apply only the
-rules in rules files.
+and the nearest heading above the verified quote to identify the rule. Lens prompts apply only rules
+from rules files.
 
 ## Why
 

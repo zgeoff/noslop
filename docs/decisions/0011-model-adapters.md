@@ -20,8 +20,8 @@ user instructions to avoid loading hooks and plugins on every call.
 adapters access the proposed code.
 
 During a review, noslop writes only to its temporary workspace outside `/tmp`. It removes the
-workspace when the review succeeds or fails. Unattended reviews, including CI and scheduled runs,
-authenticate to the model CLI with API keys.
+workspace when the review succeeds or fails. For unattended reviews, including CI and scheduled
+runs, noslop authenticates to the model CLI with API keys.
 
 ## Why
 
