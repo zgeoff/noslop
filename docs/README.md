@@ -50,12 +50,9 @@ reasons.
 - [0004: Severity and verdicts](decisions/0004-severity-and-verdicts.md): P1 to P3 by named
   criteria, CONFIRMED and PLAUSIBLE
 - [0005: The lens set](decisions/0005-the-lens-set.md): one lens per concern
-- [0006: Routing](decisions/0006-routing.md): static triggers, forced lenses, and special changes
 - [0007: Depth and models](decisions/0007-depth-and-models.md): Light, Standard and Deep by the risk
   signals, with model effort set by depth. See how noslop splits the diff across calls in
   [Prompt coverage](architecture/review-scope.md#prompt-coverage).
-- [0008: Stacking lenses into calls](decisions/0008-stacking-lenses-into-calls.md): each lens a
-  separate unit, grouping as config
 - [0009: The merge loop](decisions/0009-the-merge-loop.md): inline comments, a check of open
   findings, typed dispositions, the pull request fixes what it wrote
 - [0010: The reviewer config](decisions/0010-the-reviewer-config.md): `review.json`, built-in
@@ -64,9 +61,6 @@ reasons.
   adapter, one npm package with versioned JSON output
 - [0012: The findings store](decisions/0012-the-findings-store.md): one store, measures per lens,
   the eval harness
-- [0013: Prompt language](decisions/0013-prompt-language.md): short numbered rules in plain words
-- [0014: The code layout](decisions/0014-the-code-layout.md): `apps/`, `modules/`, `adapters/`,
-  `libs/`, boundaries by tag
 - [0015: Reporters and disposition sources](decisions/0015-reporters.md): one result, a list of
   reporters out, dispositions back in
 - [0016: The stack](decisions/0016-the-stack.md): the libraries noslop builds on
