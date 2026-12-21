@@ -1,80 +1,44 @@
 # 0009: The merge loop
 
 - Date: 2026-10-17
-- Status: decided
 - Updated: 2026-11-07
+- Decided by: the owner
+- Status: decided
 
-noslop posts as its own GitHub App. It posts each finding as an inline review comment, and it sets a
-check run named `noslop` that passes only when no finding is open. noslop never decides the merge. A
-relay decides it: a service the repo's org runs, which reads the open findings and applies its own
-rules, such as green CI, as
-[enforce a review with a relay](../guides/enforce-a-review-with-a-relay.md) describes. A repo with
-no relay can require the check in its branch rules.
+## Decision
 
-A finding is open until someone replies in its thread with a valid disposition, a typed answer that
-the App parses. The App answers a free-text reply with the accepted forms, and the finding stays
-open. Every finding needs a disposition, whatever its severity, from P1, the highest, to P3.
+noslop uses its own GitHub App identity to post each finding inline. The `noslop` check passes only
+when every finding, from P1 to P3, has a valid reply in its thread in a form noslop accepts. Free
+text leaves the finding open, and noslop shows which reply forms it accepts.
 
-| Disposition              | Use                                                                                                                  |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------- |
-| `fixed [<sha>]`          | The head no longer holds the defect. A fix check, a model call or a static rerun, must confirm it; the sha is a hint |
-| `not-a-defect <reason>`  | The finding is wrong, with the reason                                                                                |
-| `deferred <issue>`       | The fix goes to an issue that exists, or to an issue key that matches a pattern in the config's `issueKeys`          |
-| `accepted-risk <reason>` | The reply's writer accepts the risk; the App counts it only when that writer is a repo admin                         |
+The repository's relay applies its merge policy, which can require passing CI checks or a review of
+the latest commit. Without a relay, the repository can require the check in its branch rules.
 
-`deferred` is valid only for code the pull request did not write:
+Authors can report a fix, explain why a finding is wrong, defer it, or give a reason to accept the
+risk. noslop verifies fixes at the pull request's latest commit. Only repository admins can accept
+risk. A deferral cites an existing issue or a tracker key that matches a configured pattern. The
+repository handles follow-up issues.
 
-- a pre-existing defect the pull request exposes;
-- a consumer in another repo;
-- a fix that needs another repo;
-- a file the config marks synced, whose source is another repo.
+Authors can defer findings only on code written outside the pull request. This covers defects the
+pull request exposes, cases where a consumer or fix is in another repository, and code marked as
+synced from another repository. Authors cannot defer security findings, P1 findings, or findings in
+areas marked as risky.
 
-Even for that code, `deferred` is never valid for a security finding, a P1, or a finding in a path
-the config marks as a risk class. A finding on a line the pull request wrote takes `fixed`,
-`not-a-defect` or `accepted-risk`.
-
-When the head moves, the App reviews only the files whose patch changed since the last review, and
-each review posts its new findings on the pull request. A push that changes no patch, such as a
-clean rebase, therefore gets a review that reads no file and posts no finding. A later review also
-drops each new finding that matches one the author answered `not-a-defect`, under
-[findings answered not-a-defect](../architecture/review/findings.md#findings-answered-not-a-defect),
-so the author answers each finding once.
+When the pull request's latest commit changes, noslop reviews only changed patches and posts any new
+findings. A clean rebase adds no findings. noslop omits findings that match ones dismissed as
+incorrect. See [Finding dispositions](../architecture/finding-dispositions.md).
 
 ## Why
 
-- The App posts under its own identity, so the author cannot replace its record with a summary of
-  their own.
-- The check needs an answer to every finding, so a relay or a branch rule can stop a pull request
-  that leaves a finding unanswered.
-- The check reads only the findings and their dispositions, so it means the same in every repo. The
-  relay knows the repo's merge policy, such as a noslop review of each new head commit, and noslop
-  does not.
-- Code written in the pull request is cheapest to fix in that pull request, so deferring it only
-  moves the work.
+- The App's identity keeps authors from passing off their own summary as the App's review.
+- Requiring an answer to every finding lets repositories block merges with open findings.
+- noslop considers only answers to findings, so the check has the same meaning across repositories.
+- It costs less to fix code in the pull request that introduced it.
 
-## Alternatives
+## Rejected alternatives
 
-- **A disposition only for P1 and P2 findings.** P3 findings go unanswered.
-- **Deferral allowed by severity.** Authors defer every finding below the severity that needs an
-  answer.
-- **A summary in the pull request body.** The author writes it, so it can say the review found
-  nothing when it did.
-
-## Consequences
-
-- Only a repo admin can accept a risk, so an author with write access alone must fix or answer the
-  finding another way.
-- Findings and dispositions go to the findings store, under [0012](0012-the-findings-store.md).
-
-## Changes
-
-- 2026-10-20: a later review drops a finding that matches one answered `not-a-defect`, and a head
-  that a complete review covered gets a second review only in full.
-- 2026-10-22: a re-review reads only the files whose patch changed since the last review, so a head
-  with no changed patch gets a review of no file in place of a refusal.
-- 2026-11-05: a finding in a file the config marks synced counts as code the pull request did not
-  write, so it can take `deferred`.
-- 2026-11-06: a deferral can name a key of another tracker that a pattern in the config matches, and
-  noslop takes the key as an existing issue with no lookup.
-- 2026-11-07: the check means only that no finding is open, and a relay decides the merge. noslop
-  counts no reviews and files no follow-up issue.
+| Option                                 | Why not                                           |
+| -------------------------------------- | ------------------------------------------------- |
+| Require answers only for P1 and P2     | P3 findings go unanswered.                        |
+| Allow deferral by severity             | Authors can defer every finding below the cutoff. |
+| Put a summary in the pull request body | Authors can claim the review found nothing.       |

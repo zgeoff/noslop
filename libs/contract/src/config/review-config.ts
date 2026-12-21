@@ -208,7 +208,7 @@ export const reviewConfigSchema = z.strictObject({
       effort: effortSchema.describe('The model effort of the design pass'),
     })
     .describe(
-      'The one call after the merge pass, on each review of a pull request after its first, that asks whether a better approach meets the task',
+      'The one call after the merge pass, on the first review of a pull request, that asks whether a better approach meets the task',
     ),
   riskClasses: z
     .record(z.string(), riskClassSchema)

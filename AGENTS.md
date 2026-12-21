@@ -47,7 +47,6 @@ When you write or edit a skill:
 
 noslop is one Bun workspace. Every package takes the name `@noslop/<folder>` and is consumed as
 source through an `exports` map that points at `src/index.ts`.
-[0014](docs/decisions/0014-the-code-layout.md) records the layout.
 
 ```text
 apps/              deployables

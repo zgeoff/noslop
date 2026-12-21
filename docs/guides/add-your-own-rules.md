@@ -1,36 +1,22 @@
 # Add your own rules
 
-noslop ships no rule set, so the taste lenses report only what your rules file says. You write the
-rules as Markdown, point the `rules` key of `review.json` at the file, and check the result with
-`noslop config`. To share one set of rules across several repos, keep it in a config repo that each
-repo extends. [Your own rules](../architecture/config/your-own-rules.md) covers how a review reads
-the rules and cites them, and [the reviewer config](../architecture/config/review-config.md) covers
-how the files of an `extends` chain merge.
+Write the rules you want noslop to check in Markdown and list the files in `review.json`. You can
+keep rules in one repo or share them through a config repo. Check edits with `noslop config`. Merge
+the repo's config and rules files into the branch your pull requests target before testing the rules
+in a review.
 
-## Write a rules file
+## Add rules to your repo
 
-Write each rule as Markdown prose, under a level-2 or level-3 heading. noslop reads the file whole
-and needs no structure in it beyond the headings that label findings, so a skill or a style guide
-your agents load works unchanged.
+1. Write `rules.md` or use an existing Markdown style guide. Give each section a level-2 or level-3
+   heading and write rules a reviewer can quote.
 
-- Write each rule in at least one full sentence. The lens quotes your file word for word in each
-  taste finding, and the finding drops when the quote is not in the file, so a fragment gives the
-  lens nothing to quote.
-- Give each section a heading of its own. A taste finding takes the nearest heading above its quote
-  as its rule, such as `rules.md: Error handling`, and the findings store counts the findings of
-  each section.
-- Keep example code in code blocks. A heading inside a code block labels nothing.
+   ```markdown
+   ## Error handling
 
-```markdown
-## Error handling
+   Log a failed export with its job ID before you retry it.
+   ```
 
-Never swallow an error in a catch block. Rethrow it, or log it with the input that caused it.
-```
-
-## Point review.json at the file
-
-1. Add the `rules` key to the `review.json` at the repo root. A path resolves against the
-   `review.json` that holds it:
+2. Add `rules` to the `review.json` at the repo root. Keep your other settings.
 
    ```json
    {
@@ -38,52 +24,32 @@ Never swallow an error in a catch block. Rethrow it, or log it with the input th
    }
    ```
 
-2. To give the lenses more than one file, list them. The lenses read every file that applies to the
-   change, each in a block named by its label, which is the path as you wrote it unless the entry
-   sets `label`.
+   List multiple paths in an array. If a rule applies only to certain changes, add it as a
+   `references` entry with path globs. To load `nix.md` beside `rules.md` when a change touches a
+   Nix file, use `{ "path": "./rules.md", "references": { "nix.md": ["**/*.nix"] } }` as a rules
+   entry. See [how config inheritance works](../decisions/0010-the-reviewer-config.md).
+
+## Share rules across repos
+
+1. Put this `review.json` in the shared repo. Add `common.md` beside it before you publish.
 
    ```json
    {
-     "rules": ["./rules.md", "./.claude/skills/testing/SKILL.md"]
+     "rules": ["./common.md", "repo:docs/testing.md"]
    }
    ```
 
-3. To load a file only for some changes, make it a reference of an entry. The `references` map takes
-   each file, relative to the entry's file, to the path globs that load it, so a rule for Nix files
-   costs a TypeScript change nothing:
+   Keep common rules in `common.md`. Put repo-specific testing rules in `docs/testing.md` in each
+   reviewed repo that needs them. You can use the shared config without that file.
 
-   ```json
-   {
-     "rules": [
-       {
-         "path": "./.claude/skills/testing/SKILL.md",
-         "references": { "references/nixos.md": ["**/*.nix"] }
-       }
-     ]
-   }
-   ```
+   When you publish to the shared repo's default branch, you can affect reviews in every repo that
+   extends the shared config without a pin. If the shared repo is public, anyone can keep a copy of
+   the rules you publish there. Merge the shared files into the shared repo's default branch. If you
+   publish a bad change, revert it on the default branch or pin an affected repo to a known good
+   commit.
 
-A rules file without the `repo:` prefix that does not exist fails the load with
-`the rules file <label> does not exist`. A missing `repo:` file or reference gives no rule and the
-load goes on, as in [Extend a shared config repo](#extend-a-shared-config-repo).
-
-## Extend a shared config repo
-
-Keep the shared rules and their `review.json` in a repo of their own, and have each repo extend it.
-
-1. In the shared repo, write a `review.json` whose `rules` name the files each repo holds, with a
-   `repo:` prefix. A `repo:` path resolves against the reviewed repo, not the shared one:
-
-   ```json
-   {
-     "rules": ["repo:.claude/skills/code-style/SKILL.md", "repo:.claude/skills/testing/SKILL.md"]
-   }
-   ```
-
-   A path without the prefix resolves inside the shared repo, so a rules file that sits beside the
-   shared `review.json` works too.
-
-2. In each repo, extend the shared file:
+2. Add `extends` to each reviewed repo's `review.json`. You can keep the repo's own rules in the
+   same file.
 
    ```json
    {
@@ -92,37 +58,42 @@ Keep the shared rules and their `review.json` in a repo of their own, and have e
    }
    ```
 
-   `github:<owner>/<repo>` reads `review.json` from that repo's default branch. Add `/<path>` to
-   read another file, or `@<ref>` to pin a branch, tag or commit.
+   Noslop reads the shared `review.json` from the default branch. Append `@<commit>` to use a fixed
+   version.
 
-3. Make the shared repo public, or run noslop with the GitHub App's credentials or a `GH_TOKEN` that
-   can read the shared repo in the environment. Without either, noslop reads GitHub anonymously and
-   reaches only public repos.
+3. For a private shared repo, give the GitHub App installation read access to its contents. Set
+   `NOSLOP_GITHUB_APP_ID`, `NOSLOP_GITHUB_APP_PRIVATE_KEY` and `NOSLOP_GITHUB_APP_INSTALLATION_ID`
+   where you run noslop. If you run without the App, set `GH_TOKEN` to a token that can read the
+   repo. Noslop uses the App when configured. If the read fails, check that the installation or
+   token you use can read the shared repo, then rerun the config check. See
+   [how noslop passes credentials to subprocesses](../architecture/review-trust.md).
 
-The repo's own `rules` list appends to the shared one. An entry whose path matches a shared entry
-replaces it, so a repo can change that file's references. `"rules": null` drops every inherited
-file. A `repo:` file the repo does not hold gives no rule, and the load goes on.
+## Check the rules and use them in a review
 
-## Check the result
+1. Run `noslop config` from inside the reviewed repo. Check `chain:` for the shared config, if you
+   use one, and the `rules` line for the paths and labels you expect. If noslop stops on a missing
+   rules file, restore the file or correct the path. If noslop reports a missing `repo:` file or
+   reference you meant to use, add it and rerun the check.
 
-Run `noslop config` from inside the repo:
+2. Put `review.json` and its required rules files in the same change. If you merge the config
+   without a required file, noslop can stop on a later review. Restore the missing file or revert
+   the config change on the target branch, then rerun the review.
 
-```bash
-noslop config
-```
+   Merge the change into the branch your pull request targets. See
+   [how noslop selects review policy](../architecture/review-trust.md#review-policy).
 
-1. The `chain:` line lists every file of the chain, from `built-in` to the repo's own `review.json`.
-   A remote parent reads as `github:<owner>/<repo>/review.json`.
-2. The `rules` line holds the merged list, each entry with its resolved path and its label. Its
-   source in parentheses is the last file that set `rules`.
-3. Each `repo:` file the repo lacks, and each missing reference its rules file links, prints its own
-   line: `rules file not in this repo, so no rules from it: <label>`. A missing reference prints no
-   line when the text of its rules file does not hold its path, because the repo was not meant to
-   hold it.
+3. Use a test pull request that breaks one rule. Run a full review to recheck a change you reviewed
+   before. If you post the test review to GitHub, readers can keep copies of its findings. To check
+   from the CLI without posting, replace `<number>` with the pull request number.
 
-The first line, `config <hash>`, changes when the config or the text of any rules file changes. Two
-reviews with the same hash ran under the same rules, so you can compare their findings in the
-findings store.
+   ```sh
+   noslop review --pr "<number>" --full --json --report json
+   ```
 
-To see a rule cited, run `noslop review` on a change that breaks it. The taste finding's rule is the
-file's label and the heading above the quote.
+   Look for `rules.md: Error handling` in the finding's `rule` field. If your review setup posts the
+   finding to GitHub, look in **Details** for the same citation. Noslop drops taste findings without
+   a
+   [matching quote from the cited rule](../architecture/review-trust.md#access-to-the-proposed-code).
+   If you see no finding, check which rules loaded, which calls failed and
+   [what the review covered](../architecture/review-scope.md). If posting stops partway through, see
+   [how to retry with the saved result](../architecture/publishing-reviews.md#posting-a-saved-result).

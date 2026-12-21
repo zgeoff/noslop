@@ -185,7 +185,7 @@
       ]
     },
     "designPass": {
-      "description": "The one call after the merge pass, on each review of a pull request after its first, that asks whether a better approach meets the task",
+      "description": "The one call after the merge pass, on the first review of a pull request, that asks whether a better approach meets the task",
       "anyOf": [
         {
           "type": "object",

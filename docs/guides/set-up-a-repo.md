@@ -1,138 +1,101 @@
 # Set up a repo
 
-You install the `noslop` CLI, review a branch on your own machine, and then, if you want, add a
-`review.json` and have noslop post its review of every pull request as a GitHub App you register. A
-repo needs no config for the first review: the built-in defaults review any change. See
-[the reviewer config](../architecture/config/review-config.md) for what they hold.
+Start with a local review to check that noslop and your model CLI work together. You can run the
+first review with the built-in policy. To get findings and a check on GitHub, install your own
+GitHub App and run noslop from your automation.
 
-## Install the CLI
+## Run your first review
 
-noslop runs on Bun and calls a model CLI for each review, so put these three on your `PATH`:
-
-- Bun, at the version the repo pins in `.bun-version`. The npm package's Bun engine is that exact
-  version.
-- `git`, because every review reads the change from a git repo.
-- The Codex CLI (`codex`) or the Claude Code CLI (`claude`), signed in. noslop uses Codex unless
-  your config or the `--adapter` flag sets `claude`. See
-  [adapters](../architecture/review/adapters.md) for how each one runs.
-
-Install the CLI from npm:
-
-```bash
-bun add -g @noslop/cli
-noslop --version
-```
-
-Expect the second command to print the version you installed.
-
-## Review a local branch
-
-1. Check out the branch you want reviewed, in a clone whose `origin` points at the repo.
-2. Run a review from anywhere inside the repo:
+1. Put Bun, Git and a signed-in Codex CLI on your `PATH`. Use the Bun version required by the npm
+   package. Install noslop and check that the last command prints its version.
 
    ```bash
-   noslop review
+   bun add -g @noslop/cli
+   noslop --version
    ```
 
-   noslop reviews what the branch changed since it left the default branch, and prints a summary:
-   the depth, the lenses that ran, each finding with its file and lines, and each failed call. See
-   [The CLI](../architecture/output/cli.md) for how it picks the base and the head.
+2. In your clone, check out a branch with committed changes and run `noslop review`. Expect a
+   terminal summary with the review depth, any findings and any failed model calls. If noslop cannot
+   find the start of the change, pass the base commit with `--base`. If a model call fails, check
+   the error, fix the cause and rerun the review. See
+   [how noslop picks the local range](../architecture/overview.md).
 
-3. To review a different range, name the commits:
+3. If you need your own policy, add `review.json` at the root of the repo. Run `noslop config` and
+   check each value and its source. Fix any config error or missing rules file before you commit. If
+   you choose Claude Code as the adapter, sign in to its CLI wherever you run reviews.
 
-   ```bash
-   noslop review --base <base_commit> --head <head_commit>
-   ```
-
-4. To use Claude Code for one run, add `--adapter claude`.
-
-A bare `noslop review` prints its result and stores nothing. To keep each review in the findings
-store, add `--report sqlite`, and read the store with `noslop store query <name>`. See
-[the findings store](../architecture/measurement/store.md) for what it holds.
-
-## Add a review.json
-
-Put a `review.json` at the repo root when the defaults are not enough. Every key is optional, so
-start with the one you need, such as the adapter:
-
-```json
-{
-  "adapter": "claude"
-}
-```
-
-Then check what noslop reads:
-
-```bash
-noslop config
-```
-
-The output starts with `config <hash>`, then `chain: built-in > <repo_path>/review.json`, then one
-line per key with the files it came from, such as `adapter (<repo_path>/review.json): "claude"`.
-Commit the file, and merge it to the default branch before you rely on it. A review reads the config
-from the commit its change starts from, never from the change, because a pull request must not
-weaken its own review. A pull request that adds or edits `review.json` is reviewed under the old
-config, and the new one applies once it merges. `noslop config` reads your working tree, so run it
-to try a change before you commit it. Find the keys and their meanings in
-[the config schema](../reference/review.schema.json). For the rules file and a shared config repo,
-see [Add your own rules](./add-your-own-rules.md).
+4. Merge the policy into each branch your pull requests target. To test a policy change locally,
+   choose a base commit that includes it. See
+   [review policy](../architecture/review-trust.md#review-policy).
 
 ## Review pull requests
 
-noslop posts its findings, a summary comment and a `noslop` check run on a pull request as a GitHub
-App that you register. noslop runs no server: your own automation, such as a CI job or a service
-your org runs, runs the CLI with the App's keys on each push and after each reply. See
-[the GitHub App](../architecture/output/github-app.md) for what the App posts and when the check
-passes.
+5. Register a GitHub App with its webhook disabled. Give the App read access to Contents and
+   Metadata and write access to Pull requests, Issues and Checks.
 
-1. Register a GitHub App on your account or organization:
-   - Leave its webhook off, because noslop acts only when a command runs.
-   - Give it repository permissions for what it does: read contents, write pull requests, write
-     issues, write checks, and read metadata.
-   - To let noslop resolve the review threads it started when it confirms a fix, give the App write
-     contents in place of read contents. GitHub requires that permission for the resolve. With write
-     contents, the App can also push to the repo, so decide whether you grant it. Without it, noslop
-     leaves those threads open and logs a warning. In a repo that requires resolved threads before a
-     merge, a person then has to resolve them before the pull request merges.
-2. Generate a private key for the App, and note the App's ID.
-3. Install the App on the repo, and note the installation ID from the installation's settings URL.
-4. On the machine or runner that reviews, [install the CLI](#install-the-cli), and give it `git` and
-   a signed-in model CLI, as a local review needs.
-5. Set the App's keys in that environment:
+   Grant Contents write access only if you want noslop to resolve its threads when it confirms
+   fixes. With that access, the App can push to the repo. If you grant read access and your merge
+   rules require resolved threads, resolve them yourself.
+
+   Anyone who copies the App’s private key can act as the App until you revoke the key.
+
+6. Install the App on the repo. Generate an App private key. If the key leaks, revoke it and replace
+   it on the runner.
+
+7. Set these variables on the review runner. Set `NOSLOP_GITHUB_APP_PRIVATE_KEY` to the contents of
+   the private key.
+
+   - `NOSLOP_GITHUB_APP_ID`
+   - `NOSLOP_GITHUB_APP_INSTALLATION_ID`
+   - `NOSLOP_GITHUB_APP_PRIVATE_KEY`
+
+   Give the runner a clone with the target repo as `origin`. Make sure the runner can fetch from
+   `origin`. Install noslop and sign in to the model CLI on the runner.
+
+   GitHub may notify readers as soon as the App posts. You cannot recall a notification by deleting
+   the comment. Use a trusted runner and an empty Bun config outside the repo so preloads in the
+   repo’s Bun config cannot read the App key. Keep the saved result private because it contains
+   review details.
+
+8. Choose a fresh output path outside the clone. From the clone, review a test pull request against
+   the branch you plan to protect. Replace the placeholders in the command below.
 
    ```bash
-   export NOSLOP_GITHUB_APP_ID=<app_id>
-   export NOSLOP_GITHUB_APP_PRIVATE_KEY="$(cat <private_key_file>)"
-   export NOSLOP_GITHUB_APP_INSTALLATION_ID=<installation_id>
+   bun --config="<bun_config_path>" --no-env-file "$(command -v noslop)" review \
+     --pr "<pull_request_number>" --repo "<owner/repo>" --report github --json > "<result_path>"
    ```
 
-6. Run a review of a pull request in a clone of the repo. Point Bun at a config outside the repo,
-   such as an empty file, so a preload in the repo's `bunfig.toml` cannot read the App's keys:
+   Look for a summary comment and any findings from the App. Verify that the pull request’s head
+   commit has a `noslop` check.
+
+   If posting stops partway through, fix the reported error and retry with the saved result.
 
    ```bash
-   bun --config=<bunfig_path> "$(command -v noslop)" review --pr <number> --repo <owner/name> --report github
+   bun --config="<bun_config_path>" --no-env-file "$(command -v noslop)" post "<result_path>"
    ```
 
-   Expect a pull request review from the App with a comment per finding or per large class of like
-   findings, a summary comment, and a `noslop` check run on the head.
+   Run the review again with `--full` if you have no complete result, the head or policy has
+   changed, or a newer review has posted. See
+   [how retries pick up earlier writes](../architecture/publishing-reviews.md#github-posts-and-retries).
 
-7. Have your automation run that command on each push to the pull request. Each review covers only
-   the commits since the last one.
-8. Have it run `noslop check --pr <number> --repo <owner/name>`, started the same way, after each
-   reply to a finding, so the check run updates with the new answers and no new review. A `fixed`
-   reply stays open until the next review, or a run with `--fixes-only`, confirms the fix.
-9. Make the `noslop` check required in the branch protection of the default branch, so a pull
-   request merges only once every finding holds a valid answer.
+9. Run the review command from your automation when a pull request opens and on each push. On later
+   runs, noslop can skip patches that match the last clean review. See
+   [what the next review covers](../architecture/review-scope.md#the-next-review).
 
-To answer the App's findings, see [Answer a finding](./answer-a-finding.md). To gate the merge with
-rules of your own, see [enforce a review with a relay](./enforce-a-review-with-a-relay.md).
+10. After a reply to a finding, wait until noslop has posted a review for the current head. Then run
+    the check with the App credentials.
 
-## Review a pull request from your machine
+    ```bash
+    bun --config="<bun_config_path>" --no-env-file "$(command -v noslop)" check \
+      --pr "<pull_request_number>" --repo "<owner/repo>"
+    ```
 
-`noslop review --pr <number>` reviews a pull request without the App, and prints the result as a
-local review does. With no App credentials in the environment, noslop reads GitHub with `GH_TOKEN`,
-then `GITHUB_TOKEN`, and anonymously when neither is set, so a private repo needs a token that can
-read it. It posts nothing. Set `github.app` in `review.json` to the App's slug, and your review
-trusts the App's comments: it covers only the commits since the App's last review. To post as the
-App, set the App's keys and run the command from step 6 of
-[Review pull requests](#review-pull-requests), with Bun pointed at a config outside the repo.
+    The check can pass before a review posts because it reads findings from GitHub. Rely on a review
+    to confirm a fix. See [how replies affect the check](../architecture/finding-dispositions.md).
+
+    You may be unable to merge when the check is required and the runner stops or the App loses
+    access.
+
+11. Make the `noslop` check required after you see it fail on an open finding and pass after a valid
+    answer. If the check stops updating, restore the runner or App access and rerun the failed job
+    for the current head.

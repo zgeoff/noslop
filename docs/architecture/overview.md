@@ -1,55 +1,83 @@
-# Overview
+# From a Git change to a review
 
-noslop reviews the pull requests that coding agents write. It runs after the repo's lint, computes
-what code can compute in a static stage before any model call, and then sends each review concern,
-called a lens, to the model CLI the user runs. It only reads the repo: a review runs no tests and
-writes no code. Its writes go only to the places its reporters send the result. Every finding it
-posts on a pull request needs an answer before the pull request merges.
+noslop turns a change between two commits into one review result. noslop can use the repository's
+rules whether it runs on a developer's machine or an unattended runner. The review process can send
+the result to GitHub directly or hand it to a separate posting process that holds the GitHub App
+credentials. The GitHub check evaluates findings, so a repository can decide separately what review
+coverage it requires for a merge.
 
-A repo needs no config to start, because the built-in defaults turn on every generic lens, and
-routing still fires each lens only on its trigger (see [How a review runs](#how-a-review-runs)). Add
-a `review.json` for the user's own rules, the patterns of their stack and their risk classes. It can
-extend a shared config repo.
+```mermaid
+flowchart LR
+    Git[Git commits] --> Static[Static analysis]
+    Static --> Result[Review result]
+    Static --> Review[Optional model passes] --> Result
+    Result --> Report[GitHub reporter]
+    Result --> Post["noslop post"] --> Report
+    Report --> State[Pull request comments and replies]
+    State --> Check[GitHub check]
+```
 
-## How a review runs
+A finding is a reported problem in the change or one the change exposes. A [lens](review-scope.md)
+reviews one concern, such as correctness. A [disposition](finding-dispositions.md) is a typed answer
+that noslop parses from a reply to a finding.
 
-1. The static stage parses the changed files once and builds slices: the writes, I/O calls, throws,
-   new functions and other facts that each lens needs. It reports direct findings that need no
-   model.
-2. Routing fires the correctness lens on every code change and every other lens on its trigger, and
-   the risk signals pick the depth: Light, Standard or Deep.
-3. The fired lenses group into calls, and an adapter runs each call on a model CLI, read-only.
-4. Assemble checks every finding against the finding rules and merges the findings that report one
-   defect.
-5. Reporters send the result on: to stdout, to the findings store, and to the pull request as inline
-   comments and a check run.
+## The commits under review
 
-[The pipeline](./review/pipeline.md) covers each stage and what passes between them.
+`noslop review` compares committed trees in a local clone, so staged and unstaged edits are outside
+the diff. The local form defaults `--head` to `HEAD` and `--base` to that head's merge base with the
+first usable ref among `origin/HEAD`, `main`, and `master`. `noslop review --pr <number>` tries to
+fetch GitHub's commits through `origin` and compares the pull request's merge base and head. In pull
+request mode, noslop refuses `--base` and `--head` so the result uses the commits GitHub identifies.
 
-## The areas
+Static analysis reads `git diff` and committed file contents. noslop uses both to decide which model
+calls to make and can report static findings without calling a model. The merge pass can combine
+duplicate model findings. Before a pull request has a lens baseline, the optional design pass can
+read the findings the merge pass kept. The result records call failures and some gaps in review
+coverage. [Review scope](review-scope.md) covers what a run reads and what the next run revisits.
 
-| Area                          | Docs                                                                                                                                                                                                                                                         |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [Review](./review/)           | [pipeline](./review/pipeline.md), [static stage](./review/static-stage.md), [routing and depth](./review/routing-and-depth.md), [calls](./review/calls.md), [lenses](./review/lenses.md), [adapters](./review/adapters.md), [findings](./review/findings.md) |
-| [Config](./config/)           | [the reviewer config](./config/review-config.md), [your own rules](./config/your-own-rules.md)                                                                                                                                                               |
-| [Output](./output/)           | [the CLI](./output/cli.md), [reporters](./output/reporters.md), [the GitHub App](./output/github-app.md), [re-review and fix confirmation](./output/re-review.md), [the fixes-only run](./output/fixes-only-run.md)                                          |
-| [Measurement](./measurement/) | [the findings store](./measurement/store.md), [the eval harness](./measurement/eval.md)                                                                                                                                                                      |
+## The review and posting processes
 
-## What holds for every part
+```mermaid
+flowchart LR
+    CLI[Review process] --> Git[Git diff in the local clone]
+    CLI --> Lens[Lens and design calls in the detached head worktree]
+    CLI --> Fix[Merge and fix calls in the temporary review directory]
+    CLI -->|JSON result| Post[Separate posting process]
+    CLI -->|Read pull request state| GH[GitHub API]
+    CLI -->|Direct reporting| GH
+    Post --> GH
+    Check[Check process] -->|Read pull request state| GH
+```
 
-- **The core knows no project.** The packages under `modules/`, `adapters/` and `libs/` hold no
-  project names, paths, stack patterns or taste rules. Those live in each user's config, under
-  [0001](../decisions/0001-scope-and-your-own-rules.md), so the same build reviews any repo.
-- **A module never imports an adapter.** The CLI builds each adapter and passes it to the module
-  that uses it, so the review logic stays the same whichever model CLI or output runs. turbo
-  boundaries checks every package against its tag, under
-  [0014](../decisions/0014-the-code-layout.md).
-- **The JSON output carries a version.** The CLI's result holds a schema version, so a tool that
-  reads it pins a CLI version and reads one shape.
+Lens and design calls can read the code around the patch at the reviewed revision. noslop reads
+policy from the pull request's base branch tip, even when the diff starts at an older merge base.
+[Review trust](review-trust.md) covers policy, model access, and how noslop verifies a result before
+posting.
 
-## What noslop leaves out
+`noslop review --pr <number> --json` writes the `ReviewResult` to stdout. The result carries the
+target, commits, config hash, and review outcomes, so `noslop verify <file>` and
+`noslop post <file>` can run without a clone or model CLI. An organisation can use the `webhook`
+reporter to send the same JSON to its own relay service, where it can verify and post the review and
+apply its merge policy.
 
-- **Lint.** The repo's own checks run lint before noslop.
-- **Tests and reproducers.** A review only reads, so it runs no code of the repo.
-- **Fixes.** The author fixes each finding; noslop never writes to the repo.
-- **A rule set.** noslop ships no taste rules. Each user brings their own.
+## Review records
+
+The review process treats the worktree and call files as temporary. A separate local cache keeps an
+index of the base commit's code for reuse. The cache uses the base commit and stack settings as the
+key. The `json` reporter can save the full result to a file. SQLite holds reviews, calls, findings,
+dropped findings, dispositions, and reports of defects a review missed. GitHub keeps the comments,
+replies, summary, and check runs. [Publishing reviews](publishing-reviews.md) covers how posting
+uses these records.
+
+The [eval](../runbooks/running-the-eval.md) replays labelled cases. It saves the runs so you can
+score them, compare them, or resume an interrupted run.
+
+## The GitHub check
+
+The GitHub reporter writes the `noslop` check on the head it reads from GitHub.
+`noslop check --repo <owner/name> --pr <number>` recomputes the outcome from GitHub state, writes it
+as the App, and records dispositions in SQLite. The check calls no model. It fails on an open
+finding or an unreadable finding marker in the App's comments. It can pass before a review covers
+the head. `noslop review --pr <number> --fixes-only` can judge proposed fixes without raising new
+findings. [Finding dispositions](finding-dispositions.md) covers which replies count and how a
+review confirms a fix.
