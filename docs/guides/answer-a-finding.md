@@ -47,6 +47,6 @@ Use the reason in the `noslop` check to decide what to do.
 
 - If the check is missing or stale after a reply, refresh it with
   `noslop check --pr "<number>" --repo "<owner/repo>"` and the App credentials. Replace
-  `<owner/repo>` with the target repository. If you replied with a fix and the summary has no
-  verdict, rerun the fix checks first. See
+  `<number>` with the pull request number and `<owner/repo>` with the target repository. If you
+  replied with a fix and the summary has no verdict, rerun the fix checks first. See
   [how noslop publishes reviews](../architecture/publishing-reviews.md#github-posts-and-retries).
