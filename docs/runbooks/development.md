@@ -1,8 +1,8 @@
 # Development
 
-noslop is one Bun workspace, and every check CI runs also runs on your machine through
-`bun run check`. See [0014](../decisions/0014-the-code-layout.md) for the layout of the workspace
-and [0016](../decisions/0016-the-stack.md) for the libraries it builds on.
+noslop is one Bun workspace, and `bun run check` runs every check CI runs. See
+[0014](../decisions/0014-the-code-layout.md) for the layout of the workspace and
+[0016](../decisions/0016-the-stack.md) for the libraries it builds on.
 
 ## Set up a clone
 
@@ -28,10 +28,11 @@ and [0016](../decisions/0016-the-stack.md) for the libraries it builds on.
 
 ## Run the checks
 
-Run every check that CI runs:
+CI runs every check on each pull request. To run them all on a machine with the memory for it, set
+`CHEX_ALLOW_CI_ONLY=1`, because `lint` and `typecheck` refuse a whole-repo run outside CI:
 
 ```bash
-bun run check
+CHEX_ALLOW_CI_ONLY=1 bun run check
 ```
 
 Expect each script to pass in turn: audit, dead code, the format check, the type-aware lint,
