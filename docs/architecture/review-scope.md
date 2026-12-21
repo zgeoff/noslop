@@ -2,9 +2,8 @@
 
 noslop reviews the net change in a pull request. Before a regular review calls a model, noslop uses
 static evidence to choose the review depth and lenses. A lens call can leave out files that exceed
-the prompt limits. If the call fails, the part it received goes unchecked. With per-file keys,
-noslop compares patches with those from the last clean lens review, so a new commit alone does not
-make it reread the change.
+the prompt limits. With per-file keys, noslop compares patches with those from the last clean lens
+review, so a new commit alone does not make it reread the change.
 
 ```mermaid
 flowchart LR
@@ -28,8 +27,8 @@ noslop handles replies and confirms fixes, see [finding dispositions](./finding-
 noslop removes files whose diff paths match `generated` before it gathers evidence. The static stage
 reports findings and extracts slices, which are facts about the change such as writes, migrations
 and dependent code. The static stage can read unchanged files for context without adding them to the
-diff. The router uses static evidence to choose depth and select lenses, so it can spend less on a
-small, low-risk change without asking a model to judge the risk.
+diff. The router uses static evidence to choose depth and lenses. A missed defect recorded in SQLite
+can keep a small change out of Light.
 
 A risk class is a repo rule that matches changes by path or static detector. A match can require a
 lens on a regular change even when the repo disables that lens. A small match can require a lens at
@@ -40,26 +39,28 @@ different `model` values go into separate calls. Findings do not increase the ch
 the review.
 
 For changes limited to prose and instructions, the router considers only the corresponding lenses.
-For sync and release changes, noslop runs the static checks and skips the regular lenses. The
-optional design pass has its own first-review rule and can run without a regular lens call.
+For sync and release changes, noslop runs the static checks and skips the regular lenses. The design
+pass can run without a regular lens call. In a regular pull request review, it runs when enabled and
+neither a lens head nor a lens key is available from the summary.
 
 ## Prompt coverage
 
 The router gives the selected change to each group of lenses. The lenses in each group determine
-which kinds of hunks and slices enter its prompt. The router leaves out files that match `data` or
-take up more than `thresholds.maxFileChars` characters in the rendered prompt. The limit counts
-slices as well as hunks, so a file can exceed the limit in one group's prompt and fit in another's.
+which kinds of hunks and slices enter its prompt. The prompt planner leaves out files that match
+`data` or take up more than `thresholds.maxFileChars` characters in the rendered prompt. The limit
+counts slices as well as hunks, so a file can exceed the limit in one group's prompt and fit in
+another's.
 
-When a prompt exceeds `thresholds.maxCallChars`, the planner can split it at file boundaries. If a
-file cannot fit on its own, the planner leaves out the entire file. If listing every file as omitted
-would put the shared prompt over the limit, the planner sends a single oversized prompt with the
-remaining files. The design pass supplies its non-data hunks through a file when its inline prompt
-exceeds the call limit.
+When a prompt exceeds `thresholds.maxCallChars`, the planner can split it at file boundaries,
+omitting any file that cannot fit on its own. If listing every file as omitted would put the shared
+prompt over the limit, the planner sends a single oversized prompt with the remaining files. The
+design pass supplies its non-data hunks through a file when its inline prompt exceeds the call
+limit.
 
 When a group leaves out a file, the result lists the omission for that group's lenses if another
 planned part keeps the file and reads its kind of hunk. A lens call that fails again after a retry
-leaves its part unchecked. The result can still include findings from other calls. It lists failed
-calls and their lenses separately from file omissions.
+contributes no findings. The result lists failed calls and their lenses separately from file
+omissions.
 
 ## The next review
 
@@ -83,10 +84,10 @@ as context, with instructions to avoid judging the description from a partial di
 
 When GitHub's file list is incomplete, the pull request head has moved, or the file key exceeds its
 summary budget, noslop uses the head in place of the file keys. If either side has only a head,
-noslop selects no files when the heads match and reviews the whole change when they differ. Without
-a clean lens baseline, the review covers the whole change. `--full` also bypasses the comparison.
-The CLI accepts `--full` and `--fixes-only` only with `--pr`, rejects them together, and rejects
-explicit base or head arguments with `--pr`.
+noslop selects no files when the heads match and the whole change when they differ. Without a clean
+lens baseline or with `--full`, noslop selects the whole change without comparing revisions. The CLI
+accepts `--full` and `--fixes-only` only with `--pr`, rejects them together, and rejects explicit
+base or head arguments with `--pr`.
 
 The summary includes patch identities even for files that the result lists as omitted. A skipped
 file with the same patch identity therefore stays out of later incremental reviews that compare file

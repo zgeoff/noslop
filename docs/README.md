@@ -41,10 +41,6 @@ reasons.
 
 ## Decisions
 
-Each record gives its decision as it stands, with its reasons and the alternatives it rejected. When
-a decision changes, edit its record in place and add the change to its `Changes` list. The numbers
-are stable IDs in the order the decisions were made.
-
 - [0001: Scope and your own rules](decisions/0001-scope-and-your-own-rules.md): a reviewer for
   agent-written code that needs little config, with no rule set of its own
 - [0002: The pipeline](decisions/0002-the-pipeline.md): lint first, outside noslop, then one static
@@ -54,9 +50,10 @@ are stable IDs in the order the decisions were made.
 - [0004: Severity and verdicts](decisions/0004-severity-and-verdicts.md): P1 to P3 by named
   criteria, CONFIRMED and PLAUSIBLE
 - [0005: The lens set](decisions/0005-the-lens-set.md): one lens per concern
-- [0006: Routing](decisions/0006-routing.md): correctness always, every other lens on its trigger
+- [0006: Routing](decisions/0006-routing.md): static triggers, forced lenses, and special changes
 - [0007: Depth and models](decisions/0007-depth-and-models.md): Light, Standard and Deep by the risk
-  signals, effort by depth
+  signals, effort by depth. See [prompt coverage](architecture/review-scope.md#prompt-coverage) for
+  how calls split the diff.
 - [0008: Stacking lenses into calls](decisions/0008-stacking-lenses-into-calls.md): each lens a
   separate unit, grouping as config
 - [0009: The merge loop](decisions/0009-the-merge-loop.md): inline comments, a check of open

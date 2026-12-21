@@ -1,10 +1,10 @@
 # Finding dispositions
 
-noslop keeps a posted finding open until the latest disposition meets the rules for its type. After
-a `fixed` reply, noslop checks the fix at the pull request head, even if the reply includes a
-commit. During review, noslop can leave the finding open, confirm the fix, or reopen a finding it
-reports again. The `noslop` check fails on any open finding, including a P3, and leaves merge policy
-and review freshness to the repository.
+noslop keeps a posted finding open until the latest disposition meets the rules for its type. When
+noslop checks a `fixed` reply, it judges the fix at the pull request head, even if the reply
+includes a commit. A repeat report reopens the finding after noslop confirms a fix. The `noslop`
+check fails on any open finding, including a P3, and leaves merge policy and review freshness to the
+repository.
 
 ```mermaid
 stateDiagram-v2
@@ -27,7 +27,8 @@ marker, the machine-readable part of the App's review summary.
 noslop reads replies to the App's finding comments. It reads inline replies in their threads and
 uses the ID in a conversation reply to identify a finding posted in the conversation. A comment can
 hold multiple findings, so noslop tracks answers by finding ID even when a single inline reply
-addresses the whole comment. noslop ignores an entire block if it cannot parse the answer on any
+addresses the whole comment. The ID survives line shifts but can change with the lens, path, rule or
+criterion, or normalized title. noslop ignores an entire block if it cannot parse the answer on any
 line with a finding ID. When writing the check, noslop can reply with the accepted forms. A reply
 that noslop cannot parse leaves the previous disposition in effect. The latest parsed answer applies
 even when it fails the rules for its type.
@@ -51,27 +52,27 @@ pending answers without running the lenses for new findings. It can record fix v
 advancing the baseline used for [review scope](./review-scope.md).
 
 The model judges the finding against the code and pull request description at review time. noslop
-traces the original line to the head and can fall back to the whole file. A commit on the head's
-side of the merge base can point to a fix in another file. noslop can include that commit's patch
-and read each file it touched as of the head. If a rebase or squash makes the commit reference
-unusable, noslop can still judge the fix from the head and its diff from the merge base. For a
-static finding, noslop reruns the static checks on that change and can use the original location to
-distinguish a persisting report from one elsewhere.
+traces the original line to the head and can fall back to the whole file. A commit reachable from
+the head but absent from the merge base's history can point to a fix in another file. noslop can
+include that commit's patch and read each file it touched as of the head. If a rebase or squash
+makes the commit reference unusable, noslop can still judge the fix from the head and its diff from
+the merge base. For a static finding, noslop reruns the static checks on that change and can use the
+original location to tell whether the same finding still holds.
 
-noslop drops whole pieces of evidence to fit the model call. When the required evidence exceeds the
-model call's limit or the call fails, noslop leaves the fix unjudged. A verdict that the finding
-still holds counts as a report and keeps the finding open despite the `fixed` reply. A later lens
-review may skip the relevant code, so the absence of a report alone cannot confirm a fix.
+For a usable named commit, noslop drops whole pieces of evidence to fit the call. Otherwise noslop
+can use the diff for the file with the finding when the full diff exceeds the file limit. If noslop
+cannot fit the required evidence or the call fails, it leaves the fix unjudged. A verdict that the
+finding still holds counts as a report and keeps the finding open despite the `fixed` reply. A later
+lens review may skip the relevant code, so the absence of a report alone cannot confirm a fix.
 
 ## Confirmations and the check
 
 The reporter matches a fresh verdict by finding ID. When posting, it records confirmation against
-that ID and the current `fixed` answer's commit text, or an empty value for a bare `fixed`. It
+that ID and the parsed commit hash, or an empty value when the reply has no recognized hash. It
 carries an earlier confirmation forward for the same pair when the new summary leaves the finding
-out. Changing the commit text in the reply prevents reuse of the earlier confirmation. The
-disappearance of the commit by itself leaves the confirmation intact. Before confirmation, an
-ancestry check can show that noslop has yet to read the named commit. The verdict comes from the fix
-check.
+out. Changing the parsed hash prevents reuse of the earlier confirmation. The disappearance of the
+commit by itself leaves the confirmation intact. Before confirmation, an ancestry check can show
+that noslop has yet to read the named commit. The verdict comes from the fix check.
 
 The check and `noslop findings --json` judge the latest replies against the App's summary and the
 live permission and issue evidence. noslop can store replies in SQLite for later use. The check gets

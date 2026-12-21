@@ -55,13 +55,12 @@ check using GitHub state and the head read for that check. If the pull request's
 from the one in the policy the reporter read, the reporter refuses to set the check. The reporter
 may have already posted the finding comments and summary.
 
-The reporter paces finding writes to reduce rate-limit refusals. When GitHub rejects an inline batch
-with `422`, the reporter tries each comment separately and posts those still refused with `422` in
-the pull request conversation. The retry policy can back off on rate limits. If the reporter cannot
-tell whether GitHub created a finding comment, it leaves a later post to reconcile the write against
-the comments. Edits, summary writes, and check runs can retry after server errors. If GitHub saved a
-summary creation before returning an error, the retry can leave two summaries and later reads use
-the latest readable one.
+The reporter paces finding writes to reduce rate-limit refusals. If GitHub rejects an inline
+comment's location, the reporter can post the finding in the pull request conversation. The retry
+policy can back off on rate limits. If the reporter cannot tell whether GitHub created a finding
+comment, it leaves a later post to reconcile the write against the comments. Edits, summary writes,
+and check runs can retry after server errors. If GitHub saved a summary creation before returning an
+error, the retry can leave two summaries and later reads use the latest readable one.
 
 ## Findings an earlier post missed
 
@@ -80,9 +79,8 @@ state.
 
 ## Posting a saved result
 
-`noslop post` reads a saved JSON result and uses the same GitHub reporter, with verification on by
-default. With `--no-verify` it still requires a valid result, a pull request, and App credentials.
-It can finish posting findings present in the saved result and refresh the check from GitHub. The
-CLI gives the GitHub reporter access to SQLite only when the review selects both reporters, because
-opening the store can create it. `noslop post` cannot recover findings from SQLite or save comment
-links and dispositions there.
+After any required [verification](./review-trust.md#verification-before-posting), `noslop post` can
+finish posting findings from a saved result and refresh the check from GitHub. The CLI gives the
+GitHub reporter access to SQLite only when the review selects both reporters, because opening the
+store can create it. `noslop post` cannot recover findings from SQLite or save comment links and
+dispositions there.

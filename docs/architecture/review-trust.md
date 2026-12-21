@@ -72,8 +72,9 @@ unpinned shared configuration can change the hash even when the base branch tip 
 The verifier reads policy through GitHub without a checkout. Both readers follow relative symlinks
 within the repository, including links in a directory path. The local commit reader can resolve a
 path outside the repository on disk. GitHub cannot supply that content, so the verifier treats the
-source as missing. A missing required source stops verification. The hash can differ when the local
-reader includes an optional source that the verifier treats as missing.
+source as missing. A missing required source stops verification. The hashes can differ if the local
+reader includes an optional source that the verifier cannot read. If the verifier treats the
+top-level `review.json` as missing, it hashes the defaults.
 
 The verifier rejects a stale head, a different policy hash or an authenticated App that conflicts
 with `github.app`. A match confirms that the result agrees with the head and policy the verifier
