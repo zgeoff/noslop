@@ -28,41 +28,11 @@ reasons.
 
 ## Architecture
 
-Start with [the overview](architecture/overview.md) for the whole review path, the areas, and what
-holds for every part.
-
-- Review
-  - [Pipeline](architecture/review/pipeline.md): the stages from a change to a review result
-  - [The static stage](architecture/review/static-stage.md): slices, direct findings and the risk
-    signals
-  - [Routing and depth](architecture/review/routing-and-depth.md): which lenses fire, and at which
-    depth
-  - [Calls](architecture/review/calls.md): how fired lenses group into model calls, with retry
-  - [The lenses](architecture/review/lenses.md): one prompt per lens, and how a call's prompt is
-    built
-  - [Adapters](architecture/review/adapters.md): the Codex and Claude CLIs behind one read-only
-    interface
-  - [Findings](architecture/review/findings.md): the finding schema, anchors, severity, verdicts and
-    the rules Assemble enforces
-- Config
-  - [The reviewer config](architecture/config/review-config.md): `review.json`, `extends`, merging
-    and the built-in defaults
-  - [Your own rules](architecture/config/your-own-rules.md): rules files, stack patterns and risk
-    classes
-- Output
-  - [The CLI](architecture/output/cli.md): the `noslop` commands, their output and the npm package
-  - [Reporters](architecture/output/reporters.md): where a result goes, and how dispositions come
-    back
-  - [The GitHub App](architecture/output/github-app.md): inline comments, the check run,
-    dispositions and the App's keys
-  - [Re-review and fix confirmation](architecture/output/re-review.md): what a later review reads,
-    how a fix gets confirmed, and the net-change key
-  - [The fixes-only run](architecture/output/fixes-only-run.md): the run that checks each `fixed`
-    answer with no review
-- Measurement
-  - [The findings store](architecture/measurement/store.md): the SQLite store and its queries
-  - [The eval harness](architecture/measurement/eval.md): the replay of a labelled corpus, scored
-    per lens
+- Start with [the overview](architecture/overview.md) to follow a Git change through review and the GitHub check.
+- Read [Review trust](architecture/review-trust.md) to see which base branch supplies policy, what models can read and what noslop verifies before posting.
+- Read [Review scope](architecture/review-scope.md) to see how noslop picks lenses and depth and which files it reviews on each run.
+- Read [Finding dispositions](architecture/finding-dispositions.md) to see which replies and fix verdicts clear a finding.
+- Read [Publishing reviews](architecture/publishing-reviews.md) for SQLite records, GitHub posting and retries, and what happens when you post a saved result.
 
 ## Decisions
 

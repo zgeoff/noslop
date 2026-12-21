@@ -3,9 +3,8 @@
 noslop ships no rule set, so the taste lenses report only what your rules file says. You write the
 rules as Markdown, point the `rules` key of `review.json` at the file, and check the result with
 `noslop config`. To share one set of rules across several repos, keep it in a config repo that each
-repo extends. [Your own rules](../architecture/config/your-own-rules.md) covers how a review reads
-the rules and cites them, and [the reviewer config](../architecture/config/review-config.md) covers
-how the files of an `extends` chain merge.
+repo extends. Read [Review trust](../architecture/review-trust.md) to see how noslop loads policy
+and checks rule citations.
 
 ## Write a rules file
 

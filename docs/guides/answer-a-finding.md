@@ -5,8 +5,8 @@ answer a finding with a reply whose first line is a disposition: a kind, then a 
 a colon, a comma or a full stop between them. A `fixed` needs no value: you can leave it bare, name
 the commit, or write any note after it. noslop judges each disposition against its rule, and the
 check passes once every finding holds a valid one. Read
-[the GitHub App](../architecture/output/github-app.md) for those rules and the check, and
-[0009](../decisions/0009-the-merge-loop.md) for why the merge works this way.
+[Finding dispositions](../architecture/finding-dispositions.md) for how noslop checks each reply.
+Read [the merge decision](../decisions/0009-the-merge-loop.md) for why an open finding blocks the check.
 
 ## Write the reply
 
@@ -143,5 +143,5 @@ the check from the findings and their dispositions alone.
 Each check run belongs to one commit. After a push or a rebase, the new head has no `noslop` check
 run until the next review or `noslop check` sets one. That check reads only the findings and their
 dispositions, so it can pass at a commit that no review has read yet. A new finding in that commit
-shows when the next review ends. Read
-[the check run](../architecture/output/github-app.md#the-check-run) for every condition.
+shows when the next review ends. Read what counts as evidence for
+[the GitHub check](../architecture/finding-dispositions.md#confirmations-and-the-check).

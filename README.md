@@ -67,20 +67,20 @@ Never swallow an error in a catch block. Rethrow it, or log it with the input th
 
 ## Features
 
-- **[Code before models](./docs/architecture/review/static-stage.md):** one parse finds what code
-  can decide, and sends each lens only its slice.
-- **[14 lenses, picked by the change](./docs/architecture/review/routing-and-depth.md):**
+- **[Code before models](./docs/architecture/review-scope.md#static-evidence):**
+  one parse finds what code can decide, and sends each lens only its slice.
+- **[14 lenses, picked by the change](./docs/architecture/review-scope.md#static-evidence):**
   correctness runs on every code change, and every other lens waits for its trigger.
-- **[Depth by risk](./docs/architecture/review/routing-and-depth.md#picking-the-depth):** a small
+- **[Depth by risk](./docs/architecture/review-scope.md#static-evidence):** a small
   change gets a light look, and a change to a risk class gets a deep one.
-- **[Quote the rule or drop it](./docs/architecture/config/your-own-rules.md):** a taste finding
-  must quote your rules file, and noslop drops it when the quote isn't there.
-- **[Every finding answered](./docs/architecture/output/github-app.md):** the `noslop` check run
-  passes once no finding is open, so a branch rule can gate the merge on it.
-- **[Read-only](./docs/architecture/review/adapters.md):** noslop never writes to your repo.
+- **[Quote the rule or drop it](./docs/architecture/review-trust.md#access-to-the-proposed-code):**
+  a taste finding must quote your rules file, and noslop drops it when the quote isn't there.
+- **[Every finding answered](./docs/architecture/finding-dispositions.md#confirmations-and-the-check):**
+  the `noslop` check run passes once no finding is open, so a branch rule can gate the merge on it.
+- **[Read-only](./docs/architecture/review-trust.md#access-to-the-proposed-code):**
+  noslop never writes to your repo.
 
 ## Documentation
 
-A repo works with no config. Read the [reviewer config](./docs/architecture/config/review-config.md)
-for `review.json`, and the [docs index](./docs/README.md) for the guides, the architecture and the
-decisions.
+You can review a repo without a config file. Read how noslop [loads review policy](./docs/architecture/review-trust.md#review-policy).
+Find the guides, architecture and decisions in the [docs index](./docs/README.md).
