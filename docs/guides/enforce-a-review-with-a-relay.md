@@ -1,31 +1,41 @@
 # Enforce a review with a relay
 
-Each developer runs the noslop review on their own machine, under their own model seat, and a relay
-that your org writes posts the result on the pull request as your GitHub App. CI then runs
-`noslop check --read-only` with the job's own token. The check reads what the App posted, makes no
-model call and writes nothing to GitHub, and it fails while any finding is open. noslop reviews,
-decides whether a result is valid, and reports which findings are open. Your relay owns the
-transport, the identity and the hosting. Any merge rule beyond open findings, such as a review of
-each head or a cap on reviews, lives in your relay too, under
-[add your own merge rules](#add-your-own-merge-rules).
+Run noslop on each developer's machine and send the result to a relay you host. The relay posts as
+your GitHub App. Require a CI job that reads the App's findings and fails when any are open. If you
+require a review of the current commit, enforce that rule separately.
 
 ```mermaid
 flowchart LR
-  dev[developer machine] -->|noslop review --report webhook| relay[your relay]
-  relay -->|verify, then post as the App| github[GitHub]
-  ci[CI job] -->|noslop check --read-only| github
+    Developer[Developer machine] -->|Review result over HTTPS| Relay[Your relay]
+    Relay -->|Verify and post as the App| GitHub[GitHub pull request]
+    GitHub -->|Read findings and replies| CI[Required CI job]
 ```
 
-You need a GitHub App installed on the repo, as [set up a repo](./set-up-a-repo.md) describes, and a
-place to host the relay. Only the relay holds the App's keys; a developer's machine and the CI job
-never do. Without the App's keys, a review reads the pull request through GitHub's API with the
-developer's `GH_TOKEN`, or `GITHUB_TOKEN` when `GH_TOKEN` is unset. On a public repo, a review with
-neither token reads the pull request anonymously. Your org issues the token: noslop stores none and
-runs no login.
+1. Install a GitHub App on the repository with the permissions to
+   [post pull request reviews](./set-up-a-repo.md#review-pull-requests). Store
+   `NOSLOP_GITHUB_APP_ID`, `NOSLOP_GITHUB_APP_PRIVATE_KEY`, and `NOSLOP_GITHUB_APP_INSTALLATION_ID`
+   only on the relay.
 
-## Send each review to the relay
+   Anyone with the relay secret can ask the relay to publish as your App on the allowed
+   repositories.
+   [Verification checks the result against GitHub](../architecture/review-trust.md#verification-before-posting).
+   You cannot use verification to establish who ran the review or whether the findings are sound.
 
-1. Add the webhook reporter and your App's slug to the repo's `review.json` on the default branch:
+2. Host an HTTPS endpoint that checks a shared secret and accepts results only for repositories you
+   allow. Save the original JSON before posting. Post one result at a time per pull request, even
+   across relay workers. Run this command on the relay with the saved result.
+
+   ```bash
+   noslop post <saved_result.json>
+   ```
+
+   Keep verification enabled. The command checks the head and base branch policy before writing.
+   Either can change between the check and the post. Return a successful HTTP status only after
+   posting succeeds. On GitHub, expect the App's findings, if any, a summary comment, and a `noslop`
+   check run.
+
+3. Add these settings to `review.json` on each branch that pull requests target. Use your App's slug
+   and your relay's URL.
 
    ```json
    {
@@ -40,120 +50,46 @@ runs no login.
    }
    ```
 
-   See [Reporters](../architecture/publishing-reviews.md) for the options. Keep the secret in each
-   developer's environment and out of the config file. The slug is the name in the App's URL,
-   `https://github.com/apps/<app_slug>`. A developer's review trusts only the comments of
-   `<app_slug>[bot]`, so it runs as a delta from the App's last summary, drops a finding answered
-   `not-a-defect`, and confirms a fix. The App's own reviews refuse a slug that names another App.
+   Use the same header and secret on the relay. With the App named in the base branch config, noslop
+   reads that App's earlier review to [choose what to review next](../architecture/review-scope.md).
 
-2. On a developer's machine, set `NOSLOP_RELAY_SECRET` and `GH_TOKEN`, and review the pull request:
+   Use a test pull request. People with access to it can read the App's comments as soon as GitHub
+   accepts them. GitHub keeps those comments if a later write fails.
+
+4. Set `NOSLOP_RELAY_SECRET` on the developer's machine. For a private repository, set `GH_TOKEN`
+   with read access. Run the review from a clone of the repository.
 
    ```bash
    noslop review --pr <number> --report webhook
    ```
 
-   Expect exit code 0 once the relay answers with a success status. Always pass `--pr`: a review
-   without it covers no pull request, so the relay refuses it.
+   Expect exit code 0 after delivery. If delivery fails, check the relay before starting another
+   review. If the relay received the result, fix the posting error and run `noslop post` again with
+   the same saved JSON. noslop skips findings it recognizes and can finish a partial post. If
+   verification rejects the old head or policy, run a fresh review. If a newer review has posted,
+   replaying the old result cannot recover findings missing from the old post. If the relay never
+   received the result, fix the connection or secret and run the review again. See
+   [what a retry can recover](../architecture/publishing-reviews.md#github-posts-and-retries).
 
-## Write the relay
-
-The relay authenticates the request, verifies the result, posts it as the App, and answers 200. The
-example uses `@noslop/cli/verify` and `@noslop/cli/post`, and reads the App's keys,
-`NOSLOP_GITHUB_APP_ID`, `NOSLOP_GITHUB_APP_PRIVATE_KEY` and `NOSLOP_GITHUB_APP_INSTALLATION_ID`,
-from its own environment:
-
-```ts
-import { timingSafeEqual } from 'node:crypto';
-import { sendResult } from '@noslop/cli/post';
-import { verify } from '@noslop/cli/verify';
-
-const secret = Buffer.from(process.env['NOSLOP_RELAY_SECRET'] ?? '');
-
-function isAuthentic(request: Request): boolean {
-  const given = Buffer.from(request.headers.get('x-relay-secret') ?? '');
-
-  return secret.length > 0 && given.length === secret.length && timingSafeEqual(given, secret);
-}
-
-Bun.serve({
-  port: 8080,
-  fetch: async (request) => {
-    if (!isAuthentic(request)) {
-      return new Response('unauthorized', { status: 401 });
-    }
-
-    try {
-      const result = await verify(await request.json(), { env: process.env });
-
-      await sendResult(result, { env: process.env, verify: false });
-    } catch (error) {
-      return new Response(String(error), { status: 422 });
-    }
-
-    return new Response('posted');
-  },
-});
-```
-
-`verify` refuses a result that reviews a commit other than the pull request's head, and a result
-whose config hash differs from the config on the base branch, so a stale review or one under another
-config never posts. See [Verifying a result](../architecture/overview.md) for the check. A relay
-without that code can run the same steps with `noslop verify <file>` and `noslop post <file>`.
-
-Post every result from one relay process, one result at a time. noslop runs the posts for one pull
-request in turn inside a process, and nothing orders posts across processes, so two processes that
-post one review at once can each post the same finding comment.
-
-## Gate the merge in CI
-
-The relay's `post` sets the `noslop` check run when it posts a review, and a required CI job gates
-the merge. The job runs a read-only check with its own `GITHUB_TOKEN`, so CI never holds the App's
-keys. A branch that edits the workflow can read every secret the job holds, and with the App's keys
-it could post a review as the App.
-
-1. Give the job's token read access to the pull request:
-
-   ```yaml
-   permissions:
-     contents: read
-     pull-requests: read
-     issues: read
-   ```
-
-2. Run the check on each pull request, and on each comment on one, so an answer to a finding re-runs
-   it:
+5. Install noslop in a CI job for pull requests. Give the job's token read access to contents, pull
+   requests, and issues. Expose that token to noslop as `GITHUB_TOKEN`. Pass the pull request number
+   and the target repository.
 
    ```bash
    noslop check --read-only --pr <number> --repo <owner/name>
    ```
 
-   Set `GITHUB_TOKEN` in the step's environment to `${{ github.token }}`.
+   The job lists open findings and fails while any are open. Run it again after the relay posts and
+   after replies change. In GitHub Actions, rerun the pull request job if a conversation comment
+   triggers a workflow on the default branch. See
+   [the GitHub Actions comment event](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#issue_comment).
+   If a `fixed` reply stays open, run another review through the relay to
+   [confirm the fix](../architecture/finding-dispositions.md#fix-checks).
 
-3. Make the job required in the branch rules.
+   A passing job can mean that the App has posted no findings yet. The App's own `noslop` check run
+   can still show the outcome from before the latest reply.
 
-The check trusts only the comments of the App in `github.app` in the config on the base branch, so
-it refuses to run while that config sets no `github.app`. The job prints the outcome and each open
-finding, and exits 0 only when the check passes. The check passes when every finding holds a valid
-answer, as [answer a finding](./answer-a-finding.md) describes. The check reads only the findings
-and their answers, so it passes at a head that no review read, after a rebase, and after a review
-call failed. To require a review of each new head commit, add the rule in
-[add your own merge rules](#add-your-own-merge-rules).
-
-Leave the `noslop` check run out of the branch rules. The relay sets it only when it posts, and an
-answer to a finding sets nothing, so the check run shows the state at post time. Require it only
-when your relay also runs `noslop check` with the App's keys on each comment webhook, so the check
-run updates after each answer, as [the check run](../architecture/finding-dispositions.md)
-describes.
-
-## Add your own merge rules
-
-To add a merge rule, have the relay set a commit status of its own, and require that status in the
-branch rules next to the CI job:
-
-- To require a review of each head, have the relay fail its status while the head of its last post
-  differs from the pull request's head.
-- To cap the reviews of a pull request, have the relay count the results it posts, and past the cap
-  refuse each result that holds a finding. Past the cap, a developer runs
-  `noslop review --pr <number> --fixes-only` in place of a review. That run checks each `fixed`
-  answer and raises no new finding, under
-  [the fixes-only run](../architecture/finding-dispositions.md).
+6. Require the CI job in your branch rules after you see it fail on an open finding and pass after a
+   valid answer. If you require a review of each head, require a separate status that your relay
+   sets for the reviewed commit after a successful post. See
+   [why the relay owns extra merge rules](../decisions/0009-the-merge-loop.md).
