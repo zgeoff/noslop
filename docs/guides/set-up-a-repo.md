@@ -82,8 +82,8 @@ see [Add your own rules](./add-your-own-rules.md).
 noslop posts its findings, a summary comment and a `noslop` check run on a pull request as a GitHub
 App that you register. noslop runs no server: your own automation, such as a CI job or a service
 your org runs, runs the CLI with the App's keys on each push and after each reply. See
-[the GitHub App](../architecture/publishing-reviews.md) for what the App posts and when the check
-passes.
+[Publishing reviews](../architecture/publishing-reviews.md) for what the App posts and
+[Finding dispositions](../architecture/finding-dispositions.md) for when the check passes.
 
 1. Register a GitHub App on your account or organization:
    - Leave its webhook off, because noslop acts only when a command runs.

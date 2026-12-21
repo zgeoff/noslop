@@ -3,7 +3,7 @@
 `noslop eval` replays a labelled corpus of past changes through noslop with the config of the repo
 you run it from, and scores each lens against the labels. Run it before and after a change to a
 prompt, the call grouping or a threshold, and compare the two reports. The harness reports counts
-and decides nothing. For how it replays, matches and scores, read the eval harness.
+and decides nothing.
 
 ## Build a corpus
 

@@ -60,10 +60,11 @@ the merge base. For a static finding, noslop reruns the static checks on that ch
 original location to tell whether the same finding still holds.
 
 For a usable named commit, noslop drops whole pieces of evidence to fit the call. Otherwise noslop
-can use the diff for the file with the finding when the full diff exceeds the file limit. If noslop
-cannot fit the required evidence or the call fails, it leaves the fix unjudged. A verdict that the
-finding still holds counts as a report and keeps the finding open despite the `fixed` reply. A later
-lens review may skip the relevant code, so the absence of a report alone cannot confirm a fix.
+can use the diff for the file with the finding when the full diff exceeds the file limit. The fix
+stays unjudged if the head code or fallback diff exceeds the file limit, the required evidence
+cannot fit, or the call fails. A verdict that the finding still holds counts as a report and keeps
+the finding open despite the `fixed` reply. A later lens review may skip the relevant code, so the
+absence of a report alone cannot confirm a fix.
 
 ## Confirmations and the check
 

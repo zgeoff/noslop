@@ -10,9 +10,10 @@ never needs a special case in noslop or in the relay. The relay is the system th
 beside noslop to decide merges, as
 [enforce a review with a relay](../guides/enforce-a-review-with-a-relay.md) describes. noslop
 reviews and reports the state of each finding, and the relay decides the merge.
-[The GitHub App](../architecture/publishing-reviews.md) defines an answer, the summary marker, the
-net-change key and the fix check. [Findings](../architecture/finding-dispositions.md) defines a
-lens, the static stage, the risk class and the severities, from P1, the highest, to P3.
+[Finding dispositions](../architecture/finding-dispositions.md) defines replies, summary markers
+and fix checks. [Review scope](../architecture/review-scope.md) defines the net-change key, lenses,
+the static stage and risk classes. [Severity and verdicts](0004-severity-and-verdicts.md) defines
+P1 through P3.
 
 ## 1. The fix at the head
 
