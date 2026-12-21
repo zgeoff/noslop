@@ -5,7 +5,7 @@ answer a finding with a reply whose first line is a disposition: a kind, then a 
 a colon, a comma or a full stop between them. A `fixed` needs no value: you can leave it bare, name
 the commit, or write any note after it. noslop judges each disposition against its rule, and the
 check passes once every finding holds a valid one. Read
-[Finding dispositions](../architecture/finding-dispositions.md) for those rules and the check, and
+[the GitHub App](../architecture/publishing-reviews.md) for those rules and the check, and
 [0009](../decisions/0009-the-merge-loop.md) for why the merge works this way.
 
 ## Write the reply
