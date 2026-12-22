@@ -22,8 +22,8 @@ async function setupTest() {
   return { directory, writeEmptyDeclarations };
 }
 
-test('it builds a manifest that names the bundle, the subpath exports and no workspace dependency', async () => {
-  const manifest = await readCLIManifest();
+test('it builds a manifest that names the bundle, the subpath exports and no workspace dependency', () => {
+  const manifest = readCLIManifest();
 
   expect(manifest).toMatchObject({
     name: '@noslop/cli',
@@ -42,11 +42,11 @@ test('it builds a manifest that names the bundle, the subpath exports and no wor
     files: ['*.js', '*.d.ts'],
   });
 
-  expect(manifest.engines.bun).toMatch(/^\d+\.\d+\.\d+$/u);
+  expect(manifest.engines).toStrictEqual({ bun: '1.4.5' });
 });
 
-test('it pins the native parser at its catalog version and takes zod as a peer from a fixed floor', async () => {
-  const manifest = await readCLIManifest();
+test('it pins the native parser at its catalog version and takes zod as a peer from a fixed floor', () => {
+  const manifest = readCLIManifest();
 
   expect({
     dependencies: manifest.dependencies,
