@@ -5,6 +5,7 @@ import type { Runner } from '@noslop/runner';
 import type { ReviewFiles } from '../types';
 import { NO_HOOK_FLAGS } from './constants';
 import { removeAgentConfig } from './remove-agent-config';
+import { removeReviewWorktree } from './remove-review-worktree';
 
 export interface ReviewWorktreeOptions {
   runner: Runner;
@@ -29,14 +30,20 @@ export async function createReviewWorktree(options: ReviewWorktreeOptions): Prom
     throw new Error(`git worktree add failed: ${result.stderr.trim()}`);
   }
 
-  await removeSecretFiles(options);
+  try {
+    await removeSecretFiles(options);
 
-  await removeAgentConfig({
-    runner: options.runner,
-    files: options.files,
-    worktree: options.worktree,
-    paths: options.agentConfigPaths,
-  });
+    await removeAgentConfig({
+      runner: options.runner,
+      files: options.files,
+      worktree: options.worktree,
+      paths: options.agentConfigPaths,
+    });
+  } catch (error) {
+    await removeReviewWorktree(options);
+
+    throw error;
+  }
 }
 
 async function removeSecretFiles(options: ReviewWorktreeOptions): Promise<void> {

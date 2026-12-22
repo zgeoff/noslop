@@ -217,9 +217,9 @@ async function runPasses(ctx: PassContext): Promise<Passes> {
     logger: ctx.options.logger,
   };
 
-  try {
-    await createReviewWorktree(worktree);
+  await createReviewWorktree(worktree);
 
+  try {
     const batches = ctx.route.calls.length === 0 ? [] : [await runBatch(ctx, ctx.route.calls)];
 
     return await runFindingPasses(ctx, batches, isDesignDue);
