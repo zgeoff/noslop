@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { setImmediate } from 'node:timers/promises';
 import { runConcurrently } from './run-concurrently';
 
 test('it returns the results in the order of the items when later tasks end first', async () => {
@@ -83,10 +84,17 @@ test('it starts no task after one rejects, and rejects once the running tasks se
     settled.push(item);
   });
 
+  // one turn of the event loop runs every queued continuation, so a rejection that does not wait for
+  // the running task has reached the caller by now
+  await setImmediate();
+
+  const statusWhileBlocked = Bun.peek.status(run);
+
   gate.resolve(null);
 
   await expect(run).rejects.toThrowWithMessage(Error, 'the first task failed');
 
+  expect(statusWhileBlocked).toBe('pending');
   expect(started).toStrictEqual([1, 2]);
   expect(settled).toStrictEqual([2]);
 });
