@@ -1,45 +1,21 @@
-import { expect, mock, onTestFinished, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadConfig } from '@noslop/config';
 import { buildMockReviewResult } from '@noslop/contract/test-utils/build-mock-review-result';
 import { createFileSystem } from '@noslop/filesystem';
-import { buildStubAppKey } from '@noslop/github/test-utils/build-stub-app-key';
-import { githubCollections } from '@noslop/github/test-utils/github-collections';
-import { watchGitHubRequests } from '@noslop/github/test-utils/watch-github-requests';
+import { github } from '@noslop/github/test-utils/github-network';
+import { seedStubApp } from '@noslop/github/test-utils/seed-stub-app';
+import { seedStubPull } from '@noslop/github/test-utils/seed-stub-pull';
 import { readRunFolderPrefix } from '@zgeoff/testing/fs';
 import { verify } from './verify';
 
 test('it reads the pull request as the App whose keys the environment holds', async () => {
-  const seen = mock<(request: string) => void>();
-
-  watchGitHubRequests((request) => {
-    seen(
-      `${request.method} ${new URL(request.url).pathname} ${request.headers.get('authorization')}`,
-    );
-  });
-
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedStubPull({
     number: 9,
-    headSha: 'c'.repeat(40),
-  });
-
-  await githubCollections.branches.create({
-    owner: 'example',
-    repo: 'app',
-    name: 'main',
-    sha: 'a'.repeat(40),
-  });
-
-  await githubCollections.files.create({
-    owner: 'example',
-    repo: 'app',
-    ref: 'a'.repeat(40),
-    path: 'review.json',
-    content: '{}\n',
+    baseFiles: { 'review.json': '{}\n' },
+    commits: [{ sha: 'b'.repeat(40) }, { sha: 'c'.repeat(40) }],
   });
 
   const result = buildMockReviewResult({
@@ -49,7 +25,7 @@ test('it reads the pull request as the App whose keys the environment holds', as
 
   const env = {
     NOSLOP_GITHUB_APP_ID: '1',
-    NOSLOP_GITHUB_APP_PRIVATE_KEY: buildStubAppKey(),
+    NOSLOP_GITHUB_APP_PRIVATE_KEY: seedStubApp().privateKey,
     NOSLOP_GITHUB_APP_INSTALLATION_ID: '7',
   };
 
@@ -58,7 +34,11 @@ test('it reads the pull request as the App whose keys the environment holds', as
     /^the result does not verify: it reviews bbbbbbbbbbbb, but the head of the pull request is cccccccccccc; /u,
   );
 
-  expect(seen).toHaveBeenCalledWith('GET /repos/example/app/pulls/9 token ghs_stand_in');
+  const seen = github.requests.map(
+    (request) => `${request.method} ${request.path} ${request.headers['authorization']}`,
+  );
+
+  expect(seen).toContain('GET /repos/example/app/pulls/9 token ghs_stand_in');
 });
 
 test('it verifies a result when the base config names the App of the keys', async () => {
@@ -73,26 +53,9 @@ test('it verifies a result when the base config names the App of the keys', asyn
     readLocalFile: createFileSystem().readText,
   });
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedStubPull({
     number: 9,
-    headSha: 'b'.repeat(40),
-  });
-
-  await githubCollections.branches.create({
-    owner: 'example',
-    repo: 'app',
-    name: 'main',
-    sha: 'a'.repeat(40),
-  });
-
-  await githubCollections.files.create({
-    owner: 'example',
-    repo: 'app',
-    ref: 'a'.repeat(40),
-    path: 'review.json',
-    content: '{ "github": { "app": "noslop-review" } }\n',
+    baseFiles: { 'review.json': '{ "github": { "app": "noslop-review" } }\n' },
   });
 
   const result = buildMockReviewResult({
@@ -103,7 +66,7 @@ test('it verifies a result when the base config names the App of the keys', asyn
 
   const env = {
     NOSLOP_GITHUB_APP_ID: '1',
-    NOSLOP_GITHUB_APP_PRIVATE_KEY: buildStubAppKey(),
+    NOSLOP_GITHUB_APP_PRIVATE_KEY: seedStubApp().privateKey,
     NOSLOP_GITHUB_APP_INSTALLATION_ID: '7',
   };
 
@@ -113,26 +76,9 @@ test('it verifies a result when the base config names the App of the keys', asyn
 });
 
 test('it refuses a result when the base config names another App than the App of the keys', async () => {
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedStubPull({
     number: 9,
-    headSha: 'b'.repeat(40),
-  });
-
-  await githubCollections.branches.create({
-    owner: 'example',
-    repo: 'app',
-    name: 'main',
-    sha: 'a'.repeat(40),
-  });
-
-  await githubCollections.files.create({
-    owner: 'example',
-    repo: 'app',
-    ref: 'a'.repeat(40),
-    path: 'review.json',
-    content: '{ "github": { "app": "example-reviewer" } }\n',
+    baseFiles: { 'review.json': '{ "github": { "app": "example-reviewer" } }\n' },
   });
 
   const result = buildMockReviewResult({
@@ -142,7 +88,7 @@ test('it refuses a result when the base config names another App than the App of
 
   const env = {
     NOSLOP_GITHUB_APP_ID: '1',
-    NOSLOP_GITHUB_APP_PRIVATE_KEY: buildStubAppKey(),
+    NOSLOP_GITHUB_APP_PRIVATE_KEY: seedStubApp().privateKey,
     NOSLOP_GITHUB_APP_INSTALLATION_ID: '7',
   };
 

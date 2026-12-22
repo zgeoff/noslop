@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test';
-import { buildStubAppKey } from '../test-utils/build-stub-app-key';
-import { STUB_APP_LOGIN } from '../test-utils/github-handlers';
+import { STUB_APP_LOGIN, seedStubApp } from '../test-utils/seed-stub-app';
 import { buildTrustedConnection } from './build-trusted-connection';
 import { createGitHubConnection } from './create-github-connection';
 
@@ -31,7 +30,7 @@ test('it trusts no comment on a token connection when the config names no App', 
 test("it keeps the App's own login when the slug names the App of the keys", async () => {
   const connection = await createGitHubConnection({
     appID: 1,
-    privateKey: buildStubAppKey(),
+    privateKey: seedStubApp().privateKey,
     installationID: 7,
   });
 
@@ -43,7 +42,7 @@ test("it keeps the App's own login when the slug names the App of the keys", asy
 test('it refuses a slug that names another App than the App of the keys', async () => {
   const connection = await createGitHubConnection({
     appID: 1,
-    privateKey: buildStubAppKey(),
+    privateKey: seedStubApp().privateKey,
     installationID: 7,
   });
 

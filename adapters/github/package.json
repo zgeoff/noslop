@@ -19,12 +19,9 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@faker-js/faker": "catalog:",
     "@logtape/logtape": "catalog:",
-    "@msw/data": "catalog:",
     "@mswjs/interceptors": "catalog:",
     "@noslop/runner": "workspace:*",
-    "@octokit/types": "catalog:",
     "@zgeoff/testing": "catalog:",
     "msw": "catalog:"
   }

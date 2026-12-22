@@ -1,7 +1,7 @@
 # 0016: The stack
 
 - Date: 2026-10-17
-- Updated: 2026-11-17
+- Updated: 2026-12-23
 - Decided by: the owner
 - Status: decided
 
@@ -11,18 +11,18 @@ noslop runs on Bun and uses `bun test`, MSW, and Faker for tests. Use ts-pattern
 variants unless there is a concrete reason to use `switch`. Reserve Kysely and `bun:sqlite` for the
 findings store.
 
-| Use                       | Choice                                                |
-| ------------------------- | ----------------------------------------------------- |
-| CLI                       | Gunshi                                                |
-| Schemas and validation    | Zod                                                   |
-| Branching on variants     | ts-pattern                                            |
-| Logging                   | LogTape                                               |
-| TypeScript parsing        | oxc-parser                                            |
-| Findings store            | Kysely on `bun:sqlite`                                |
-| GitHub API                | `@octokit/app`, `@octokit/core`, and `@octokit/types` |
-| GitHub API in tests       | MSW with `@msw/data` and `@mswjs/interceptors`        |
-| Launching other CLIs      | One injected runner using Bun's process API           |
-| Package type declarations | tsdown on TypeScript 7                                |
+| Use                       | Choice                                               |
+| ------------------------- | ---------------------------------------------------- |
+| CLI                       | Gunshi                                               |
+| Schemas and validation    | Zod                                                  |
+| Branching on variants     | ts-pattern                                           |
+| Logging                   | LogTape                                              |
+| TypeScript parsing        | oxc-parser                                           |
+| Findings store            | Kysely on `bun:sqlite`                               |
+| GitHub API                | `@octokit/app` and `@octokit/core`                   |
+| GitHub API in tests       | MSW with the fake GitHub of `@zgeoff/testing/github` |
+| Launching other CLIs      | One injected runner using Bun's process API          |
+| Package type declarations | tsdown on TypeScript 7                               |
 
 ## Why
 

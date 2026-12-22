@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { createGitHubConnection } from '../connection/create-github-connection';
-import { githubCollections } from '../test-utils/github-collections';
+import { github } from '../test-utils/github-network';
 import { createGitHubFileReader } from './create-github-file-reader';
 
 function setupTest() {
@@ -12,12 +12,12 @@ function setupTest() {
 test('it reads a config file from a repo at its ref', async () => {
   const ctx = setupTest();
 
-  await githubCollections.files.create({
-    owner: 'example',
-    repo: 'noslop-config',
-    ref: 'v2',
-    path: 'review.json',
-    content: '{ "adapter": "claude" }\n',
+  github.repos.seed({ fullName: 'example/noslop-config' });
+
+  github.branches.seed({
+    repo: 'example/noslop-config',
+    name: 'v2',
+    files: { 'review.json': '{ "adapter": "claude" }\n' },
   });
 
   const read = await ctx.read({
@@ -48,20 +48,12 @@ test('it reads a file that does not exist as missing', async () => {
 test('it reads a file under a symlinked folder from the folder the link names', async () => {
   const ctx = setupTest();
 
-  await githubCollections.files.create({
-    owner: 'example',
-    repo: 'app',
-    ref: 'main',
-    path: '.agents/skills/style/SKILL.md',
-    content: 'Name each total for what it sums.\n',
-  });
-
-  await githubCollections.files.create({
-    owner: 'example',
-    repo: 'app',
-    ref: 'main',
-    path: '.claude/skills',
-    target: '../.agents/skills',
+  github.repos.seed({
+    fullName: 'example/app',
+    files: {
+      '.agents/skills/style/SKILL.md': 'Name each total for what it sums.\n',
+      '.claude/skills': { symlink: '../.agents/skills' },
+    },
   });
 
   const read = await ctx.read({
@@ -78,28 +70,13 @@ test('it reads a file under a symlinked folder from the folder the link names', 
 test('it reads a file through a symlinked folder whose target runs through another', async () => {
   const ctx = setupTest();
 
-  await githubCollections.files.create({
-    owner: 'example',
-    repo: 'app',
-    ref: 'main',
-    path: 'vendor/skills/style/SKILL.md',
-    content: 'Name each total for what it sums.\n',
-  });
-
-  await githubCollections.files.create({
-    owner: 'example',
-    repo: 'app',
-    ref: 'main',
-    path: 'shared',
-    target: 'vendor',
-  });
-
-  await githubCollections.files.create({
-    owner: 'example',
-    repo: 'app',
-    ref: 'main',
-    path: 'skills',
-    target: 'shared/skills',
+  github.repos.seed({
+    fullName: 'example/app',
+    files: {
+      'vendor/skills/style/SKILL.md': 'Name each total for what it sums.\n',
+      shared: { symlink: 'vendor' },
+      skills: { symlink: 'shared/skills' },
+    },
   });
 
   const read = await ctx.read({
@@ -116,12 +93,9 @@ test('it reads a file through a symlinked folder whose target runs through anoth
 test('it reads a folder as missing', async () => {
   const ctx = setupTest();
 
-  await githubCollections.files.create({
-    owner: 'example',
-    repo: 'app',
-    ref: 'main',
-    path: 'skills/style/SKILL.md',
-    content: 'Name each total for what it sums.\n',
+  github.repos.seed({
+    fullName: 'example/app',
+    files: { 'skills/style/SKILL.md': 'Name each total for what it sums.\n' },
   });
 
   const read = await ctx.read({
@@ -138,12 +112,9 @@ test('it reads a folder as missing', async () => {
 test('it reads a file that a folder of the repo does not hold as missing', async () => {
   const ctx = setupTest();
 
-  await githubCollections.files.create({
-    owner: 'example',
-    repo: 'app',
-    ref: 'main',
-    path: 'skills/style/SKILL.md',
-    content: 'Name each total for what it sums.\n',
+  github.repos.seed({
+    fullName: 'example/app',
+    files: { 'skills/style/SKILL.md': 'Name each total for what it sums.\n' },
   });
 
   const read = await ctx.read({
@@ -160,28 +131,28 @@ test('it reads a file that a folder of the repo does not hold as missing', async
 test.each([
   {
     case: 'a symlinked folder whose target leaves the repo',
-    links: { skills: '../../outside' },
+    links: { skills: { symlink: '../../outside' } },
     path: 'skills/style/SKILL.md',
     link: 'skills',
     target: '../../outside',
   },
   {
     case: 'a symlinked folder whose target is an absolute path',
-    links: { skills: '/etc' },
+    links: { skills: { symlink: '/etc' } },
     path: 'skills/style/SKILL.md',
     link: 'skills',
     target: '/etc',
   },
   {
     case: 'a symlink whose target leaves the repo',
-    links: { 'review.json': '../shared/review.json' },
+    links: { 'review.json': { symlink: '../shared/review.json' } },
     path: 'review.json',
     link: 'review.json',
     target: '../shared/review.json',
   },
   {
     case: 'a symlinked folder whose target runs through a link that leaves the repo',
-    links: { skills: 'shared/skills', shared: '../vendor' },
+    links: { skills: { symlink: 'shared/skills' }, shared: { symlink: '../vendor' } },
     path: 'skills/style/SKILL.md',
     link: 'shared',
     target: '../vendor',
@@ -189,15 +160,7 @@ test.each([
 ])('it reads a file through $case as the link that leaves', async (row) => {
   const ctx = setupTest();
 
-  for (const [path, target] of Object.entries(row.links)) {
-    await githubCollections.files.create({
-      owner: 'example',
-      repo: 'app',
-      ref: 'main',
-      path,
-      target,
-    });
-  }
+  github.repos.seed({ fullName: 'example/app', files: row.links });
 
   const read = await ctx.read({
     kind: 'github',
@@ -213,20 +176,9 @@ test.each([
 test('it throws on a symlink cycle', async () => {
   const ctx = setupTest();
 
-  await githubCollections.files.create({
-    owner: 'example',
-    repo: 'app',
-    ref: 'main',
-    path: 'one',
-    target: 'two',
-  });
-
-  await githubCollections.files.create({
-    owner: 'example',
-    repo: 'app',
-    ref: 'main',
-    path: 'two',
-    target: 'one',
+  github.repos.seed({
+    fullName: 'example/app',
+    files: { one: { symlink: 'two' }, two: { symlink: 'one' } },
   });
 
   await expect(

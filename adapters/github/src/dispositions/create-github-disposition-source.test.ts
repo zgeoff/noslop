@@ -1,13 +1,13 @@
 import { expect, test } from 'bun:test';
 import { getLogger } from '@logtape/logtape';
 import { createGitHubConnection } from '../connection/create-github-connection';
-import { buildStubAppKey } from '../test-utils/build-stub-app-key';
-import { githubCollections } from '../test-utils/github-collections';
-import { STUB_APP_LOGIN } from '../test-utils/github-handlers';
+import { github } from '../test-utils/github-network';
+import { STUB_APP_LOGIN, seedStubApp } from '../test-utils/seed-stub-app';
+import { seedStubPull } from '../test-utils/seed-stub-pull';
 import { createGitHubDispositionSource } from './create-github-disposition-source';
 
 function setupTest() {
-  const privateKey = buildStubAppKey();
+  const privateKey = seedStubApp().privateKey;
 
   const source = createGitHubDispositionSource({
     loadConnection: () => createGitHubConnection({ appID: 1, privateKey, installationID: 7 }),
@@ -19,42 +19,34 @@ function setupTest() {
 test('it reads the typed replies of each finding thread and whether their author owns the repo', async () => {
   const ctx = setupTest();
 
-  await githubCollections.pullRequests.create({ owner: 'example', repo: 'app', number: 5 });
+  seedStubPull({ number: 5 });
 
-  await githubCollections.collaborators.create({
-    owner: 'example',
-    repo: 'app',
-    login: 'lead',
-    permission: 'admin',
-  });
+  github.collaborators.seed({ repo: 'example/app', login: 'lead', permission: 'admin' });
 
-  const root = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const root = github.reviewComments.seed({
+    repo: 'example/app',
     number: 5,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    path: 'src/a.ts',
+    author: STUB_APP_LOGIN,
     body: '**P2 · CONFIRMED** Await the write\n<!-- noslop:finding {"id":"1111111111111111","title":"Await the write","path":"src/a.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":true} -->',
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 5,
-    authorLogin: 'dev',
-    inReplyToID: root.id,
+    author: 'dev',
+    inReplyTo: root.id,
     body: 'Looking at it.',
-    createdAt: '2026-10-17T10:00:00.000Z',
+    createdAt: '2026-10-17T10:00:00Z',
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 5,
-    authorLogin: 'lead',
-    inReplyToID: root.id,
+    author: 'lead',
+    inReplyTo: root.id,
     body: 'accepted-risk one tenant per deploy',
-    createdAt: '2026-10-17T11:00:00.000Z',
+    createdAt: '2026-10-17T11:00:00Z',
   });
 
   const dispositions = await ctx.source.readDispositions(
@@ -74,7 +66,7 @@ test('it reads the typed replies of each finding thread and whether their author
       author: 'lead',
       authorIsOwner: true,
       source: 'github',
-      at: '2026-10-17T11:00:00.000Z',
+      at: '2026-10-17T11:00:00Z',
     },
   ]);
 });
@@ -82,22 +74,21 @@ test('it reads the typed replies of each finding thread and whether their author
 test('it ignores a marker that a person pasted into their own comment', async () => {
   const ctx = setupTest();
 
-  await githubCollections.pullRequests.create({ owner: 'example', repo: 'app', number: 5 });
+  seedStubPull({ number: 5 });
 
-  const root = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const root = github.reviewComments.seed({
+    repo: 'example/app',
     number: 5,
-    authorLogin: 'dev',
+    path: 'src/a.ts',
+    author: 'dev',
     body: '<!-- noslop:finding {"id":"1111111111111111","title":"Await the write","path":"src/a.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":true} -->',
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 5,
-    authorLogin: 'dev',
-    inReplyToID: root.id,
+    author: 'dev',
+    inReplyTo: root.id,
     body: 'not-a-defect it is fine',
   });
 
@@ -116,25 +107,23 @@ test('it ignores a marker that a person pasted into their own comment', async ()
 test('it records each answer of a reply that answers the findings of a folded comment one line each', async () => {
   const ctx = setupTest();
 
-  await githubCollections.pullRequests.create({ owner: 'example', repo: 'app', number: 5 });
+  seedStubPull({ number: 5 });
 
-  const root = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const root = github.reviewComments.seed({
+    repo: 'example/app',
     number: 5,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    path: 'src/a.ts',
+    author: STUB_APP_LOGIN,
     body: '**P2 · Correctness** · Await the write\n<!-- noslop:finding {"id":"1111111111111111","title":"Await the write","path":"src/a.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":true,"folded":[{"id":"2222222222222222","title":"Await the write","path":"src/b.ts","startLine":4,"line":4,"riskClass":null,"writtenByChange":true,"body":"The write runs unawaited.","fix":null},{"id":"3333333333333333","title":"Await the write","path":"src/c.ts","startLine":9,"line":9,"riskClass":null,"writtenByChange":true,"body":"The write runs unawaited.","fix":null}]} -->',
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 5,
-    authorLogin: 'dev',
-    inReplyToID: root.id,
+    author: 'dev',
+    inReplyTo: root.id,
     body: '1111111111111111 fixed 1a2b3c4\n2222222222222222 not-a-defect the caller awaits it\n3333333333333333 fixed 1a2b3c4\n\nThe caller in src/b.ts awaits the returned promise.',
-    createdAt: '2026-10-17T10:00:00.000Z',
+    createdAt: '2026-10-17T10:00:00Z',
   });
 
   const dispositions = await ctx.source.readDispositions(
@@ -154,7 +143,7 @@ test('it records each answer of a reply that answers the findings of a folded co
       author: 'dev',
       authorIsOwner: false,
       source: 'github',
-      at: '2026-10-17T10:00:00.000Z',
+      at: '2026-10-17T10:00:00Z',
     },
     {
       findingID: '2222222222222222',
@@ -163,7 +152,7 @@ test('it records each answer of a reply that answers the findings of a folded co
       author: 'dev',
       authorIsOwner: false,
       source: 'github',
-      at: '2026-10-17T10:00:00.000Z',
+      at: '2026-10-17T10:00:00Z',
     },
     {
       findingID: '3333333333333333',
@@ -172,7 +161,7 @@ test('it records each answer of a reply that answers the findings of a folded co
       author: 'dev',
       authorIsOwner: false,
       source: 'github',
-      at: '2026-10-17T10:00:00.000Z',
+      at: '2026-10-17T10:00:00Z',
     },
   ]);
 });
@@ -180,25 +169,23 @@ test('it records each answer of a reply that answers the findings of a folded co
 test('it records a one-answer reply to a folded comment on each finding it holds', async () => {
   const ctx = setupTest();
 
-  await githubCollections.pullRequests.create({ owner: 'example', repo: 'app', number: 5 });
+  seedStubPull({ number: 5 });
 
-  const root = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const root = github.reviewComments.seed({
+    repo: 'example/app',
     number: 5,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    path: 'src/a.ts',
+    author: STUB_APP_LOGIN,
     body: '**P2 · Correctness** · Await the write\n<!-- noslop:finding {"id":"1111111111111111","title":"Await the write","path":"src/a.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":true,"folded":[{"id":"2222222222222222","title":"Await the write","path":"src/b.ts","startLine":4,"line":4,"riskClass":null,"writtenByChange":true,"body":"The write runs unawaited.","fix":null}]} -->',
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 5,
-    authorLogin: 'dev',
-    inReplyToID: root.id,
+    author: 'dev',
+    inReplyTo: root.id,
     body: 'fixed 1a2b3c4',
-    createdAt: '2026-10-17T10:00:00.000Z',
+    createdAt: '2026-10-17T10:00:00Z',
   });
 
   const dispositions = await ctx.source.readDispositions(
@@ -218,7 +205,7 @@ test('it records a one-answer reply to a folded comment on each finding it holds
       author: 'dev',
       authorIsOwner: false,
       source: 'github',
-      at: '2026-10-17T10:00:00.000Z',
+      at: '2026-10-17T10:00:00Z',
     },
     {
       findingID: '2222222222222222',
@@ -227,7 +214,7 @@ test('it records a one-answer reply to a folded comment on each finding it holds
       author: 'dev',
       authorIsOwner: false,
       source: 'github',
-      at: '2026-10-17T10:00:00.000Z',
+      at: '2026-10-17T10:00:00Z',
     },
   ]);
 });
@@ -235,24 +222,21 @@ test('it records a one-answer reply to a folded comment on each finding it holds
 test('it records each answer of an issue comment that answers the findings of a folded issue comment one line each', async () => {
   const ctx = setupTest();
 
-  await githubCollections.pullRequests.create({ owner: 'example', repo: 'app', number: 5 });
+  seedStubPull({ number: 5 });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 5,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: '**P2 · Correctness** · Await the write\n<!-- noslop:finding {"id":"1111111111111111","title":"Await the write","path":"src/a.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":true,"folded":[{"id":"2222222222222222","title":"Await the write","path":"src/b.ts","startLine":4,"line":4,"riskClass":null,"writtenByChange":true,"body":"The write runs unawaited.","fix":null}]} -->',
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 5,
-    authorLogin: 'dev',
+    author: 'dev',
     body: '1111111111111111 fixed 1a2b3c4\n2222222222222222 not-a-defect the caller awaits it',
-    createdAt: '2026-10-17T10:00:00.000Z',
+    createdAt: '2026-10-17T10:00:00Z',
   });
 
   const dispositions = await ctx.source.readDispositions(
@@ -272,7 +256,7 @@ test('it records each answer of an issue comment that answers the findings of a 
       author: 'dev',
       authorIsOwner: false,
       source: 'github',
-      at: '2026-10-17T10:00:00.000Z',
+      at: '2026-10-17T10:00:00Z',
     },
     {
       findingID: '2222222222222222',
@@ -281,7 +265,7 @@ test('it records each answer of an issue comment that answers the findings of a 
       author: 'dev',
       authorIsOwner: false,
       source: 'github',
-      at: '2026-10-17T10:00:00.000Z',
+      at: '2026-10-17T10:00:00Z',
     },
   ]);
 });
@@ -289,25 +273,23 @@ test('it records each answer of an issue comment that answers the findings of a 
 test('it records no answer from a reply to a folded comment whose last line holds an id with no disposition', async () => {
   const ctx = setupTest();
 
-  await githubCollections.pullRequests.create({ owner: 'example', repo: 'app', number: 5 });
+  seedStubPull({ number: 5 });
 
-  const root = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const root = github.reviewComments.seed({
+    repo: 'example/app',
     number: 5,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    path: 'src/a.ts',
+    author: STUB_APP_LOGIN,
     body: '**P2 · Correctness** · Await the write\n<!-- noslop:finding {"id":"1111111111111111","title":"Await the write","path":"src/a.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":true,"folded":[{"id":"2222222222222222","title":"Await the write","path":"src/b.ts","startLine":4,"line":4,"riskClass":null,"writtenByChange":true,"body":"The write runs unawaited.","fix":null}]} -->',
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 5,
-    authorLogin: 'dev',
-    inReplyToID: root.id,
+    author: 'dev',
+    inReplyTo: root.id,
     body: '1111111111111111 not-a-defect the caller awaits it\n2222222222222222',
-    createdAt: '2026-10-17T10:00:00.000Z',
+    createdAt: '2026-10-17T10:00:00Z',
   });
 
   const dispositions = await ctx.source.readDispositions(
@@ -325,24 +307,21 @@ test('it records no answer from a reply to a folded comment whose last line hold
 test('it records no answer from an issue comment on a folded issue comment whose last line holds an id with no disposition', async () => {
   const ctx = setupTest();
 
-  await githubCollections.pullRequests.create({ owner: 'example', repo: 'app', number: 5 });
+  seedStubPull({ number: 5 });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 5,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: '**P2 · Correctness** · Await the write\n<!-- noslop:finding {"id":"1111111111111111","title":"Await the write","path":"src/a.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":true,"folded":[{"id":"2222222222222222","title":"Await the write","path":"src/b.ts","startLine":4,"line":4,"riskClass":null,"writtenByChange":true,"body":"The write runs unawaited.","fix":null}]} -->',
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 5,
-    authorLogin: 'dev',
+    author: 'dev',
     body: '1111111111111111 not-a-defect the caller awaits it\n2222222222222222',
-    createdAt: '2026-10-17T10:00:00.000Z',
+    createdAt: '2026-10-17T10:00:00Z',
   });
 
   const dispositions = await ctx.source.readDispositions(
@@ -360,24 +339,21 @@ test('it records no answer from an issue comment on a folded issue comment whose
 test('it records an issue comment that names one id on each finding of the folded issue comment that holds it', async () => {
   const ctx = setupTest();
 
-  await githubCollections.pullRequests.create({ owner: 'example', repo: 'app', number: 5 });
+  seedStubPull({ number: 5 });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 5,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: '**P2 · Correctness** · Await the write\n<!-- noslop:finding {"id":"1111111111111111","title":"Await the write","path":"src/a.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":true,"folded":[{"id":"2222222222222222","title":"Await the write","path":"src/b.ts","startLine":4,"line":4,"riskClass":null,"writtenByChange":true,"body":"The write runs unawaited.","fix":null}]} -->',
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 5,
-    authorLogin: 'dev',
+    author: 'dev',
     body: '2222222222222222 not-a-defect the caller awaits it',
-    createdAt: '2026-10-17T10:00:00.000Z',
+    createdAt: '2026-10-17T10:00:00Z',
   });
 
   const dispositions = await ctx.source.readDispositions(
@@ -397,7 +373,7 @@ test('it records an issue comment that names one id on each finding of the folde
       author: 'dev',
       authorIsOwner: false,
       source: 'github',
-      at: '2026-10-17T10:00:00.000Z',
+      at: '2026-10-17T10:00:00Z',
     },
     {
       findingID: '2222222222222222',
@@ -406,7 +382,7 @@ test('it records an issue comment that names one id on each finding of the folde
       author: 'dev',
       authorIsOwner: false,
       source: 'github',
-      at: '2026-10-17T10:00:00.000Z',
+      at: '2026-10-17T10:00:00Z',
     },
   ]);
 });

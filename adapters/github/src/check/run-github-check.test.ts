@@ -1,16 +1,15 @@
 import { expect, test } from 'bun:test';
 import { HttpResponse, http } from 'msw';
 import { createGitHubConnection } from '../connection/create-github-connection';
-import { buildStubAppKey } from '../test-utils/build-stub-app-key';
-import { githubCollections } from '../test-utils/github-collections';
-import { GITHUB_API_URL, STUB_APP_LOGIN } from '../test-utils/github-handlers';
-import { githubNetwork } from '../test-utils/github-network';
+import { GITHUB_API_URL, github, githubNetwork } from '../test-utils/github-network';
+import { STUB_APP_LOGIN, seedStubApp } from '../test-utils/seed-stub-app';
+import { seedStubPull } from '../test-utils/seed-stub-pull';
 import { runGitHubCheck } from './run-github-check';
 
 async function setupTest() {
   const connection = await createGitHubConnection({
     appID: 1,
-    privateKey: buildStubAppKey(),
+    privateKey: seedStubApp().privateKey,
     installationID: 7,
   });
 
@@ -27,24 +26,23 @@ async function setupTest() {
 test('it keeps an accepted-risk answer from an account that is not a GitHub user open', async () => {
   const ctx = await setupTest();
 
-  await githubCollections.pullRequests.create({ owner: 'example', repo: 'app', number: 5 });
+  seedStubPull({ number: 5 });
 
-  const root = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.users.seed({ login: 'helper-bot', type: 'Bot' });
+
+  const root = github.reviewComments.seed({
+    repo: 'example/app',
     number: 5,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    path: 'src/a.ts',
+    author: STUB_APP_LOGIN,
     body: '<!-- noslop:finding {"id":"1111111111111111","title":"Await the write","path":"src/a.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":false} -->',
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 5,
-    authorLogin: 'helper-bot',
-    authorType: 'Bot',
-    inReplyToID: root.id,
+    author: 'helper-bot',
+    inReplyTo: root.id,
     body: 'accepted-risk one tenant per deploy',
   });
 
@@ -73,23 +71,21 @@ test('it keeps an accepted-risk answer from an account that is not a GitHub user
 test('it keeps a finding deferred to a deleted issue open', async () => {
   const ctx = await setupTest();
 
-  await githubCollections.pullRequests.create({ owner: 'example', repo: 'app', number: 5 });
+  seedStubPull({ number: 5 });
 
-  const root = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const root = github.reviewComments.seed({
+    repo: 'example/app',
     number: 5,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    path: 'src/a.ts',
+    author: STUB_APP_LOGIN,
     body: '<!-- noslop:finding {"id":"1111111111111111","title":"Await the write","path":"src/a.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":false} -->',
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 5,
-    authorLogin: 'dev',
-    inReplyToID: root.id,
+    author: 'dev',
+    inReplyTo: root.id,
     body: 'deferred #12',
   });
 
@@ -125,23 +121,21 @@ test.each([
   async (reference) => {
     const ctx = await setupTest();
 
-    await githubCollections.pullRequests.create({ owner: 'example', repo: 'app', number: 5 });
+    seedStubPull({ number: 5 });
 
-    const root = await githubCollections.reviewComments.create({
-      owner: 'example',
-      repo: 'app',
+    const root = github.reviewComments.seed({
+      repo: 'example/app',
       number: 5,
-      authorLogin: STUB_APP_LOGIN,
-      authorType: 'Bot',
+      path: 'src/a.ts',
+      author: STUB_APP_LOGIN,
       body: '<!-- noslop:finding {"id":"1111111111111111","title":"Await the write","path":"src/a.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":false} -->',
     });
 
-    await githubCollections.reviewComments.create({
-      owner: 'example',
-      repo: 'app',
+    github.reviewComments.seed({
+      repo: 'example/app',
       number: 5,
-      authorLogin: 'dev',
-      inReplyToID: root.id,
+      author: 'dev',
+      inReplyTo: root.id,
       body: `deferred ${reference}`,
     });
 
@@ -171,24 +165,24 @@ test.each([
 test('it takes a deferral to an issue with the same number in another repo', async () => {
   const ctx = await setupTest();
 
-  await githubCollections.pullRequests.create({ owner: 'example', repo: 'app', number: 5 });
-  await githubCollections.issues.create({ owner: 'example', repo: 'docs', number: 5 });
+  seedStubPull({ number: 5 });
 
-  const root = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.repos.seed({ fullName: 'example/docs' });
+  github.issues.seed({ repo: 'example/docs', number: 5 });
+
+  const root = github.reviewComments.seed({
+    repo: 'example/app',
     number: 5,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    path: 'src/a.ts',
+    author: STUB_APP_LOGIN,
     body: '<!-- noslop:finding {"id":"1111111111111111","title":"Await the write","path":"src/a.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":false} -->',
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 5,
-    authorLogin: 'dev',
-    inReplyToID: root.id,
+    author: 'dev',
+    inReplyTo: root.id,
     body: 'deferred example/docs#5',
   });
 

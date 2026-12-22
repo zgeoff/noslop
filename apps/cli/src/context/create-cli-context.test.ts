@@ -6,8 +6,9 @@ import { join } from 'node:path';
 import { getLogger } from '@logtape/logtape';
 import { buildMockFinding } from '@noslop/contract/test-utils/build-mock-finding';
 import { buildMockReviewResult } from '@noslop/contract/test-utils/build-mock-review-result';
-import { buildStubAppKey } from '@noslop/github/test-utils/build-stub-app-key';
-import { githubCollections } from '@noslop/github/test-utils/github-collections';
+import { github } from '@noslop/github/test-utils/github-network';
+import { seedStubApp } from '@noslop/github/test-utils/seed-stub-app';
+import { seedStubPull } from '@noslop/github/test-utils/seed-stub-pull';
 import { loadStore, runStoreQuery } from '@noslop/sqlite';
 import { readRunFolderPrefix } from '@zgeoff/testing/fs';
 import { createCLIContext } from './create-cli-context';
@@ -20,18 +21,18 @@ async function setupTest() {
   const context = createCLIContext({
     XDG_DATA_HOME: directory,
     NOSLOP_GITHUB_APP_ID: '1',
-    NOSLOP_GITHUB_APP_PRIVATE_KEY: buildStubAppKey(),
+    NOSLOP_GITHUB_APP_PRIVATE_KEY: seedStubApp().privateKey,
     NOSLOP_GITHUB_APP_INSTALLATION_ID: '7',
   });
 
   const storePath = join(context.dataDir, 'store.sqlite');
   const sqlite = context.createReporter('sqlite', storePath);
-  const github = context.createReporter('github', storePath);
+  const reporter = context.createReporter('github', storePath);
 
   assert.ok(sqlite, 'the CLI context builds a sqlite reporter');
-  assert.ok(github, 'the CLI context builds a github reporter');
+  assert.ok(reporter, 'the CLI context builds a github reporter');
 
-  return { storePath, sqlite, github, logger: getLogger(['test']) };
+  return { storePath, sqlite, github: reporter, logger: getLogger(['test']) };
 }
 
 test('it keeps the store under the home folder when XDG_DATA_HOME is empty', () => {
@@ -52,19 +53,12 @@ test('it puts the store and the cache under the XDG folders the environment sets
 test('it writes the answers a github review reads to the store of a run that lists sqlite', async () => {
   const ctx = await setupTest();
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedStubPull({
     number: 5,
-    headSha: 'c'.repeat(40),
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 5,
-    path: 'src/a.ts',
-    lines: [1],
+    commits: [
+      { sha: 'b'.repeat(40), files: { 'src/a.ts': 'export const a = 1;\n' } },
+      { sha: 'c'.repeat(40) },
+    ],
   });
 
   const first = buildMockReviewResult({
@@ -85,16 +79,15 @@ test('it writes the answers a github review reads to the store of a run that lis
   await ctx.sqlite.report(first, { logger: ctx.logger, options: {} });
   await ctx.github.report(first, { logger: ctx.logger, options: {} });
 
-  const [thread] = githubCollections.reviewComments.all();
+  const [thread] = github.reviewComments.list();
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 5,
+    author: 'dev',
+    inReplyTo: thread?.id ?? null,
     body: 'not-a-defect the loop already stops at the end',
-    authorLogin: 'dev',
-    inReplyToID: thread?.id ?? null,
-    createdAt: '2026-03-02T10:00:00.000Z',
+    createdAt: '2026-03-02T10:00:00Z',
   });
 
   await ctx.github.report(
