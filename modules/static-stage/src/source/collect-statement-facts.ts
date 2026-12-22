@@ -153,7 +153,7 @@ function collectGuard(node: ASTNode, ancestors: readonly ASTNode[], ctx: Analyze
       part: 'allow-deny-check',
       detail: `denies when ${getNodeText(test, ctx, 80)}`,
       body: ctx.parsed.text.slice(node.start, node.end),
-      subject: `${getOwnerPath(ancestors, ctx)}\n${ctx.parsed.text.slice(test.start, test.end)}`,
+      subject: `guard\n${getOwnerPath(ancestors, ctx)}\n${ctx.parsed.text.slice(test.start, test.end)}`,
     });
   }
 }

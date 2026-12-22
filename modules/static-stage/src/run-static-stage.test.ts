@@ -4793,8 +4793,8 @@ test('it names each test that asserts nothing by its suite and its whole title',
   const result = await ctx.runHeadStage(repo.path, '');
 
   expect(result.findings.map((finding) => finding.identity)).toStrictEqual([
-    'unasserted-test\nsum\nit adds 2 numbers',
-    'unasserted-test\ncount\nit adds 3 numbers',
+    'unasserted-test\n["sum"]\nit adds 2 numbers',
+    'unasserted-test\n["count"]\nit adds 3 numbers',
   ]);
 });
 
@@ -4803,6 +4803,16 @@ test.each([
     'an access check by its whole condition',
     'src/notes.ts',
     'export function readNote(code: string) {\n  if (code === "A  B") throw new Error("forbidden");\n  if (code === "A B") throw new Error("forbidden");\n}\n',
+  ],
+  [
+    'a guard apart from the function it calls',
+    'src/notes.ts',
+    'if (canRead) {\n  throw new Error("forbidden");\n}\nfunction canRead() {\n  return true;\n}\n',
+  ],
+  [
+    'a nested test apart from one whose title joins the same names',
+    'src/notes.test.ts',
+    "interface Note {\n  title: string;\n}\ndescribe('read', () => {\n  test('notes', () => {\n    expectTypeOf<Note>().toHaveProperty('key');\n    expect(1).toBe(1);\n  });\n});\ntest('read.notes', () => {\n  expectTypeOf<Note>().toHaveProperty('key');\n  expect(2).toBe(2);\n});\n",
   ],
   [
     'a schema bound by its value',
