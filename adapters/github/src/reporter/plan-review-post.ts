@@ -32,15 +32,13 @@ export function planReviewPost(prior: PostPrior, result: ReviewResult): PostPlan
   };
 }
 
-// The summary names another head than the current one after a force-push back to an earlier commit, and
-// after a fixes-only run that judged nothing.
+// After a force-push back to an earlier commit, a review that started first can be the one that read
+// the current head, so the head decides before the start time does.
 function isSuperseded(prior: PostPrior, result: ReviewResult): boolean {
-  const isBackAtHead =
-    result.head === prior.currentHead &&
-    prior.summary !== null &&
-    prior.summary.head !== prior.currentHead;
+  const isCurrent = result.head === prior.currentHead;
+  const isSummaryCurrent = prior.summary?.head === prior.currentHead;
 
-  return !isBackAtHead && isEarlier(result, prior.summary);
+  return isCurrent === isSummaryCurrent ? isEarlier(result, prior.summary) : isSummaryCurrent;
 }
 
 function isEarlier(result: ReviewResult, summary: SummaryMarker | null): boolean {

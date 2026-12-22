@@ -41,15 +41,15 @@ dispositions are warnings because the check uses GitHub state directly.
 The GitHub reporter requires a pull request and posts as the App whose comments noslop recognizes.
 It uses readable markers from that App to identify posted findings, including findings sharing a
 comment. It reads the summary and counts the findings listed there as filed to issues. The reporter
-writes posted run IDs and the latest start time of a posted run into the summary.
+writes posted run IDs and the posting run's start time into the summary.
 
 The reporter serializes posts with the same owner, repo, and pull request number within one process,
 so a queued post reads what the prior attempt left behind even if that attempt failed. When the
 latest run retries, the reporter can finish missing writes without listing the run twice or
 reposting findings it can already see. A run listed before the latest leaves the findings and
-summary untouched. An unlisted run does the same if the summary records a start time and the run
-started earlier, unless the run reviewed the current head and the summary names another head. A
-force-push back to an earlier commit can cause this.
+summary untouched. If either the summary or an unlisted run names the current head and the other
+does not, the one that does wins. Otherwise, an unlisted run leaves them untouched if the summary
+records a start time and the run started earlier.
 
 The reporter writes the summary only after writing the findings. Even an older retry can refresh the
 check using GitHub state and the head read for that check. If the pull request's base branch differs

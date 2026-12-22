@@ -314,3 +314,34 @@ test('it writes an unlisted review that started before the summary when only it 
     carried: [],
   });
 });
+
+test('it leaves the summary of the current head to it when a review of another head started later', () => {
+  const plan = planReviewPost(
+    {
+      summary: {
+        head: 'b'.repeat(40),
+        reported: [],
+        failedCalls: 0,
+        confirmed: [],
+        reviewIDs: ['review-b'],
+        startedAt: '2026-10-17T10:00:00.000Z',
+      },
+      posted: new Set(),
+      recorded: [],
+      unreadable: 0,
+      currentHead: 'b'.repeat(40),
+    },
+    buildMockReviewResult({
+      reviewID: 'review-d',
+      head: 'd'.repeat(40),
+      startedAt: '2026-10-17T10:05:00.000Z',
+    }),
+  );
+
+  expect(plan).toStrictEqual({
+    writesSummary: false,
+    reviewIDs: ['review-b'],
+    inline: [],
+    carried: [],
+  });
+});
