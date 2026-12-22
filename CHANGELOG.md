@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.39](https://github.com/zgeoff/noslop/compare/@noslop/cli@0.4.38...@noslop/cli@0.4.39) (2026-12-22)
+
+### Bug Fixes
+
+- **findings:** stop one answer hiding another static finding
+  ([#544](https://github.com/zgeoff/noslop/issues/544))
+  ([8e5b33a](https://github.com/zgeoff/noslop/commit/8e5b33aba3280a20d1162bbc5a5ec78c1a2b7a2e))
+
 ## [0.4.38](https://github.com/zgeoff/noslop/compare/@noslop/cli@0.4.37...@noslop/cli@0.4.38) (2026-12-22)
 
 ### Bug Fixes
