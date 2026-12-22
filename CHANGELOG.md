@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.36](https://github.com/zgeoff/noslop/compare/@noslop/cli@0.4.35...@noslop/cli@0.4.36) (2026-12-22)
+
+### Bug Fixes
+
+- **codex:** ignore the reviewed head's own agent config
+  ([#541](https://github.com/zgeoff/noslop/issues/541))
+  ([beed9cb](https://github.com/zgeoff/noslop/commit/beed9cbd92abc721f882679ce515da1beded12fa))
+
 ## [0.4.35](https://github.com/zgeoff/noslop/compare/@noslop/cli@0.4.34...@noslop/cli@0.4.35) (2026-12-22)
 
 ### Bug Fixes
