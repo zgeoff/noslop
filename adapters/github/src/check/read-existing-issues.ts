@@ -24,11 +24,7 @@ export async function readExistingIssues(
       continue;
     }
 
-    if (isPullRequest(issue, pr)) {
-      continue;
-    }
-
-    const found = await probeIssue(client, issue);
+    const found = await probeIssue(client, issue, pr);
 
     if (found) {
       existing.add(value);
@@ -72,24 +68,21 @@ function isIssueKey(value: string, issueKeys: readonly string[]): boolean {
   return issueKeys.some((pattern) => new RegExp(pattern, 'u').test(token));
 }
 
-// GitHub's issues endpoint answers for a pull request too, and matches owner and repo names in any case
-function isPullRequest(issue: IssueRef, pr: PullRequestRef): boolean {
-  return (
-    issue.number === pr.number &&
-    issue.owner.toLowerCase() === pr.owner.toLowerCase() &&
-    issue.repo.toLowerCase() === pr.repo.toLowerCase()
-  );
-}
-
-async function probeIssue(client: GitHubClient, issue: IssueRef): Promise<boolean> {
+async function probeIssue(
+  client: GitHubClient,
+  issue: IssueRef,
+  pr: PullRequestRef,
+): Promise<boolean> {
   try {
-    await client.request('GET /repos/{owner}/{repo}/issues/{issue_number}', {
+    const response = await client.request('GET /repos/{owner}/{repo}/issues/{issue_number}', {
       owner: issue.owner,
       repo: issue.repo,
       issue_number: issue.number,
     });
 
-    return true;
+    // the endpoint serves a pull request too, and follows a renamed repo, so the names in the answer
+    // can differ from the pull request's own
+    return response.data.pull_request === undefined || response.data.number !== pr.number;
   } catch (error) {
     if (isMissing(error)) {
       return false;

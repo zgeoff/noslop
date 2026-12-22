@@ -6,7 +6,7 @@ import type { SummaryMarker } from '../markers/summary-marker';
 import { buildReviewedChange } from './build-reviewed-change';
 import { readReviewedKey } from './read-reviewed-key';
 
-interface SummaryChange {
+export interface SummaryChange {
   head: string;
   key?: NetChangeKey;
   failedCalls: number;

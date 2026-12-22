@@ -56,9 +56,18 @@ test('it keeps an accepted-risk answer from an account that is not a GitHub user
 
   const outcome = await ctx.runCheck();
 
-  expect(outcome.open.map((finding) => finding.reason)).toStrictEqual([
-    'only a repo admin gives accepted-risk',
-  ]);
+  expect(outcome).toStrictEqual({
+    conclusion: 'failure',
+    title: '1 findings are open.',
+    summary: `1 findings are open.\n- \`1111111111111111\` Await the write: only a repo admin gives accepted-risk`,
+    open: [
+      {
+        id: '1111111111111111',
+        title: 'Await the write',
+        reason: 'only a repo admin gives accepted-risk',
+      },
+    ],
+  });
 });
 
 test('it keeps a finding deferred to a deleted issue open', async () => {
@@ -92,51 +101,72 @@ test('it keeps a finding deferred to a deleted issue open', async () => {
 
   const outcome = await ctx.runCheck();
 
-  expect(outcome.open.map((finding) => finding.reason)).toStrictEqual([
-    'the issue #12 does not exist or is this pull request',
-  ]);
+  expect(outcome).toStrictEqual({
+    conclusion: 'failure',
+    title: '1 findings are open.',
+    summary: `1 findings are open.\n- \`1111111111111111\` Await the write: the issue #12 does not exist or is this pull request`,
+    open: [
+      {
+        id: '1111111111111111',
+        title: 'Await the write',
+        reason: 'the issue #12 does not exist or is this pull request',
+      },
+    ],
+  });
 });
 
 test.each([
   ['#5'],
   ['example/app#5'],
-  ['Example/App#5'],
+  ['example/old-app#5'],
   ['https://github.com/example/app/issues/5'],
-])('it keeps a finding deferred to its own pull request as %s open', async (reference) => {
-  const ctx = await setupTest();
+])(
+  'it keeps a finding deferred to its own pull request as %s open, under a former repo name too',
+  async (reference) => {
+    const ctx = await setupTest();
 
-  await githubCollections.pullRequests.create({ owner: 'example', repo: 'app', number: 5 });
+    await githubCollections.pullRequests.create({ owner: 'example', repo: 'app', number: 5 });
 
-  const root = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
-    number: 5,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
-    body: '<!-- noslop:finding {"id":"1111111111111111","title":"Await the write","path":"src/a.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":false} -->',
-  });
+    const root = await githubCollections.reviewComments.create({
+      owner: 'example',
+      repo: 'app',
+      number: 5,
+      authorLogin: STUB_APP_LOGIN,
+      authorType: 'Bot',
+      body: '<!-- noslop:finding {"id":"1111111111111111","title":"Await the write","path":"src/a.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":false} -->',
+    });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
-    number: 5,
-    authorLogin: 'dev',
-    inReplyToID: root.id,
-    body: `deferred ${reference}`,
-  });
+    await githubCollections.reviewComments.create({
+      owner: 'example',
+      repo: 'app',
+      number: 5,
+      authorLogin: 'dev',
+      inReplyToID: root.id,
+      body: `deferred ${reference}`,
+    });
 
-  githubNetwork.use(
-    http.get(`${GITHUB_API_URL}/repos/:owner/:repo/issues/5`, () =>
-      HttpResponse.json({ number: 5, title: 'feat: add it', pull_request: {} }),
-    ),
-  );
+    githubNetwork.use(
+      http.get(`${GITHUB_API_URL}/repos/:owner/:repo/issues/5`, () =>
+        HttpResponse.json({ number: 5, title: 'feat: add it', pull_request: {} }),
+      ),
+    );
 
-  const outcome = await ctx.runCheck();
+    const outcome = await ctx.runCheck();
 
-  expect(outcome.open.map((finding) => finding.reason)).toStrictEqual([
-    `the issue ${reference} does not exist or is this pull request`,
-  ]);
-});
+    expect(outcome).toStrictEqual({
+      conclusion: 'failure',
+      title: '1 findings are open.',
+      summary: `1 findings are open.\n- \`1111111111111111\` Await the write: the issue ${reference} does not exist or is this pull request`,
+      open: [
+        {
+          id: '1111111111111111',
+          title: 'Await the write',
+          reason: `the issue ${reference} does not exist or is this pull request`,
+        },
+      ],
+    });
+  },
+);
 
 test('it takes a deferral to an issue with the same number in another repo', async () => {
   const ctx = await setupTest();
@@ -164,5 +194,10 @@ test('it takes a deferral to an issue with the same number in another repo', asy
 
   const outcome = await ctx.runCheck();
 
-  expect(outcome.conclusion).toBe('success');
+  expect(outcome).toStrictEqual({
+    conclusion: 'success',
+    title: 'No open finding (1)',
+    summary: '',
+    open: [],
+  });
 });

@@ -27,6 +27,7 @@ import { buildFixConfirmations } from './build-fix-confirmations';
 import type { FindingCommentChange } from './collect-thread-resolutions';
 import { findLensHead } from './find-lens-head';
 import { planReviewPost } from './plan-review-post';
+import type { SummaryChange } from './read-summary-change';
 import { readSummaryChange } from './read-summary-change';
 import type { PacedWrite } from './types';
 import type { FindingThreadUpdate } from './update-finding-threads';
@@ -219,7 +220,7 @@ async function runReviewPost(
 
   const marker = {
     head: reviewed.head,
-    ...buildRunFields(result, before.summary?.marker ?? null, reviewed.key),
+    ...buildRunFields(result, before.summary?.marker ?? null, reviewed),
     reviewIDs: plan.reviewIDs,
     reported,
     failedCalls: reviewed.failedCalls,
@@ -518,7 +519,7 @@ interface RunFields {
 function buildRunFields(
   result: ReviewResult,
   previous: SummaryMarker | null,
-  key: NetChangeKey | undefined,
+  reviewed: SummaryChange,
 ): RunFields {
   const lensHead = findLensHead(previous);
 
@@ -534,16 +535,16 @@ function buildRunFields(
     }
 
     // a marker with neither a lens head nor a checked list reads as a lens review of its own head
-    return key === undefined
+    return reviewed.key === undefined
       ? { checked: [], ...carried }
-      : { lensHead: result.head, lensKey: key };
+      : { lensHead: result.head, lensKey: reviewed.key };
   }
 
   const fixed = (result.fixChecks ?? []).filter((check) => check.fixed);
 
   return {
     checked: fixed.map((check) => check.findingID),
-    ...(lensHead === null ? {} : { lensHead }),
+    ...(lensHead === null || reviewed.isBaseMoved ? {} : { lensHead }),
     ...carried,
   };
 }

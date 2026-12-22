@@ -2900,6 +2900,7 @@ test('it keeps the key of the last lens review when a fixes-only run moves the k
     owner: 'example',
     repo: 'app',
     number: 5,
+    baseSha: 'b'.repeat(40),
     headSha: 'c'.repeat(40),
   });
 
@@ -5123,11 +5124,15 @@ test('it records no lens review, and warns, when the base branch changed between
 
   const marker = state.summary?.marker;
 
-  expect([marker?.head, marker?.lensKey, marker?.key]).toStrictEqual([
-    'c'.repeat(40),
-    undefined,
-    undefined,
-  ]);
+  expect(marker).toStrictEqual({
+    head: 'c'.repeat(40),
+    checked: [],
+    reviewIDs: ['review-1'],
+    reported: [],
+    failedCalls: 0,
+    confirmed: [],
+    startedAt: '2026-10-17T10:00:00.000Z',
+  });
 
   expect(findLensHead(marker ?? null)).toBeNull();
 
@@ -5180,10 +5185,78 @@ test('it keeps the key of the last lens review and drops its head when the base 
 
   const marker = state.summary?.marker ?? null;
 
-  expect([marker?.lensKey, findLensHead(marker)]).toStrictEqual([
-    { files: { 'src/a.ts': '1111111111111111' } },
-    null,
-  ]);
+  expect(marker).toStrictEqual({
+    head: 'c'.repeat(40),
+    checked: [],
+    lensKey: { files: { 'src/a.ts': '1111111111111111' } },
+    reviewIDs: ['review-0', 'review-1'],
+    reported: [],
+    failedCalls: 0,
+    confirmed: [],
+    startedAt: '2026-10-17T10:00:00.000Z',
+  });
+
+  expect(findLensHead(marker)).toBeNull();
+});
+
+test('it keeps the key of the last lens review and drops its head when the base branch changed during a fixes-only run', async () => {
+  const ctx = setupTest();
+
+  await githubCollections.pullRequests.create({
+    owner: 'example',
+    repo: 'app',
+    number: 5,
+    baseSha: 'a'.repeat(40),
+    headSha: 'c'.repeat(40),
+  });
+
+  await githubCollections.issueComments.create({
+    owner: 'example',
+    repo: 'app',
+    number: 5,
+    authorLogin: STUB_APP_LOGIN,
+    authorType: 'Bot',
+    body: `<!-- noslop:summary {"head":"${'c'.repeat(40)}","reported":[],"failedCalls":0,"lensHead":"${'c'.repeat(40)}","lensKey":{"head":"${'c'.repeat(40)}"},"reviewIDs":["review-0"]} -->`,
+  });
+
+  await ctx.reporter.report(
+    buildMockReviewResult({
+      pullRequest: { owner: 'example', repo: 'app', number: 5 },
+      base: 'b'.repeat(40),
+      head: 'c'.repeat(40),
+      findings: [],
+      fixesOnly: true,
+      fixChecks: [{ findingID: '2222222222222222', fixed: true, reason: 'the write is awaited' }],
+    }),
+    { logger: ctx.logger, options: {} },
+  );
+
+  const connection = await createGitHubConnection({
+    appID: 1,
+    privateKey: buildStubAppKey(),
+    installationID: 7,
+  });
+
+  const state = await readPullRequestState(connection, {
+    owner: 'example',
+    repo: 'app',
+    number: 5,
+  });
+
+  const marker = state.summary?.marker ?? null;
+
+  expect(marker).toStrictEqual({
+    head: 'c'.repeat(40),
+    checked: ['2222222222222222'],
+    lensKey: { head: 'c'.repeat(40) },
+    reviewIDs: ['review-0', 'review-1'],
+    reported: [],
+    failedCalls: 0,
+    confirmed: [],
+    startedAt: '2026-10-17T10:00:00.000Z',
+  });
+
+  expect(findLensHead(marker)).toBeNull();
 });
 
 test('it posts the summary and the check beside an answer from an account that is not a GitHub user', async () => {
