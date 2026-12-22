@@ -2542,6 +2542,11 @@ test.each<[string, Record<string, string | null>, string]>([
     { 'vendor/shared.ts': null, 'vendor/moved.ts': 'export const shared = 1;\n' },
     'vendor/moved.ts',
   ],
+  [
+    'moves out',
+    { 'vendor/shared.ts': null, 'src/shared.ts': 'export const shared = 1;\n' },
+    'src/shared.ts',
+  ],
 ])('it posts the edit of a pull request that %s a synced copy', async (_, files, path) => {
   const ctx = await setupTest();
 
@@ -2598,3 +2603,56 @@ test.each<[string, SpecialChange | null, string[]]>([
     );
   },
 );
+
+test('it reviews the lone move of a file into the synced folder as an edit to a synced copy', async () => {
+  const ctx = await setupTest();
+
+  const repo = await createFixtureRepo([
+    { message: 'base', files: { 'src/shared.ts': 'export const shared = 1;\n' } },
+    {
+      message: 'head',
+      files: { 'src/shared.ts': null, 'vendor/shared.ts': 'export const shared = 1;\n' },
+    },
+  ]);
+
+  const run = await ctx.runStaticReview({
+    repoDir: repo.path,
+    base: repo.commits[0] ?? '',
+    head: repo.commits[1] ?? '',
+    config: { ...BUILT_IN_DEFAULTS, synced: ['vendor/**'] },
+  });
+
+  expect([run.result.special, run.result.findings.map((finding) => finding.title)]).toStrictEqual([
+    null,
+    ['Edit to the synced copy shared.ts'],
+  ]);
+});
+
+test('it reports a missing version bump on a push after the one that moved the package', async () => {
+  const ctx = await setupTest();
+
+  const manifest = '{\n  "name": "kit",\n  "version": "1.0.0"\n}\n';
+
+  const repo = await createFixtureRepo([
+    {
+      message: 'base',
+      files: { 'old/package.json': manifest, 'kit/src/a.ts': 'export const a = 1;\n' },
+    },
+    { message: 'Move', files: { 'old/package.json': null, 'kit/package.json': manifest } },
+    { message: 'Raise a', files: { 'kit/src/a.ts': 'export const a = 2;\n' } },
+  ]);
+
+  const run = await ctx.runStaticReview({
+    repoDir: repo.path,
+    base: repo.commits[0] ?? '',
+    head: repo.commits[2] ?? '',
+    mergeBase: repo.commits[0] ?? '',
+    paths: ['kit/src/a.ts'],
+    isIncremental: true,
+    config: { ...BUILT_IN_DEFAULTS, versionBump: ['kit/src/**'] },
+  });
+
+  expect(run.result.findings.map((finding) => finding.title)).toStrictEqual([
+    'kit changes with no version bump',
+  ]);
+});

@@ -3,28 +3,19 @@ import { findField } from './find-field';
 
 const ANONYMOUS_FUNCTION = '<anonymous>';
 
+// callers use the name of the member or variable that holds a function, never the function's own
 export function getFunctionName(node: ASTNode, parent: ASTNode | null): string {
-  const id = findField(node, 'id');
-
-  if (typeof id?.['name'] === 'string') {
-    return id['name'];
-  }
-
-  if (parent === null) {
-    return ANONYMOUS_FUNCTION;
-  }
-
   const key =
-    parent.type === 'VariableDeclarator' ? findField(parent, 'id') : findField(parent, 'key');
+    parent?.type === 'VariableDeclarator' ? findField(parent, 'id') : findMemberKey(parent);
+
+  const name = key?.['name'] ?? key?.['value'] ?? findField(node, 'id')?.['name'];
+
+  return typeof name === 'string' ? name : ANONYMOUS_FUNCTION;
+}
+
+function findMemberKey(parent: ASTNode | null): ASTNode | null {
+  const key = parent === null ? null : findField(parent, 'key');
 
   // the name in a computed key is a variable that holds the member's name
-  if (typeof key?.['name'] === 'string' && parent['computed'] !== true) {
-    return key['name'];
-  }
-
-  if (typeof key?.['value'] === 'string') {
-    return key['value'];
-  }
-
-  return ANONYMOUS_FUNCTION;
+  return parent?.['computed'] === true && key?.type !== 'Literal' ? null : key;
 }

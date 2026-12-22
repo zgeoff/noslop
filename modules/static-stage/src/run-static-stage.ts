@@ -131,7 +131,7 @@ export async function runStaticStage(options: RunStaticStageOptions): Promise<St
     }
   }
 
-  const versionsBefore = await readVersionsBefore(options, manifestPaths);
+  const versionsBefore = await readVersionsBefore(options, manifests);
 
   const functionSlices = buildFunctionSlices(changed);
   const fileSlices = buildFileSlices(changed, headPaths, options.config);
@@ -189,7 +189,10 @@ export async function runStaticStage(options: RunStaticStageOptions): Promise<St
 
   const isSync =
     change.files.length > 0 &&
-    [...changedPaths, ...earlierPaths].every((path) => isGlobMatch(path, options.config.synced));
+    [
+      ...change.files.flatMap((file) => [file.path, file.oldPath ?? file.path]),
+      ...earlierPaths,
+    ].every((path) => isGlobMatch(path, options.config.synced));
 
   const all = [...changed, ...context];
 
@@ -355,7 +358,7 @@ function buildContextFile(path: string, config: ReviewConfig): ChangedFile {
 // the latest push, so the manifest is read there even when this run's files leave it out.
 async function readVersionsBefore(
   options: RunStaticStageOptions,
-  manifestPaths: readonly string[],
+  manifests: readonly PackageManifest[],
 ): Promise<Map<string, string | null>> {
   const change = options.change;
 
@@ -363,21 +366,29 @@ async function readVersionsBefore(
     return new Map();
   }
 
-  const oldPaths = new Map(change.files.map((file) => [file.path, file.oldPath]));
-  const pathsBefore = new Map(manifestPaths.map((path) => [path, oldPaths.get(path) ?? path]));
+  const paths = [
+    ...manifests.map((manifest) => manifest.path),
+    ...change.files.map((file) => file.oldPath ?? file.path),
+    ...(change.pullRequestPaths ?? []),
+  ].filter((path) => basename(path) === 'package.json');
 
   const texts = await readFilesAtCommit(
     options.runner,
     options.repoDir,
     change.mergeBase ?? change.base,
-    [...new Set(pathsBefore.values())],
+    [...new Set(paths)],
   );
 
-  return new Map(
-    [...pathsBefore].flatMap(([path, pathBefore]) => {
-      const manifest = parsePackageManifest(pathBefore, texts.get(pathBefore) ?? '');
+  const before = [...texts].flatMap(([path, text]) => parsePackageManifest(path, text) ?? []);
 
-      return manifest === null ? [] : [[path, manifest.version]];
+  return new Map(
+    manifests.flatMap((manifest) => {
+      // a package that the pull request moves keeps its name
+      const earlier =
+        before.find((item) => item.path === manifest.path) ??
+        before.find((item) => item.name !== null && item.name === manifest.name);
+
+      return earlier === undefined ? [] : [[manifest.path, earlier.version]];
     }),
   );
 }

@@ -10,6 +10,8 @@ test.each([
   ['Raises the value, and also edits ', '.'],
   ['Adds a regression test (', ').'],
   ['Adds   and ', '.'],
+  ['We added a table-driven regression test, ', '.'],
+  ['Remove the legacy parser and add ', '.'],
   ['', ' was updated with a new case.'],
   ['', ' and   were rewritten.'],
 ])('#isEditClaimed accepts "%s<test>%s"', (before, after) => {
@@ -19,6 +21,9 @@ test.each([
 test.each([
   ['Ran ', ' to check the change.'],
   ['No changes to ', ' were needed.'],
+  ['No tests were added in ', '.'],
+  ['Ran newly added cases in ', '.'],
+  ['Updated the parser, tests: ', ' is green.'],
   ['The change passes ', '.'],
   ['Updated the parser, verified with ', '.'],
   ['Updated the parser to pass ', '.'],
@@ -37,6 +42,7 @@ test.each([
   ['A follow-up will add ', true],
   ['This does not add ', true],
   ['Removes the need for ', true],
+  ['Remove the legacy parser and add ', false],
 ])('#isAbsenceStated reads "%s<test>" as %p', (before, expected) => {
   expect(isAbsenceStated({ before, after: '.' })).toBe(expected);
 });

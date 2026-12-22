@@ -1,5 +1,6 @@
 import type { AnalyzeContext } from './analyze-context';
 import type { ASTNode } from './ast-node';
+import { collectReferencedNames } from './collect-referenced-names';
 import { findField } from './find-field';
 import { getFields } from './get-fields';
 
@@ -34,7 +35,8 @@ export function collectExportFacts(node: ASTNode, ctx: AnalyzeContext): void {
   const isReexport = findField(node, 'source') !== null;
 
   for (const specifier of getFields(node, 'specifiers')) {
-    const name = findField(specifier, 'exported')?.['name'];
+    const exported = findField(specifier, 'exported');
+    const name = exported?.['name'] ?? exported?.['value'];
 
     if (typeof name !== 'string') {
       continue;
@@ -64,9 +66,7 @@ function pushNamedExport(
   statement: ASTNode,
   ctx: AnalyzeContext,
 ): void {
-  const localName = local?.type === 'Identifier' ? local['name'] : null;
-
-  if (typeof localName === 'string') {
+  for (const localName of collectReferencedNames(local)) {
     for (const declared of ctx.declarations.get(localName) ?? []) {
       pushExport(name, declared, ctx);
     }

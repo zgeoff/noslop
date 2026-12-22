@@ -1,4 +1,5 @@
 import type { ASTNode } from './ast-node';
+import { collectReferencedNames } from './collect-referenced-names';
 import { findField } from './find-field';
 import { getFields } from './get-fields';
 
@@ -50,10 +51,7 @@ function collectDeclarations(statement: ASTNode): ASTNode[] {
 
 function collectExportedNames(statement: ASTNode): string[] {
   if (statement.type === 'ExportDefaultDeclaration') {
-    const declaration = findField(statement, 'declaration');
-    const name = declaration?.type === 'Identifier' ? declaration['name'] : null;
-
-    return typeof name === 'string' ? [name] : [];
+    return collectReferencedNames(findField(statement, 'declaration'));
   }
 
   if (statement.type !== 'ExportNamedDeclaration' || findField(statement, 'source') !== null) {

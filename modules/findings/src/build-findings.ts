@@ -127,7 +127,7 @@ function buildFinding(
 // stands for the file
 function isInHunks(file: ChangedFile, startLine: number, endLine: number): boolean {
   if (file.hunks.length === 0) {
-    return startLine === 1;
+    return startLine === 1 && endLine === 1;
   }
 
   return file.hunks.some((hunk) => {

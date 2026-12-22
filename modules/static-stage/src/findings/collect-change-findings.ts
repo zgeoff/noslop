@@ -130,22 +130,29 @@ function collectSyncedEdits(inputs: ChangeFindingInputs): StaticFinding[] {
     return [];
   }
 
-  return inputs.files
-    .filter(
-      (entry) =>
-        !entry.isContext &&
-        isGlobMatch(entry.file.path, inputs.config.synced) &&
-        !isWorkflowPinOnly(entry, inputs.baseTexts.get(entry.file.path) ?? null),
-    )
-    .map((entry) =>
+  return inputs.files.flatMap((entry) => {
+    const synced = [entry.file.path, entry.file.oldPath ?? entry.file.path].find((path) =>
+      isGlobMatch(path, inputs.config.synced),
+    );
+
+    if (
+      entry.isContext ||
+      synced === undefined ||
+      isWorkflowPinOnly(entry, inputs.baseTexts.get(entry.file.path) ?? null)
+    ) {
+      return [];
+    }
+
+    return [
       buildStaticFinding({
-        title: `Edit to the synced copy ${basename(entry.file.path)}`,
-        body: `${entry.file.path} is a synced copy, so the next sync from its source overwrites this edit.`,
+        title: `Edit to the synced copy ${basename(synced)}`,
+        body: `${synced} is a synced copy, so the next sync from its source overwrites this edit.`,
         anchor: findFirstChange(entry),
         criterion: 'intent-mismatch',
         fix: 'Make the change in the source repo, and let the sync bring it here.',
       }),
-    );
+    ];
+  });
 }
 
 function isWorkflowPinOnly(entry: AnalyzedFile, baseText: string | null): boolean {

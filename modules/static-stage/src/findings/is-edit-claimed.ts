@@ -11,15 +11,16 @@ const NOUN_OR_VERB = String.raw`(?:edits?|updates?|changes?|write)\b(?!\s*:)`;
 
 const EDIT_VERB = new RegExp(`(?<=${CLAUSE_START})${NOUN_OR_VERB}|${VERB}`, 'giu');
 
-const DETERMINER = /\b(?:the|an?|this|that|these|those)\s+$/iu;
+// a participle here describes a noun, as in "the added cases"
+const ADJECTIVE_PLACE = /\b(?:the|an?|this|that|these|those|newly|recently)\s+$/iu;
 
 const NOT_DONE =
-  /(?:\b(?:not|never|without|cannot|will|would|should|could|might|later|already|previously|earlier|follow-?ups?)|n't)\b(?:\s+\w+){0,3}\s*$/iu;
+  /(?:\b(?:no|not|never|without|cannot|will|would|should|could|might|later|already|previously|earlier|follow-?ups?)|n't)\b(?:\s+\w+){0,3}\s*$/iu;
 
-// the words between the verb and the test: nothing but the test's own description, or a phrase that
+// the words between the verb and the test: nothing, a noun phrase that names a test, or a phrase that
 // ends by placing the edit in the test
 const DIRECT_OBJECT =
-  /^(?:[\s,&(:*_-]|\b(?:and|the|an?|new|existing|missing|regression|unit|integration|tests?|cases?|specs?|files?|suites?|coverage|both)\b)*$/iu;
+  /^(?:[\s,&(:*_-]|\b(?:and|the|an?|new|existing|missing|files?|both)\b)*$|[^\s,;:]\s+(?:tests?|cases?|specs?|suites?|coverage)(?:\s+files?)?[\s,(:*_-]*$|^\s*(?:tests?|cases?|specs?|suites?|coverage)[\s,(:*_-]*$/iu;
 
 const PLACED_OBJECT = /\b(?:to|in|into|inside|under)\s+(?:(?:the|existing|new)\s+)*[(*_]*$/iu;
 
@@ -47,7 +48,7 @@ export function isEditClaimed(mention: Mention): boolean {
     const object = mention.before.slice(verb.index + verb[0].length);
 
     return (
-      !DETERMINER.test(lead) &&
+      !ADJECTIVE_PLACE.test(lead) &&
       !NOT_DONE.test(lead) &&
       !RUN_WORD.test(object) &&
       (DIRECT_OBJECT.test(object) || PLACED_OBJECT.test(object))
@@ -61,5 +62,5 @@ const ABSENCE =
 // True when the sentence itself gives a reason for the test to be absent, such as a removal or a
 // plan.
 export function isAbsenceStated(mention: Mention): boolean {
-  return ABSENCE.test(mention.before);
+  return ABSENCE.test(mention.before) && !isEditClaimed(mention);
 }
