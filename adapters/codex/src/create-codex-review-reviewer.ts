@@ -5,6 +5,7 @@ import type { CaseReviewer } from '@noslop/eval';
 import { getReplayBase } from '@noslop/eval';
 import type { Runner } from '@noslop/runner';
 import { z } from 'zod';
+import { CODEX_CONFIG_PATHS } from './constants';
 import { loadReviewSession } from './load-review-session';
 import { parseCodexReview } from './parse-codex-review';
 import { parseJSONLine } from './parse-json-line';
@@ -22,6 +23,7 @@ export interface CodexReviewReviewerOptions {
 export function createCodexReviewReviewer(options: CodexReviewReviewerOptions): CaseReviewer {
   return {
     id: 'codex-review',
+    agentConfigPaths: CODEX_CONFIG_PATHS,
     reviewCase: async (corpusCase, worktree) => {
       const outDir = await mkdtemp(join(options.tempDir, 'codex-review-'));
 
@@ -36,6 +38,7 @@ export function createCodexReviewReviewer(options: CodexReviewReviewerOptions): 
           '--base',
           getReplayBase(corpusCase),
           '--json',
+          '--ignore-rules',
           '-c',
           'sandbox_mode="read-only"',
           '-o',

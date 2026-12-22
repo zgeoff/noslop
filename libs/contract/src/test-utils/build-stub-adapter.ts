@@ -37,6 +37,7 @@ export function buildStubAdapter(
       id: 'stub',
       defaultTimeoutMs: 1000,
       efforts: { low: 'low', medium: 'medium', high: 'high' },
+      agentConfigPaths: [],
       runCall: async (call) => {
         requests.push(call);
 

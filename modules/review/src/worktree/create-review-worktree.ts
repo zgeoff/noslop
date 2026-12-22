@@ -3,6 +3,7 @@ import type { Logger } from '@logtape/logtape';
 import type { ReviewConfig } from '@noslop/contract';
 import type { Runner } from '@noslop/runner';
 import type { ReviewFiles } from '../types';
+import { removeAgentConfig } from './remove-agent-config';
 
 export interface ReviewWorktreeOptions {
   runner: Runner;
@@ -12,6 +13,8 @@ export interface ReviewWorktreeOptions {
   worktree: string;
   head: string;
   config: ReviewConfig;
+
+  agentConfigPaths: readonly string[];
   logger: Logger;
 }
 
@@ -26,6 +29,13 @@ export async function createReviewWorktree(options: ReviewWorktreeOptions): Prom
   }
 
   await removeSecretFiles(options);
+
+  await removeAgentConfig({
+    runner: options.runner,
+    files: options.files,
+    worktree: options.worktree,
+    paths: options.agentConfigPaths,
+  });
 }
 
 async function removeSecretFiles(options: ReviewWorktreeOptions): Promise<void> {

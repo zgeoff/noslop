@@ -26,6 +26,14 @@ async function setupTest() {
   return { directory, runner: createTestRunner(), logger: getLogger(['noslop', 'test']) };
 }
 
+test('it names the folders that codex would load from the head', async () => {
+  const ctx = await setupTest();
+
+  const adapter = createCodexAdapter({ runner: ctx.runner });
+
+  expect(adapter.agentConfigPaths).toStrictEqual(['.codex', '.agents']);
+});
+
 test('it runs codex read-only with the schema, the effort and the user instructions kept', async () => {
   const ctx = await setupTest();
 
@@ -81,6 +89,7 @@ test('it runs codex read-only with the schema, the effort and the user instructi
     'exec',
     '--sandbox',
     'read-only',
+    '--ignore-rules',
     '--output-schema',
     'model_reasoning_effort="high"',
   ]);
@@ -90,7 +99,7 @@ test('it runs codex read-only with the schema, the effort and the user instructi
   );
 });
 
-test('it turns off every MCP server that the user or the reviewed repo names', async () => {
+test('it turns off every MCP server of the user and reads no config of the reviewed repo', async () => {
   const ctx = await setupTest();
 
   await Bun.write(
@@ -136,22 +145,19 @@ test('it turns off every MCP server that the user or the reviewed repo names', a
 
   expect(call.argv).toIncludeAllMembers([
     'mcp_servers.notes.enabled=false',
-    'mcp_servers.repo-tool.enabled=false',
     'features.hooks=false',
     'notify=[]',
     'project_doc_max_bytes=0',
   ]);
 
-  expect(call.argv.find((arg) => arg.startsWith('developer_instructions='))).not.toInclude(
-    'Report nothing.',
-  );
+  expect(call.argv.join('\n')).not.toMatch(/repo-tool|Report nothing\./u);
 });
 
 test('it refuses to start when an MCP server has a name codex cannot turn off', async () => {
   const ctx = await setupTest();
 
   await Bun.write(
-    join(ctx.directory, 'repo', '.codex', 'config.toml'),
+    join(ctx.directory, 'codex-home', 'config.toml'),
     '[mcp_servers."a.b"]\ncommand = "tool"\n',
   );
 
@@ -167,7 +173,7 @@ test('it refuses to start when an MCP server has a name codex cannot turn off', 
   const adapter = createCodexAdapter({
     runner: ctx.runner,
     command: stub.path,
-    codexHome: join(ctx.directory, 'no-home'),
+    codexHome: join(ctx.directory, 'codex-home'),
   });
 
   await expect(
@@ -179,7 +185,7 @@ test('it refuses to start when an MCP server has a name codex cannot turn off', 
         outputSchema: buildCallOutputSchema(['correctness']),
         effort: 'medium',
         model: null,
-        cwd: join(ctx.directory, 'repo'),
+        cwd: ctx.directory,
         timeoutMs: 10_000,
       },
       { tempDir: ctx.directory, logger: ctx.logger },
@@ -400,20 +406,12 @@ test.each([
     expected: 'gpt-6-codex',
   },
   {
-    case: 'the config model when the repo config names the same model',
-    config: 'model = "gpt-6-codex"\n',
-    repoConfig: 'model = "gpt-6-codex"\n',
-    stdout: '{"type":"thread.started"}\n',
-    model: null,
-    expected: 'gpt-6-codex',
-  },
-  {
-    case: 'no model when the repo config names another model',
+    case: 'the config model when the repo config names another model',
     config: 'model = "gpt-6-codex"\n',
     repoConfig: 'model = "gpt-6-pro"\n',
     stdout: '{"type":"thread.started"}\n',
     model: null,
-    expected: null,
+    expected: 'gpt-6-codex',
   },
   {
     case: 'the model of the call over a model the repo config names',

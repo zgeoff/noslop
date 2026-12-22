@@ -213,6 +213,7 @@ async function runPasses(ctx: PassContext): Promise<Passes> {
     worktree: ctx.worktree,
     head: ctx.change.head,
     config: ctx.options.config,
+    agentConfigPaths: ctx.options.adapter.agentConfigPaths,
     logger: ctx.options.logger,
   };
 

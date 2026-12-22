@@ -1,4 +1,6 @@
 import { join, resolve } from 'node:path';
+import type { ReviewFiles } from '@noslop/review';
+import { removeAgentConfig } from '@noslop/review';
 import type { Runner } from '@noslop/runner';
 import { runConcurrently } from '@noslop/runner';
 import type { Case } from '../corpus/case';
@@ -8,6 +10,7 @@ export interface RunEvalOptions {
   cases: readonly Case[];
   reviewer: CaseReviewer;
   runner: Runner;
+  files: Pick<ReviewFiles, 'remove'>;
   workDir: string;
 
   parallel: number;
@@ -50,8 +53,13 @@ async function runCaseReview(
     return buildFailedReview();
   }
 
-  const review = await options.reviewer
-    .reviewCase(corpusCase, worktree)
+  const review = await removeAgentConfig({
+    runner: options.runner,
+    files: options.files,
+    worktree,
+    paths: options.reviewer.agentConfigPaths ?? [],
+  })
+    .then(() => options.reviewer.reviewCase(corpusCase, worktree))
     .catch(() => buildFailedReview());
 
   await options.runner.run(['git', 'worktree', 'remove', '--force', worktree], {

@@ -14,6 +14,9 @@ export function createClaudeAdapter(options: ClaudeAdapterOptions): ReviewAdapte
     id: 'claude',
     defaultTimeoutMs: 1_200_000,
     efforts: { low: 'low', medium: 'medium', high: 'high' },
+
+    // the flags of each call already keep Claude Code from loading the repo's settings
+    agentConfigPaths: [],
     runCall: (call) => runClaudeCall(call, adapter, options),
   };
 

@@ -104,6 +104,7 @@ export async function runEvalCommand(values: EvalValues, ctx: CLIContext): Promi
     cases: cases.filter((item) => !doneIDs.has(item.id)),
     reviewer,
     runner: ctx.runner,
+    files: ctx.files,
     workDir,
     parallel: loaded.config.thresholds.parallelCases,
     onCase: (run) => {
