@@ -99,5 +99,5 @@ function findDeferredRefusal(
 
   return evidence.existingIssues.has(issue)
     ? null
-    : buildRefusal(`the issue ${issue} does not exist`);
+    : buildRefusal(`the issue ${issue} does not exist or is this pull request`);
 }

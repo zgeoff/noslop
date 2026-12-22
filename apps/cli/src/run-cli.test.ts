@@ -8561,8 +8561,11 @@ test('it lists a finding deferred to a tracker key as deferred when a pattern of
     0,
     [
       ['deferred', null],
-      ['open', 'the issue TASK-7 does not exist'],
-      ['open', 'the issue https://github.com/example/ABC-41/issues/999 does not exist'],
+      ['open', 'the issue TASK-7 does not exist or is this pull request'],
+      [
+        'open',
+        'the issue https://github.com/example/ABC-41/issues/999 does not exist or is this pull request',
+      ],
     ],
   ]);
 });
@@ -8683,7 +8686,7 @@ test('it lists a deferred finding as open while its issue does not exist', async
         state: 'open',
         author: 'dev',
         unjudged: false,
-        reason: 'the issue #12 does not exist',
+        reason: 'the issue #12 does not exist or is this pull request',
       },
       {
         id: '2222222222222222',

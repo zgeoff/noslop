@@ -34,9 +34,9 @@ rules and rule references can leave a review with fewer rules.
 The reviewer takes the expected author of stored review comments from `github.app` or from the
 authenticated App's identity. A token can grant read access. The reviewer accepts summaries and
 finding markers only from the expected App login. If the configuration specifies an App, the
-reviewer refuses keys for a different App. The reviewer discards the loaded policy and retries if
-the base branch name changes between its reads. It stops when repeated retargeting prevents it from
-reading policy and pull request state for the same target.
+reviewer and the check refuse keys for a different App. The reviewer discards the loaded policy and
+retries if the base branch name changes between its reads. It stops when repeated retargeting
+prevents it from reading policy and pull request state for the same target.
 
 ## Access to the proposed code
 

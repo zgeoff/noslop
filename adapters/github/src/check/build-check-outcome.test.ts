@@ -271,7 +271,7 @@ test('it fails a fixed finding that is still found or that no fix check confirme
 
   expect(outcome.open.map((item) => item.reason)).toStrictEqual([
     'the re-review still finds it',
-    'the issue #99 does not exist',
+    'the issue #99 does not exist or is this pull request',
     'no fix check has confirmed the commit abc1234 yet',
   ]);
 });

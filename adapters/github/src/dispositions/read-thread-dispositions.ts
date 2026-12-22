@@ -44,10 +44,23 @@ async function readIsRepoOwner(
   pr: PullRequestRef,
   login: string,
 ): Promise<boolean> {
-  const response = await client.request(
-    'GET /repos/{owner}/{repo}/collaborators/{username}/permission',
-    { owner: pr.owner, repo: pr.repo, username: login },
-  );
+  try {
+    const response = await client.request(
+      'GET /repos/{owner}/{repo}/collaborators/{username}/permission',
+      { owner: pr.owner, repo: pr.repo, username: login },
+    );
 
-  return response.data.permission === 'admin';
+    return response.data.permission === 'admin';
+  } catch (error) {
+    // GitHub answers 404 for an account that is not a user, such as some bots
+    if (isNotFound(error)) {
+      return false;
+    }
+
+    throw error;
+  }
+}
+
+function isNotFound(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && 'status' in error && error.status === 404;
 }

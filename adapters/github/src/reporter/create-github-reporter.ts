@@ -6,7 +6,6 @@ import type {
   ReporterContext,
   ReviewResult,
 } from '@noslop/contract';
-import { match } from 'ts-pattern';
 import { runGitHubCheck } from '../check/run-github-check';
 import type { FindingPost } from '../comments/build-finding-posts';
 import { buildFindingPosts } from '../comments/build-finding-posts';
@@ -21,15 +20,14 @@ import { withWriteRetry } from '../connection/with-write-retry';
 import type { ReadDeferralPolicy } from '../dispositions/deferral-policy';
 import { readThreadDispositions } from '../dispositions/read-thread-dispositions';
 import type { NetChangeKey } from '../markers/net-change-key';
-import { readNetChangeKey } from '../markers/read-net-change-key';
 import type { SummaryMarker } from '../markers/summary-marker';
 import type { FindingThread, PullRequestState } from '../pull-request/read-pull-request-state';
 import { readPullRequestState } from '../pull-request/read-pull-request-state';
 import { buildFixConfirmations } from './build-fix-confirmations';
-import { buildReviewedChange } from './build-reviewed-change';
 import type { FindingCommentChange } from './collect-thread-resolutions';
 import { findLensHead } from './find-lens-head';
 import { planReviewPost } from './plan-review-post';
+import { readSummaryChange } from './read-summary-change';
 import type { PacedWrite } from './types';
 import type { FindingThreadUpdate } from './update-finding-threads';
 import { updateFindingThreads } from './update-finding-threads';
@@ -205,6 +203,13 @@ async function runReviewPost(
   );
 
   const reviewed = await readSummaryChange(client, pr, result, before.summary?.marker ?? null);
+
+  if (reviewed.isBaseMoved) {
+    ctx.logger.warn(
+      'the base of the pull request changed during the review of {head}, so the next review reads the whole change',
+      { head: result.head.slice(0, 12) },
+    );
+  }
 
   const unjudged = confirmations.flatMap((item) =>
     item.status === 'unjudged' && item.failure !== undefined
@@ -504,34 +509,6 @@ function toCommentURL(pr: PullRequestRef, thread: FindingThread): string {
   return `https://github.com/${pr.owner}/${pr.repo}/pull/${pr.number}#${anchor}`;
 }
 
-interface SummaryChange {
-  head: string;
-  key?: NetChangeKey;
-  failedCalls: number;
-}
-
-function readSummaryChange(
-  client: GitHubClient,
-  pr: PullRequestRef,
-  result: ReviewResult,
-  previous: SummaryMarker | null,
-): Promise<SummaryChange> {
-  return match(buildReviewedChange(result, previous))
-    .with({ kind: 'own' }, async (own) => ({
-      head: result.head,
-      key: await readNetChangeKey(client, pr, result.head),
-      failedCalls: own.failedCalls,
-    }))
-    .with({ kind: 'kept' }, (kept) => Promise.resolve(toSummaryChange(kept)))
-    .exhaustive();
-}
-
-function toSummaryChange(kept: SummaryChange): SummaryChange {
-  return kept.key === undefined
-    ? { head: kept.head, failedCalls: kept.failedCalls }
-    : { head: kept.head, key: kept.key, failedCalls: kept.failedCalls };
-}
-
 interface RunFields {
   checked?: string[];
   lensHead?: string;
@@ -552,9 +529,14 @@ function buildRunFields(
   const carried = lensKey === undefined ? {} : { lensKey };
 
   if (result.fixesOnly !== true) {
-    return result.failedCalls.length === 0
-      ? { lensHead: result.head, ...(key === undefined ? {} : { lensKey: key }) }
-      : carried;
+    if (result.failedCalls.length > 0) {
+      return carried;
+    }
+
+    // a marker with neither a lens head nor a checked list reads as a lens review of its own head
+    return key === undefined
+      ? { checked: [], ...carried }
+      : { lensHead: result.head, lensKey: key };
   }
 
   const fixed = (result.fixChecks ?? []).filter((check) => check.fixed);

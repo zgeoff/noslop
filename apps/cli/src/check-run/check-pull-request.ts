@@ -1,7 +1,7 @@
 import type { PullRequestRef } from '@noslop/contract';
 import type { CheckOutcome } from '@noslop/github';
 import { readGitHubCheck, readPullRequestState, runGitHubCheck } from '@noslop/github';
-import { readDeferralPolicy } from '../config/read-deferral-policy';
+import { loadBaseConfig } from '../config/load-base-config';
 import type { GitHubConnectionLoader } from '../context/create-github-connection-loader';
 import { readTrustedState } from './read-trusted-state';
 
@@ -25,16 +25,25 @@ export async function checkPullRequest(
     });
   }
 
-  const connection = await loader.load();
+  const untrusted = await loader.load();
 
-  if (connection.auth !== 'app') {
+  if (untrusted.auth !== 'app') {
     throw new Error(
       'checking sets the check run as the App: set NOSLOP_GITHUB_APP_ID, NOSLOP_GITHUB_APP_PRIVATE_KEY and NOSLOP_GITHUB_APP_INSTALLATION_ID, or check with --read-only',
     );
   }
 
-  const policy = await readDeferralPolicy(loader.load, pr);
+  const base = await loadBaseConfig(loader.load, pr);
+
+  const config = base.loaded.config;
+
+  loader.setAppSlug(config.github.app);
+
+  const connection = await loader.load();
   const state = await readPullRequestState(connection, pr);
 
-  return runGitHubCheck(connection, pr, { policy, state });
+  return runGitHubCheck(connection, pr, {
+    policy: { baseRef: base.baseRef, issueKeys: config.issueKeys },
+    state,
+  });
 }

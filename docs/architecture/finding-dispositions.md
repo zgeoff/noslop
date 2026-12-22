@@ -38,10 +38,11 @@ dismissal for the same criterion and rule in the same file. A new P1 or `securit
 must match by ID.
 
 noslop requires GitHub repository admin permission for `accepted-risk`. For `deferred`, it checks
-that a GitHub issue exists or that an external key matches `issueKeys` on the base branch. For an
-external key, the pattern match is enough. noslop refuses deferral for findings on code written in
-the pull request. It also refuses deferral for P1, security lens and risk-class findings. It treats
-paths marked `synced` as code written outside the pull request.
+that a GitHub issue other than the pull request itself exists or that an external key matches
+`issueKeys` on the base branch. For an external key, the pattern match is enough. noslop refuses
+deferral for findings on code written in the pull request. It also refuses deferral for P1, security
+lens and risk-class findings. It treats paths marked `synced` as code written outside the pull
+request.
 
 ## Fix checks
 
