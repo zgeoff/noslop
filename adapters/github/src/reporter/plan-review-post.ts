@@ -33,7 +33,7 @@ export function planReviewPost(prior: PostPrior, result: ReviewResult): PostPlan
 }
 
 // The summary names another head than the current one after a force-push back to an earlier commit, and
-// after a fixes-only run that judged nothing. A review of the current head then replaces it.
+// after a fixes-only run that judged nothing.
 function isSuperseded(prior: PostPrior, result: ReviewResult): boolean {
   const isBackAtHead =
     result.head === prior.currentHead &&

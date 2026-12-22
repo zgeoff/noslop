@@ -1522,6 +1522,62 @@ test('it warns that a skipped review has findings that are not on the pull reque
   ]);
 });
 
+test('it keeps the summary of the current head when a stale review that started after it posts last', async () => {
+  const ctx = setupTest();
+
+  await githubCollections.pullRequests.create({
+    owner: 'example',
+    repo: 'app',
+    number: 5,
+    baseSha: 'a'.repeat(40),
+    headSha: 'c'.repeat(40),
+  });
+
+  await ctx.reporter.report(
+    buildMockReviewResult({
+      reviewID: 'review-c',
+      pullRequest: { owner: 'example', repo: 'app', number: 5 },
+      head: 'c'.repeat(40),
+      startedAt: '2026-10-17T10:09:00.000Z',
+      findings: [],
+    }),
+    { logger: ctx.logger, options: {} },
+  );
+
+  await githubCollections.pullRequests.update((query) => query.where({ number: 5 }), {
+    data(pullRequest) {
+      pullRequest.headSha = 'b'.repeat(40);
+    },
+  });
+
+  await ctx.reporter.report(
+    buildMockReviewResult({
+      reviewID: 'review-b',
+      pullRequest: { owner: 'example', repo: 'app', number: 5 },
+      head: 'b'.repeat(40),
+      startedAt: '2026-10-17T10:01:00.000Z',
+      findings: [],
+    }),
+    { logger: ctx.logger, options: {} },
+  );
+
+  await ctx.reporter.report(
+    buildMockReviewResult({
+      reviewID: 'review-d',
+      pullRequest: { owner: 'example', repo: 'app', number: 5 },
+      head: 'd'.repeat(40),
+      startedAt: '2026-10-17T10:05:00.000Z',
+      findings: [],
+    }),
+    { logger: ctx.logger, options: {} },
+  );
+
+  const summaries = githubCollections.issueComments.all().map((comment) => comment.body);
+
+  expect(summaries).toHaveLength(1);
+  expect(summaries[0]).toInclude(`<!-- noslop:summary {"head":"${'b'.repeat(40)}"`);
+});
+
 test('it posts the findings of a lens review after a fixes-only run that started later judged no fix', async () => {
   const ctx = setupTest();
 

@@ -41,7 +41,7 @@ dispositions are warnings because the check uses GitHub state directly.
 The GitHub reporter requires a pull request and posts as the App whose comments noslop recognizes.
 It uses readable markers from that App to identify posted findings, including findings sharing a
 comment. It reads the summary and counts the findings listed there as filed to issues. The reporter
-writes posted run IDs and the posting run's start time into the summary.
+writes posted run IDs and the latest start time of a posted run into the summary.
 
 The reporter serializes posts with the same owner, repo, and pull request number within one process,
 so a queued post reads what the prior attempt left behind even if that attempt failed. When the

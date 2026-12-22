@@ -27,6 +27,7 @@ import { buildFixConfirmations } from './build-fix-confirmations';
 import type { FindingCommentChange } from './collect-thread-resolutions';
 import { findLensHead } from './find-lens-head';
 import { isReplacedReview } from './is-replaced-review';
+import { pickLaterStart } from './pick-later-start';
 import { planReviewPost } from './plan-review-post';
 import { readSummaryChange } from './read-summary-change';
 import type { PacedWrite, SkippedReview, SummaryChange } from './types';
@@ -243,7 +244,7 @@ async function runReviewPost(
       .map((item) => `${item.id}:${item.commit}`),
     ...(unjudged.length === 0 ? {} : { unjudged }),
     ...(filed.length === 0 ? {} : { followUps: filed }),
-    startedAt: result.startedAt,
+    startedAt: pickLaterStart(result.startedAt, before.summary?.marker.startedAt),
     ...(reviewed.key === undefined ? {} : { key: reviewed.key }),
   };
 
