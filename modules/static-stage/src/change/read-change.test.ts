@@ -480,3 +480,61 @@ test('it rejects a ref that names no commit', async () => {
     }),
   ).rejects.toThrowWithMessage(Error, /git rev-parse/u);
 });
+
+test.each([
+  ['diff.suppressBlankEmpty', 'true'],
+  ['diff.submodule', 'log'],
+  ['diff.ignoreSubmodules', 'all'],
+])('it reads the same change when the user sets %s to %s', async (key, value) => {
+  const ctx = await setupTest();
+
+  const repo = await createFixtureRepo([
+    { message: 'base', files: { 'src/a.ts': 'const a = 1;\n\nconst b = 2;\n\nconst c = 3;\n' } },
+  ]);
+
+  await Bun.write(join(repo.path, 'src/a.ts'), 'const a = 1;\n\nconst b = 2;\n\nconst c = 4;\n');
+  await ctx.runner.run(['git', 'add', '-A'], { cwd: repo.path });
+
+  await ctx.runner.run(
+    ['git', 'update-index', '--add', '--cacheinfo', `160000,${'2'.repeat(40)},lib`],
+    { cwd: repo.path },
+  );
+
+  await ctx.runner.run(
+    [
+      'git',
+      '-c',
+      'user.name=Ann',
+      '-c',
+      'user.email=ann@example.com',
+      '-c',
+      'commit.gpgsign=false',
+      'commit',
+      '-m',
+      'head',
+    ],
+    { cwd: repo.path },
+  );
+
+  await ctx.runner.run(['git', 'config', key, value], { cwd: repo.path });
+
+  const change = await readChange({
+    runner: ctx.runner,
+    repoDir: repo.path,
+    base: 'HEAD~1',
+    head: 'HEAD',
+    config: BUILT_IN_DEFAULTS,
+  });
+
+  expect(
+    change.files.map((file) => [
+      file.path,
+      file.hunks.flatMap((hunk) =>
+        hunk.lines.filter((line) => line.kind === 'added').map((line) => line.newLine),
+      ),
+    ]),
+  ).toStrictEqual([
+    ['lib', [1]],
+    ['src/a.ts', [5]],
+  ]);
+});

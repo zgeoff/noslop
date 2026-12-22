@@ -37,11 +37,16 @@ export function buildEdgeSlice(inputs: EdgeInputs): EdgeEntry[] {
       continue;
     }
 
+    const names = new Set<string>();
+
     for (const exported of entry.analysis?.exports ?? []) {
       if (
-        entry.file.status === 'deleted' ||
-        hasTouchedLine(entry.lines, exported.line, exported.endLine)
+        !names.has(exported.name) &&
+        (entry.file.status === 'deleted' ||
+          hasTouchedLine(entry.lines, exported.line, exported.endLine))
       ) {
+        names.add(exported.name);
+
         edges.push({
           location: { path, startLine: exported.line, endLine: exported.endLine },
           kind: 'export',

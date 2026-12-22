@@ -8,10 +8,17 @@ export interface StaticFindingFields {
   anchor: SourceLocation;
   criterion: Criterion;
   missingChange?: boolean;
+  isChangeWide?: boolean;
   fix?: string;
 }
 
-export function buildStaticFinding(fields: StaticFindingFields): ModelFinding {
+export interface StaticFinding extends ModelFinding {
+  // True for a claim about the whole change, whose anchor can move to another file as the change
+  // grows.
+  isChangeWide: boolean;
+}
+
+export function buildStaticFinding(fields: StaticFindingFields): StaticFinding {
   return {
     title: fields.title,
     body: fields.body,
@@ -25,5 +32,6 @@ export function buildStaticFinding(fields: StaticFindingFields): ModelFinding {
     unverifiedFact: null,
     missingChange: fields.missingChange ?? false,
     fix: fields.fix ?? null,
+    isChangeWide: fields.isChangeWide ?? false,
   };
 }

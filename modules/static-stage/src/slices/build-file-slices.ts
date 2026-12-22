@@ -160,7 +160,10 @@ function collectLineFacts(entry: AnalyzedFile, slices: FileSlices): void {
   }
 
   for (const item of analysis.security) {
-    if (hasTouchedLine(entry.lines, item.line, item.endLine)) {
+    // a check that a test file declares stands in for the real one and decides no access
+    const isStandIn = item.part === 'allow-deny-check' && entry.file.kind === 'test';
+
+    if (!isStandIn && hasTouchedLine(entry.lines, item.line, item.endLine)) {
       slices.security.push({
         location: { path, startLine: item.line, endLine: item.endLine },
         part: item.part,

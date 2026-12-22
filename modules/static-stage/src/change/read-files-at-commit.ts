@@ -1,65 +1,74 @@
 import { randomUUID } from 'node:crypto';
 import type { Runner } from '@noslop/runner';
 
-// `git cat-file --batch` answers in input order, each file after a header and each missing path
-// with a `missing` line, so the parse knows what each next answer starts with
 export async function readFilesAtCommit(
   runner: Runner,
   repoDir: string,
   commit: string,
   paths: readonly string[],
 ): Promise<Map<string, string>> {
+  const tree = { runner, repoDir, commit };
+
+  const blobPaths = await readBlobPaths(tree, paths);
+
   const files = new Map<string, string>();
 
-  if (paths.length === 0) {
+  if (blobPaths.length === 0) {
     return files;
   }
 
   const marker = `NOSLOP-${randomUUID()}`;
 
-  const result = await runner.run(['git', 'cat-file', `--batch=${marker} %(objecttype)`, '-Z'], {
-    cwd: repoDir,
-    stdin: paths.map((path) => `${commit}:${path}\0`).join(''),
+  const output = await runCatFile(tree, `--batch=${marker}`, blobPaths);
+
+  let cursor = 0;
+
+  for (const path of blobPaths) {
+    const start = output.indexOf('\0', cursor) + 1;
+    const next = output.indexOf(`\0${marker}\0`, start);
+    const end = next === -1 ? output.length - 1 : next;
+
+    files.set(path, output.slice(start, end));
+
+    cursor = end + 1;
+  }
+
+  return files;
+}
+
+interface CommitTree {
+  runner: Runner;
+  repoDir: string;
+  commit: string;
+}
+
+// a submodule or a missing path answers a content read with a line that a file's own text could
+// also hold, so only the paths that name a file reach that read
+async function readBlobPaths(tree: CommitTree, paths: readonly string[]): Promise<string[]> {
+  if (paths.length === 0) {
+    return [];
+  }
+
+  const output = await runCatFile(tree, '--batch-check=%(objecttype)', paths);
+
+  const types = output.split('\0');
+
+  return paths.filter((_, index) => types[index] === 'blob');
+}
+
+async function runCatFile(
+  tree: CommitTree,
+  mode: string,
+  paths: readonly string[],
+): Promise<string> {
+  const result = await tree.runner.run(['git', 'cat-file', mode, '-Z'], {
+    cwd: tree.repoDir,
+    stdin: paths.map((path) => `${tree.commit}:${path}\0`).join(''),
   });
 
   if (result.exitCode !== 0) {
     throw new Error(`git cat-file failed: ${result.stderr.trim()}`);
   }
 
-  const output = result.stdout;
-  let cursor = 0;
-
-  for (const [index, path] of paths.entries()) {
-    const missing = `${commit}:${path} missing\0`;
-
-    if (output.startsWith(missing, cursor)) {
-      cursor += missing.length;
-      continue;
-    }
-
-    const headerEnd = output.indexOf('\0', cursor);
-    const type = output.slice(cursor + marker.length + 1, headerEnd);
-    const next = paths[index + 1];
-
-    const contentEnd =
-      next === undefined
-        ? output.length - 1
-        : getNextAnswer(output, headerEnd + 1, marker, `${commit}:${next} missing\0`);
-
-    if (type === 'blob') {
-      files.set(path, output.slice(headerEnd + 1, contentEnd));
-    }
-
-    cursor = contentEnd + 1;
-  }
-
-  return files;
-}
-
-function getNextAnswer(output: string, from: number, marker: string, missing: string): number {
-  const byMarker = output.indexOf(`\0${marker} `, from);
-  const byMissing = output.indexOf(`\0${missing}`, from);
-  const found = [byMarker, byMissing].filter((position) => position !== -1);
-
-  return found.length === 0 ? output.length - 1 : Math.min(...found);
+  return result.stdout;
 }

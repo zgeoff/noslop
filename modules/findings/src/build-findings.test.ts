@@ -872,3 +872,60 @@ test('it gives one defect reported at 2 places of a file 2 different IDs', () =>
 
   expect(new Set(ids).size).toBe(2);
 });
+
+test.each([
+  [
+    'a deleted file',
+    buildMockChangedFile({
+      path: 'vendor/shared.ts',
+      status: 'deleted',
+      hunks: [
+        {
+          oldStart: 1,
+          oldLines: 1,
+          newStart: 0,
+          newLines: 0,
+          lines: [{ kind: 'deleted', text: 'export const a = 1;', oldLine: 1, newLine: null }],
+        },
+      ],
+    }),
+  ],
+  [
+    'a renamed file with no changed line',
+    buildMockChangedFile({ path: 'vendor/shared.ts', status: 'renamed', hunks: [] }),
+  ],
+])('it keeps a finding on line 1 of %s and drops one on another line', (_, file) => {
+  const finding = {
+    title: 'Edit to the synced copy shared.ts',
+    body: 'The next sync overwrites this edit.',
+    secondLocation: null,
+    severity: 'P2' as const,
+    criterion: 'intent-mismatch' as const,
+    rule: null,
+    ruleQuote: null,
+    verdict: 'CONFIRMED' as const,
+    unverifiedFact: null,
+    missingChange: false,
+    fix: null,
+  };
+
+  const result = buildFindings({
+    raw: [1, 2].map((line) => ({
+      lens: 'static' as const,
+      callID: null,
+      finding: {
+        ...finding,
+        anchor: { path: 'vendor/shared.ts', startLine: line, endLine: line },
+      },
+    })),
+    files: [file],
+    rules: [],
+    riskClasses: [],
+    config: BUILT_IN_DEFAULTS,
+  });
+
+  expect([
+    result.findings.map((item) => [item.anchor.startLine, item.writtenByChange]),
+    result.dropped.map((item) => [item.raw.finding.anchor.startLine, item.reason]),
+  ]).toStrictEqual([[[1, false]], [[2, 'anchor-outside-diff']]]);
+});

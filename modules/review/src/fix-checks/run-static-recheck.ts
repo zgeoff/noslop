@@ -1,4 +1,4 @@
-import type { Finding, ReviewConfig } from '@noslop/contract';
+import type { Finding, ModelFinding, ReviewConfig } from '@noslop/contract';
 import { buildFindings } from '@noslop/findings';
 import type { Runner } from '@noslop/runner';
 import type { IndexCache } from '@noslop/static-stage';
@@ -21,7 +21,14 @@ export interface StaticRecheckInput extends StaticRecheckOptions {
   body: string;
 }
 
-export async function runStaticRecheck(input: StaticRecheckInput): Promise<Finding[]> {
+export interface StaticRecheck {
+  findings: Finding[];
+
+  // The findings about the whole change, whose anchor can sit in another file than the posted one's.
+  changeWide: Finding[];
+}
+
+export async function runStaticRecheck(input: StaticRecheckInput): Promise<StaticRecheck> {
   const change = await readChange({
     runner: input.runner,
     repoDir: input.repoDir,
@@ -43,13 +50,17 @@ export async function runStaticRecheck(input: StaticRecheckInput): Promise<Findi
     ...(input.author === undefined ? {} : { author: input.author }),
   });
 
-  const assembled = buildFindings({
-    raw: stage.findings.map((finding) => ({ lens: 'static', callID: null, finding })),
-    files: change.files,
-    rules: [],
-    riskClasses: stage.signals.riskClasses,
-    config: input.config,
-  });
+  const buildStaticFindings = (findings: readonly ModelFinding[]) =>
+    buildFindings({
+      raw: findings.map((finding) => ({ lens: 'static', callID: null, finding })),
+      files: change.files,
+      rules: [],
+      riskClasses: stage.signals.riskClasses,
+      config: input.config,
+    }).findings;
 
-  return assembled.findings;
+  return {
+    findings: buildStaticFindings(stage.findings),
+    changeWide: buildStaticFindings(stage.findings.filter((finding) => finding.isChangeWide)),
+  };
 }

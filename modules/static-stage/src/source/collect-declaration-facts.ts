@@ -1,9 +1,11 @@
 import { match } from 'ts-pattern';
 import type { AnalyzeContext } from './analyze-context';
 import type { ASTNode } from './ast-node';
+import { collectExportFacts } from './collect-export-facts';
 import { findCalleeName } from './find-callee-name';
 import { findField } from './find-field';
 import { getFields } from './get-fields';
+import { getFunctionName } from './get-function-name';
 import { getNodeText } from './get-node-text';
 import { isFunctionNode } from './is-function-node';
 
@@ -13,14 +15,17 @@ export function collectDeclarationFacts(
   ctx: AnalyzeContext,
 ): void {
   const line = ctx.parsed.getLine(node.start);
-  const exported = ancestors.at(-1)?.type === 'ExportNamedDeclaration';
+
+  const exported =
+    ['ExportNamedDeclaration', 'ExportDefaultDeclaration'].includes(ancestors.at(-1)?.type ?? '') ||
+    ctx.exportedDeclarations.has(node);
 
   match(node.type)
     .with('ImportDeclaration', () => {
       collectImport(node, line, ctx);
     })
-    .with('ExportNamedDeclaration', () => {
-      collectExports(node, line, ctx);
+    .with('ExportNamedDeclaration', 'ExportDefaultDeclaration', 'ExportAllDeclaration', () => {
+      collectExportFacts(node, ctx);
     })
     .with('TSInterfaceDeclaration', 'TSTypeAliasDeclaration', () => {
       collectType(node, exported, ctx);
@@ -65,41 +70,6 @@ function collectImport(node: ASTNode, line: number, ctx: AnalyzeContext): void {
   }
 
   ctx.analysis.imports.push({ source, names, line });
-}
-
-function collectExports(node: ASTNode, line: number, ctx: AnalyzeContext): void {
-  const declaration = findField(node, 'declaration');
-  const names: string[] = [];
-
-  if (declaration !== null) {
-    const id = findField(declaration, 'id')?.['name'];
-
-    if (typeof id === 'string') {
-      names.push(id);
-    }
-
-    for (const declarator of getFields(declaration, 'declarations')) {
-      const name = findField(declarator, 'id')?.['name'];
-
-      if (typeof name === 'string') {
-        names.push(name);
-      }
-    }
-  }
-
-  for (const specifier of getFields(node, 'specifiers')) {
-    const name = findField(specifier, 'exported')?.['name'];
-
-    if (typeof name === 'string') {
-      names.push(name);
-    }
-  }
-
-  const endLine = ctx.parsed.getLine(node.end);
-
-  for (const name of names) {
-    ctx.analysis.exports.push({ name, line, endLine });
-  }
 }
 
 function collectType(node: ASTNode, exported: boolean, ctx: AnalyzeContext): void {
@@ -225,15 +195,11 @@ function collectSecurityFunction(
   ancestors: readonly ASTNode[],
   ctx: AnalyzeContext,
 ): void {
-  const parent = ancestors.at(-1);
+  const parent = ancestors.at(-1) ?? null;
+  const name = getFunctionName(node, parent);
 
-  const id =
-    findField(node, 'id') ??
-    (parent?.type === 'VariableDeclarator' ? findField(parent, 'id') : null);
-
-  const name = id?.['name'];
-
-  if (typeof name !== 'string') {
+  // a state machine names the condition of a transition `guard` in its config object
+  if (parent?.type === 'Property' && name === 'guard') {
     return;
   }
 

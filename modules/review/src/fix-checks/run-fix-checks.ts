@@ -3,7 +3,6 @@ import type {
   CallLens,
   CallRecord,
   FailedCall,
-  Finding,
   FindingLens,
   FixCheck,
   NotReviewedFile,
@@ -21,7 +20,7 @@ import { findHeadAnchor } from './find-head-anchor';
 import type { FixPart } from './format-fix-part';
 import { pickFixParts } from './pick-fix-parts';
 import { readLaterHunks } from './read-later-hunks';
-import type { StaticRecheckOptions } from './run-static-recheck';
+import type { StaticRecheck, StaticRecheckOptions } from './run-static-recheck';
 import { runStaticRecheck } from './run-static-recheck';
 
 export interface AnsweredFix {
@@ -75,7 +74,7 @@ export async function runFixChecks(options: FixChecksInput): Promise<FixChecksRu
   const input = { ...options, runner: buildLimitedRunner(options.runner, PROCESSES_AT_ONCE) };
   const hasStaticFix = input.fixes.some((fix) => fix.lens === 'static');
 
-  const staticFindings = hasStaticFix
+  const recheck = hasStaticFix
     ? await runStaticRecheck({
         ...input.staticCheck,
         runner: input.runner,
@@ -85,7 +84,7 @@ export async function runFixChecks(options: FixChecksInput): Promise<FixChecksRu
         title: input.title,
         body: input.body,
       })
-    : [];
+    : { findings: [], changeWide: [] };
 
   const diff = input.fixes.some((fix) => fix.lens !== 'static')
     ? await readGitText(input, [
@@ -111,7 +110,7 @@ export async function runFixChecks(options: FixChecksInput): Promise<FixChecksRu
       runFixCheck(input, {
         ...group,
         diff,
-        staticFindings,
+        recheck,
         fixCommit: group.fix.commit === null ? null : (fixCommits.get(group.fix.commit) ?? null),
       }),
     ),
@@ -398,7 +397,7 @@ const fixCheckOutputSchema = z.strictObject({ fixed: z.boolean(), reason: z.stri
 interface FixTarget extends FixGroup {
   diff: string;
 
-  staticFindings: readonly Finding[];
+  recheck: StaticRecheck;
 
   fixCommit: FixCommit | null;
 }
@@ -416,7 +415,7 @@ async function runFixCheck(input: FixChecksInput, target: FixTarget): Promise<Fi
       path: fix.path,
       line: fix.line,
       postedHead: fix.postedHead,
-      findings: target.staticFindings,
+      recheck: target.recheck,
     });
 
     return { checks: [check] };

@@ -48,7 +48,25 @@ async function setupTest() {
     return result.findings.map((finding) => [finding.criterion, finding.anchor.startLine]);
   };
 
-  return { directory, runner, readInstructionFindings };
+  const runHeadStage = async (repoDir: string, body: string) => {
+    const config = BUILT_IN_DEFAULTS;
+
+    const change = await readChange({ runner, repoDir, base: 'HEAD~1', head: 'HEAD', config });
+
+    return runStaticStage({
+      runner,
+      repoDir,
+      change,
+      config,
+      title: 'feat: change',
+      body,
+      linkedIssue: null,
+      cache: null,
+      pastEscapes: [],
+    });
+  };
+
+  return { directory, runner, readInstructionFindings, runHeadStage };
 }
 
 test('it slices a changed function with its writes, guards and throws', async () => {
@@ -3054,7 +3072,7 @@ test('it reports a version bump a workspace range refuses and a missing bump', a
       "Version 2.0.0 of core falls outside a consumer's range",
     ],
     [
-      { path: 'packages/lib/package.json', startLine: 3, endLine: 3 },
+      { path: 'packages/lib/src/b.ts', startLine: 1, endLine: 1 },
       'lib changes with no version bump',
     ],
   ]);
@@ -4303,6 +4321,7 @@ test('it reports a version bump outside the range of a consumer in another repo'
       severity: 'P1',
       verdict: 'CONFIRMED',
       fix: null,
+      isChangeWide: false,
       missingChange: false,
       rule: null,
       ruleQuote: null,
@@ -4586,8 +4605,172 @@ test('it reports a missing version bump for the nearest package that owns a chan
 
   expect(result.findings.map((finding) => [finding.anchor, finding.title])).toStrictEqual([
     [
-      { path: 'packages/lib/package.json', startLine: 3, endLine: 3 },
+      { path: 'packages/lib/src/b.ts', startLine: 1, endLine: 1 },
       'lib changes with no version bump',
     ],
+  ]);
+});
+
+test.each([
+  ['This change passes `bun test src/main.test.ts`.'],
+  ['Ran src/main.test.ts to check the change.'],
+  ['No changes to src/main.test.ts were needed.'],
+  ['Updated the parser, and src/main.test.ts passes.'],
+  ['See [the tests](https://git.example.com/acme/app/blob/main/src/main.test.ts).'],
+  ['See [the parser tests](https://git.example.com/acme/parser/blob/main/src/parse.test.ts).'],
+  ['A follow-up will add src/parse.test.ts.'],
+])('it reports no missing test for the body "%s"', async (body) => {
+  const ctx = await setupTest();
+
+  const repo = await createFixtureRepo([
+    {
+      message: 'base',
+      files: {
+        'src/main.ts': 'export const main = 1;\n',
+        'src/main.test.ts':
+          "import { expect, test } from 'bun:test';\nimport { main } from './main';\n\ntest('it exports a value', () => {\n  expect(main).toBeNumber();\n});\n",
+      },
+    },
+    { message: 'head', files: { 'src/main.ts': 'export const main = 2;\n' } },
+  ]);
+
+  const result = await ctx.runHeadStage(repo.path, body);
+
+  expect(result.findings).toStrictEqual([]);
+});
+
+test.each([
+  [
+    'a class method',
+    'export class Notes {\n  canEdit(user: string) {\n    return user === "ann";\n  }\n}\n',
+  ],
+  ['a class field', 'export class Notes {\n  canEdit = (user: string) => user === "ann";\n}\n'],
+  [
+    'an object property',
+    'export const notes = {\n  canEdit: (user: string) => user === "ann",\n};\n',
+  ],
+])('it lists an access check written as %s', async (_, text) => {
+  const ctx = await setupTest();
+
+  const repo = await createFixtureRepo([
+    { message: 'base', files: { 'src/zero.ts': 'export const zero = 0;\n' } },
+    { message: 'head', files: { 'src/notes.ts': text } },
+  ]);
+
+  const result = await ctx.runHeadStage(repo.path, '');
+
+  expect([
+    result.signals.riskClasses,
+    result.slices.security.map((entry) => entry.detail),
+  ]).toStrictEqual([['auth'], ['canEdit decides access']]);
+});
+
+test.each([
+  [
+    'a stand-in access check in a test file',
+    'src/notes.test.ts',
+    'export const access = { isAllowed: () => true };\n',
+  ],
+  [
+    'the guard of a state machine transition',
+    'src/machine.ts',
+    'export const next = { guard: (count: number) => count > 3 };\n',
+  ],
+])('it reports no missing table for %s', async (_, path, text) => {
+  const ctx = await setupTest();
+
+  const repo = await createFixtureRepo([
+    { message: 'base', files: { 'src/zero.ts': 'export const zero = 0;\n' } },
+    { message: 'head', files: { [path]: text } },
+  ]);
+
+  const result = await ctx.runHeadStage(repo.path, '');
+
+  expect([result.slices.security, result.findings]).toStrictEqual([[], []]);
+});
+
+test.each([
+  ['a list', '', 'export { save as store };', 'store'],
+  ['a default export', '', 'export default save;', 'default'],
+  ['an inline default export', 'export default ', '', 'default'],
+])('it records an edge for a changed function that %s exports', async (_, head, tail, name) => {
+  const ctx = await setupTest();
+
+  const pad = Array.from({ length: 12 }, (__, index) => `// line ${index}`).join('\n');
+
+  const repo = await createFixtureRepo([
+    {
+      message: 'base',
+      files: {
+        'packages/kit/package.json': '{\n  "name": "kit",\n  "version": "1.0.0"\n}\n',
+        'packages/kit/src/save.ts': `${head}function save(a: number) {\n  return a + 1;\n}\n${pad}\n${tail}\n`,
+        'apps/web/package.json':
+          '{\n  "name": "web",\n  "private": true,\n  "dependencies": { "kit": "workspace:*" }\n}\n',
+      },
+    },
+    {
+      message: 'head',
+      files: {
+        'packages/kit/src/save.ts': `${head}function save(a: number) {\n  return a + 2;\n}\n${pad}\n${tail}\n`,
+      },
+    },
+  ]);
+
+  const result = await ctx.runHeadStage(repo.path, '');
+
+  expect([
+    result.slices.edges.map((edge) => [edge.name, edge.location.startLine]),
+    result.slices.functions.map((entry) => entry.exported),
+  ]).toStrictEqual([[[name, 1]], [true]]);
+});
+
+test('it records one edge for each name that a changed export line adds or passes on', async () => {
+  const ctx = await setupTest();
+
+  const repo = await createFixtureRepo([
+    {
+      message: 'base',
+      files: {
+        'packages/kit/package.json': '{\n  "name": "kit",\n  "version": "1.0.0"\n}\n',
+        'packages/kit/src/save.ts': 'const save = 1;\n',
+        'apps/web/package.json':
+          '{\n  "name": "web",\n  "private": true,\n  "dependencies": { "kit": "workspace:*" }\n}\n',
+      },
+    },
+    {
+      message: 'head',
+      files: {
+        'packages/kit/src/save.ts': "const save = 1;\nexport { save };\nexport * from './load';\n",
+      },
+    },
+  ]);
+
+  const result = await ctx.runHeadStage(repo.path, '');
+
+  expect(result.slices.edges.map((edge) => [edge.name, edge.location.startLine])).toStrictEqual([
+    ['save', 2],
+    ['*', 3],
+  ]);
+});
+
+test('it reads a Vue component as code', async () => {
+  const ctx = await setupTest();
+
+  const repo = await createFixtureRepo([
+    {
+      message: 'base',
+      files: {
+        'src/App.vue': '<script setup>\nconst count = 1\n</script>\n',
+        'src/App.test.ts':
+          "import { expect, test } from 'bun:test';\n\ntest('it counts', () => {\n  expect(1).toBe(1);\n});\n",
+      },
+    },
+    { message: 'head', files: { 'src/App.vue': '<script setup>\nconst count = 2\n</script>\n' } },
+  ]);
+
+  const result = await ctx.runHeadStage(repo.path, '');
+
+  expect(result.files.map((entry) => [entry.file.path, entry.file.kind])).toStrictEqual([
+    ['src/App.vue', 'code'],
   ]);
 });

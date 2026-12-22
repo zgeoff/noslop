@@ -1,14 +1,16 @@
 import { basename, dirname, join } from 'node:path';
-import type { ModelFinding, ReviewConfig } from '@noslop/contract';
+import type { ReviewConfig } from '@noslop/contract';
 import type { Runner } from '@noslop/runner';
 import type { AnalyzedFile, PackageManifest } from './analyzed-file';
 import { buildRiskSignals } from './build-risk-signals';
 import { buildChangedLines } from './change/build-changed-lines';
 import { pickFileKind } from './change/pick-file-kind';
 import { readFilesAtCommit } from './change/read-files-at-commit';
+import type { StaticFinding } from './findings/build-static-finding';
 import type { ConsumerManifest } from './findings/collect-change-findings';
 import { collectChangeFindings } from './findings/collect-change-findings';
 import { collectInstructionFindings } from './findings/collect-instruction-findings';
+import { collectNamedTestFindings } from './findings/collect-named-test-findings';
 import { collectTestFindings } from './findings/collect-test-findings';
 import { isGlobMatch } from './is-glob-match';
 import { isReleaseChange } from './is-release-change';
@@ -40,7 +42,7 @@ export interface RunStaticStageOptions {
 
 export interface StaticStageResult {
   slices: Slices;
-  findings: ModelFinding[];
+  findings: StaticFinding[];
   signals: RiskSignals;
   isSync: boolean;
   isRelease: boolean;
@@ -129,6 +131,8 @@ export async function runStaticStage(options: RunStaticStageOptions): Promise<St
     }
   }
 
+  const versionsBefore = await readVersionsBefore(options, manifestPaths);
+
   const functionSlices = buildFunctionSlices(changed);
   const fileSlices = buildFileSlices(changed, headPaths, options.config);
   const hasNewFunction = functionSlices.functions.some((entry) => entry.isNew);
@@ -181,16 +185,19 @@ export async function runStaticStage(options: RunStaticStageOptions): Promise<St
     events: functionSlices.events,
   };
 
+  const earlierPaths = collectEarlierPaths(change, options.config);
+
   const isSync =
     change.files.length > 0 &&
-    change.files.every((file) => isGlobMatch(file.path, options.config.synced));
+    [...changedPaths, ...earlierPaths].every((path) => isGlobMatch(path, options.config.synced));
 
   const all = [...changed, ...context];
 
   const consumerManifests = await readConsumerManifests(options);
 
   const findings = [
-    ...collectTestFindings(all, slices.security, baseChecks, {
+    ...collectTestFindings(all, slices.security, baseChecks),
+    ...collectNamedTestFindings(all, {
       body: options.body,
       pullRequestAndMergePaths: [
         ...(change.baseOnly ?? [])
@@ -206,6 +213,8 @@ export async function runStaticStage(options: RunStaticStageOptions): Promise<St
       manifests,
       baseManifests,
       baseTexts,
+      versionsBefore,
+      earlierPaths,
       consumerManifests,
       config: options.config,
       linkedIssue: options.linkedIssue,
@@ -256,7 +265,7 @@ function collectContextPaths(
 
   for (const file of files) {
     if (file.kind === 'code') {
-      const stem = basename(file.path).replace(/\.[cm]?[jt]sx?$/u, '.');
+      const stem = basename(file.path).replace(/\.(?:[cm]?[jt]sx?|vue|svelte)$/u, '.');
       const directory = dirname(file.path);
 
       const testDirs = new Set([directory, join(directory, '__tests__')]);
@@ -340,6 +349,45 @@ function buildContextFile(path: string, config: ReviewConfig): ChangedFile {
     addedLines: 0,
     deletedLines: 0,
   };
+}
+
+// The version each changed package had where the pull request starts. A run can read only the files of
+// the latest push, so the manifest is read there even when this run's files leave it out.
+async function readVersionsBefore(
+  options: RunStaticStageOptions,
+  manifestPaths: readonly string[],
+): Promise<Map<string, string | null>> {
+  const change = options.change;
+
+  if (!change.files.some((file) => isGlobMatch(file.path, options.config.versionBump))) {
+    return new Map();
+  }
+
+  const oldPaths = new Map(change.files.map((file) => [file.path, file.oldPath]));
+  const pathsBefore = new Map(manifestPaths.map((path) => [path, oldPaths.get(path) ?? path]));
+
+  const texts = await readFilesAtCommit(
+    options.runner,
+    options.repoDir,
+    change.mergeBase ?? change.base,
+    [...new Set(pathsBefore.values())],
+  );
+
+  return new Map(
+    [...pathsBefore].flatMap(([path, pathBefore]) => {
+      const manifest = parsePackageManifest(pathBefore, texts.get(pathBefore) ?? '');
+
+      return manifest === null ? [] : [[path, manifest.version]];
+    }),
+  );
+}
+
+function collectEarlierPaths(change: Change, config: ReviewConfig): string[] {
+  const read = new Set(change.files.flatMap((file) => [file.path, file.oldPath ?? file.path]));
+
+  return (change.pullRequestPaths ?? []).filter(
+    (path) => !read.has(path) && !isGlobMatch(path, config.generated),
+  );
 }
 
 async function readConsumerManifests(options: RunStaticStageOptions): Promise<ConsumerManifest[]> {

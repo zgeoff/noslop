@@ -1,5 +1,6 @@
 import type { Finding, FixCheck } from '@noslop/contract';
 import type { Runner } from '@noslop/runner';
+import type { StaticRecheck } from './run-static-recheck';
 
 export interface StaticFixCheckInput {
   runner: Runner;
@@ -12,11 +13,19 @@ export interface StaticFixCheckInput {
   line: number | null;
   postedHead: string | null;
 
-  findings: readonly Finding[];
+  recheck: StaticRecheck;
 }
 
 export async function checkStaticFix(input: StaticFixCheckInput): Promise<FixCheck> {
-  const same = input.findings.filter(
+  if (input.recheck.changeWide.some((finding) => finding.title === input.title)) {
+    return {
+      findingID: input.findingID,
+      fixed: false,
+      reason: 'the static check still reports it at the head',
+    };
+  }
+
+  const same = input.recheck.findings.filter(
     (finding) => finding.anchor.path === input.path && finding.title === input.title,
   );
 

@@ -123,11 +123,18 @@ function buildFinding(
   return parsed.success ? parsed.data : 'invalid';
 }
 
+// a deleted file and a patch with no text, such as a rename, have no line at the head, so line 1
+// stands for the file
 function isInHunks(file: ChangedFile, startLine: number, endLine: number): boolean {
-  return file.hunks.some(
-    (hunk) =>
-      startLine <= hunk.newStart + Math.max(hunk.newLines, 1) - 1 && endLine >= hunk.newStart,
-  );
+  if (file.hunks.length === 0) {
+    return startLine === 1;
+  }
+
+  return file.hunks.some((hunk) => {
+    const newStart = Math.max(hunk.newStart, 1);
+
+    return startLine <= newStart + Math.max(hunk.newLines, 1) - 1 && endLine >= newStart;
+  });
 }
 
 function isOnChangedLine(
@@ -136,6 +143,10 @@ function isOnChangedLine(
   endLine: number,
   withDeletions: boolean,
 ): boolean {
+  if (file.hunks.length === 0) {
+    return withDeletions;
+  }
+
   const lines = buildChangedLines(file);
   const changed = withDeletions ? lines.touched : lines.added;
 

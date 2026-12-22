@@ -1,6 +1,6 @@
-import type { ModelFinding } from '@noslop/contract';
 import type { AnalyzedFile } from '../analyzed-file';
 import type { InstructionsEntry } from '../types';
+import type { StaticFinding } from './build-static-finding';
 import { buildStaticFinding } from './build-static-finding';
 
 const VAGUE_WORDING = /\b(?<word>prefer|usually|where sensible|consider)\b/iu;
@@ -8,12 +8,12 @@ const VAGUE_WORDING = /\b(?<word>prefer|usually|where sensible|consider)\b/iu;
 export function collectInstructionFindings(
   files: readonly AnalyzedFile[],
   instructions: readonly InstructionsEntry[],
-): ModelFinding[] {
+): StaticFinding[] {
   const texts = new Map(
     files.flatMap((entry) => (entry.text === null ? [] : [[entry.file.path, entry.text]])),
   );
 
-  const findings: ModelFinding[] = [];
+  const findings: StaticFinding[] = [];
 
   for (const instruction of instructions) {
     const entry = files.find((file) => file.file.path === instruction.path);

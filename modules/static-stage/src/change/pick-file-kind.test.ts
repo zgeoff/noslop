@@ -8,6 +8,8 @@ test.each<[string, FileKind]>([
   ['src/queue.test.ts', 'test'],
   ['e2e/review.ts', 'test'],
   ['scripts/deploy.sh', 'code'],
+  ['src/App.vue', 'code'],
+  ['src/App.svelte', 'code'],
   ['docs/guide.md', 'prose'],
   ['README.md', 'prose'],
   ['AGENTS.md', 'instructions'],

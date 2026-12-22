@@ -2990,3 +2990,64 @@ test('it judges the answers to 2 different findings in one file in calls of thei
     'fix-2222222222222222',
   ]);
 });
+
+test('it rejects the fix of a missing version bump whose report now sits on another file', async () => {
+  const ctx = await setupTest();
+
+  const repo = await createFixtureRepo([
+    {
+      message: 'base',
+      files: {
+        'package.json': '{\n  "name": "kit",\n  "version": "1.0.0"\n}\n',
+        'src/b.ts': 'export const b = 1;\n',
+      },
+    },
+    { message: 'Raise b', files: { 'src/b.ts': 'export const b = 2;\n' } },
+    { message: 'Add a', files: { 'src/a.ts': 'export const a = 1;\n' } },
+  ]);
+
+  const stub = buildStubAdapter({});
+
+  const result = await runFixesOnlyReview({
+    runner: ctx.runner,
+    clock: ctx.clock,
+    repoDir: repo.path,
+    repo: 'example/kit',
+    pullRequest: { owner: 'example', repo: 'kit', number: 9 },
+    head: repo.commits[2] ?? '',
+    mergeBase: repo.commits[0] ?? '',
+    title: 'Raise b',
+    configHash: 'hash',
+    fixes: [
+      {
+        id: 'f3a135d185244d40',
+        title: 'kit changes with no version bump',
+        lens: 'static',
+        path: 'src/b.ts',
+        line: 1,
+        comment: 'package.json keeps version 1.0.0.',
+        postedHead: repo.commits[1] ?? '',
+        commit: null,
+      },
+    ],
+    maxFileChars: 10_000,
+    maxCallChars: 1_000_000,
+    adapter: stub.adapter,
+    tempDir: ctx.directory,
+    logger: ctx.logger,
+    body: '',
+    staticCheck: {
+      config: { ...BUILT_IN_DEFAULTS, versionBump: ['src/**'] },
+      linkedIssue: null,
+      cache: null,
+    },
+  });
+
+  expect(result.fixChecks).toStrictEqual([
+    {
+      findingID: 'f3a135d185244d40',
+      fixed: false,
+      reason: 'the static check still reports it at the head',
+    },
+  ]);
+});
