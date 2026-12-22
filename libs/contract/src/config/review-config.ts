@@ -284,9 +284,7 @@ export const reviewConfigSchema = z.strictObject({
       'GitHub logins of the accounts that open sync pull requests, such as <slug>[bot]; the synced-copy check skips a pull request one of them opened',
     ),
   issueKeys: z
-    .array(
-      z.string().min(1).refine(isValidPattern, { message: 'the pattern is not a valid regex' }),
-    )
+    .array(z.string().min(1).refine(isValidPattern, { error: 'the pattern is not a valid regex' }))
     .describe(
       String.raw`Regex patterns of issue keys in a tracker outside GitHub, such as ^ABC-\d+$; a deferred answer that names a matching key counts as naming an existing issue, with no lookup`,
     ),

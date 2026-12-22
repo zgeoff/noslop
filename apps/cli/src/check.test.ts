@@ -88,8 +88,8 @@ test('it returns the outcome under a token with readOnly and sets no check run',
   expect(githubCollections.checkRuns.all()).toStrictEqual([]);
 });
 
-test('it refuses to check under a token without readOnly', () => {
-  expect(
+test('it refuses to check under a token without readOnly', async () => {
+  await expect(
     check({ owner: 'example', repo: 'app', number: 9 }, { env: { GITHUB_TOKEN: 'ghp_ci_job' } }),
   ).rejects.toThrowWithMessage(Error, /^checking sets the check run as the App: /u);
 });

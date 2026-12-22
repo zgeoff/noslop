@@ -20,6 +20,10 @@ const LIBRARY_EXTERNAL = ['zod'] as const;
 // leaves it, so a project on any zod since this version keeps one copy.
 const ZOD_PEER_RANGE = '^4.6.7';
 
+// The published package supports this Bun. Raise it only when noslop needs a newer one; a bump of the
+// repo's own pin in .bun-version leaves it.
+const BUN_ENGINE = '1.4.5';
+
 const LIBRARY_ENTRIES = {
   '.': 'index',
   './contract': 'contract',
@@ -56,7 +60,7 @@ export async function writeCLIPackage(
   outDir: string,
   writeDeclarationFiles: DeclarationWriter = writeDeclarations,
 ): Promise<CLIPackageManifest> {
-  const manifest = await readCLIManifest();
+  const manifest = readCLIManifest();
 
   const entryNames = Object.values(LIBRARY_ENTRIES).filter(
     (name) => ALIAS_ENTRIES[name] === undefined,
@@ -91,9 +95,7 @@ export async function writeCLIPackage(
   return manifest;
 }
 
-export async function readCLIManifest(): Promise<CLIPackageManifest> {
-  const bunVersion = await Bun.file(join(REPO_DIR, '.bun-version')).text();
-
+export function readCLIManifest(): CLIPackageManifest {
   return {
     name: cliPackage.name,
     version: cliPackage.version,
@@ -111,7 +113,7 @@ export async function readCLIManifest(): Promise<CLIPackageManifest> {
       ]),
     ),
     files: ['*.js', '*.d.ts'],
-    engines: { bun: bunVersion.trim() },
+    engines: { bun: BUN_ENGINE },
     dependencies: Object.fromEntries(
       EXTERNAL.map((name) => [name, rootPackage.workspaces.catalog[name]]),
     ),

@@ -62,10 +62,10 @@ test('it holds a delayed call, so a later call answers first', async () => {
   expect(stub.ended).toStrictEqual(['security', 'correctness']);
 });
 
-test('it rejects a call that has no answer left', () => {
+test('it rejects a call that has no answer left', async () => {
   const stub = buildStubAdapter({});
 
-  expect(
+  await expect(
     stub.adapter.runCall(
       {
         callID: 'security',

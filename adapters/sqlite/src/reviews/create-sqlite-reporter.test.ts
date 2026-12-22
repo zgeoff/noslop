@@ -67,7 +67,7 @@ test('it keeps the first review when a second write of the same review fails', a
 
   const again = buildMockReviewResult({ findings: [buildMockFinding({ id: '2222222222222222' })] });
 
-  expect(reporter.report(again, context)).rejects.toThrow();
+  await expect(reporter.report(again, context)).rejects.toThrow();
 
   const store = await loadStore(join(ctx.directory, 'store.sqlite'));
 
@@ -97,7 +97,7 @@ test('it names the review whose store record a failed write lost', async () => {
     head: 'c'.repeat(40),
   });
 
-  expect(reporter.report(again, context)).rejects.toThrowWithMessage(
+  await expect(reporter.report(again, context)).rejects.toThrowWithMessage(
     Error,
     `the store record of the review of example/app#7 at ${'c'.repeat(40)} was not written: UNIQUE constraint failed: reviews.review_id`,
   );
@@ -117,7 +117,7 @@ test('it names the review whose store record it lost when the store schema is ne
   const result = buildMockReviewResult({ head: 'd'.repeat(40) });
   const context = { logger: getLogger(['test']), options: {} };
 
-  expect(reporter.report(result, context)).rejects.toThrowWithMessage(
+  await expect(reporter.report(result, context)).rejects.toThrowWithMessage(
     Error,
     new RegExp(
       `^the store record of the review of example/app at ${'d'.repeat(40)} was not written: the store schema 9999-a-later-schema is newer than this noslop \\(0\\.4\\.6\\)`,

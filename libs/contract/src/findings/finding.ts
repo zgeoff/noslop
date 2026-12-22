@@ -14,11 +14,11 @@ export const anchorSchema = z
     endLine: z.int().positive(),
   })
   .refine((anchor) => anchor.endLine >= anchor.startLine, {
-    message: 'endLine is before startLine',
+    error: 'endLine is before startLine',
     path: ['endLine'],
   })
   .refine((anchor) => anchor.endLine - anchor.startLine < ANCHOR_MAX_LINES, {
-    message: `an anchor spans at most ${ANCHOR_MAX_LINES} lines`,
+    error: `an anchor spans at most ${ANCHOR_MAX_LINES} lines`,
     path: ['endLine'],
   });
 
@@ -64,11 +64,11 @@ export const findingSchema = z
       .optional(),
   })
   .refine((finding) => finding.verdict === 'CONFIRMED' || finding.unverifiedFact !== undefined, {
-    message: 'a PLAUSIBLE finding holds the fact its lens could not read',
+    error: 'a PLAUSIBLE finding holds the fact its lens could not read',
     path: ['unverifiedFact'],
   })
   .refine((finding) => finding.severity === CRITERION_SEVERITY[finding.criterion], {
-    message: 'the severity is the one its criterion sets',
+    error: 'the severity is the one its criterion sets',
     path: ['severity'],
   });
 

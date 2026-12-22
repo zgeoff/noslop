@@ -64,7 +64,7 @@ test('it stops a process that runs past its timeout', async () => {
 test('it rejects a binary that does not exist', async () => {
   const ctx = await setupTest();
 
-  expect(ctx.runner.run(['noslop-no-such-binary'], { cwd: ctx.directory })).rejects.toThrow();
+  await expect(ctx.runner.run(['noslop-no-such-binary'], { cwd: ctx.directory })).rejects.toThrow();
 });
 
 test('it ends a timed-out run promptly when a child of the process holds its output', async () => {

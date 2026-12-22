@@ -58,7 +58,7 @@ test('it reads no recorded finding when the store cannot open', async () => {
 
   const read = makeRecordedFindingReader(join(ctx.directory, 'taken', 'store.sqlite'), ctx.logger);
 
-  expect(read({ owner: 'example', repo: 'app', number: 7 })).resolves.toStrictEqual([]);
+  await expect(read({ owner: 'example', repo: 'app', number: 7 })).resolves.toStrictEqual([]);
 });
 
 test('it reads the recorded findings of the pull request from the store at its path', async () => {

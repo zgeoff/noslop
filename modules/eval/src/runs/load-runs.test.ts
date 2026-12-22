@@ -194,7 +194,7 @@ test('it reads no cache counts from a run recorded before them', async () => {
   });
 });
 
-test('it rejects a run whose finding has no anchor', () => {
+test('it rejects a run whose finding has no anchor', async () => {
   const ctx = setupTest();
 
   ctx.files.write(
@@ -214,13 +214,13 @@ test('it rejects a run whose finding has no anchor', () => {
     ]),
   );
 
-  expect(ctx.loadRuns(join(ctx.directory, 'run.json'))).rejects.toMatchObject({
+  await expect(ctx.loadRuns(join(ctx.directory, 'run.json'))).rejects.toMatchObject({
     issues: [{ path: [0, 'review', 'findings', 0, 'anchor'] }],
   });
 });
 
-test('it rejects a recorded run that does not exist with the no-such-file error', () => {
+test('it rejects a recorded run that does not exist with the no-such-file error', async () => {
   const ctx = setupTest();
 
-  expect(ctx.loadRuns(join(ctx.directory, 'run.json'))).rejects.toThrow(/ENOENT/u);
+  await expect(ctx.loadRuns(join(ctx.directory, 'run.json'))).rejects.toThrow(/ENOENT/u);
 });

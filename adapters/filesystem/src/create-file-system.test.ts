@@ -53,7 +53,7 @@ test('it reads the JSON null of a file as null', async () => {
 test('it rejects reading the JSON of a missing file with the no-such-file error', async () => {
   const ctx = await setupTest();
 
-  expect(ctx.files.readJson(join(ctx.directory, 'missing.json'))).rejects.toThrow(/ENOENT/u);
+  await expect(ctx.files.readJson(join(ctx.directory, 'missing.json'))).rejects.toThrow(/ENOENT/u);
 });
 
 test('it says whether a file exists', async () => {
@@ -73,7 +73,7 @@ test('it rejects a file whose text is not JSON', async () => {
 
   await Bun.write(join(ctx.directory, 'a.json'), '{');
 
-  expect(ctx.files.readJson(join(ctx.directory, 'a.json'))).rejects.toThrow();
+  await expect(ctx.files.readJson(join(ctx.directory, 'a.json'))).rejects.toThrow();
 });
 
 test('it lists the folders of a folder and leaves out its files', async () => {
@@ -92,7 +92,7 @@ test('it lists the folders of a folder and leaves out its files', async () => {
 test('it rejects listing a folder that does not exist', async () => {
   const ctx = await setupTest();
 
-  expect(ctx.files.listFolders(join(ctx.directory, 'missing'))).rejects.toThrow();
+  await expect(ctx.files.listFolders(join(ctx.directory, 'missing'))).rejects.toThrow();
 });
 
 test('it writes a file in folders that do not exist yet', async () => {
@@ -167,7 +167,7 @@ test('it removes a folder with what it holds', async () => {
 test('it removes nothing for a path that does not exist', async () => {
   const ctx = await setupTest();
 
-  expect(ctx.files.remove(join(ctx.directory, 'missing'))).resolves.toBeUndefined();
+  await expect(ctx.files.remove(join(ctx.directory, 'missing'))).resolves.toBeUndefined();
 });
 
 test('it makes a folder that starts with the prefix', async () => {

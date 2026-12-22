@@ -31,19 +31,19 @@ test('it posts a review result as the App whose keys the environment holds', asy
   expect(githubCollections.issueComments.all()).toMatchObject([{ authorLogin: STUB_APP_LOGIN }]);
 });
 
-test('it refuses to post when the environment holds no App keys', () => {
+test('it refuses to post when the environment holds no App keys', async () => {
   const result = buildMockReviewResult({
     pullRequest: { owner: 'example', repo: 'app', number: 9 },
   });
 
-  expect(sendResult(result, { env: {}, verify: false })).rejects.toThrowWithMessage(
+  await expect(sendResult(result, { env: {}, verify: false })).rejects.toThrowWithMessage(
     Error,
     'posting needs the App: set NOSLOP_GITHUB_APP_ID, NOSLOP_GITHUB_APP_PRIVATE_KEY and NOSLOP_GITHUB_APP_INSTALLATION_ID',
   );
 });
 
-test('it refuses to post a result that reviews no pull request', () => {
-  expect(
+test('it refuses to post a result that reviews no pull request', async () => {
+  await expect(
     sendResult(buildMockReviewResult({ pullRequest: null }), { env: {}, verify: false }),
   ).rejects.toThrowWithMessage(
     Error,
@@ -86,7 +86,7 @@ test('it verifies a result by default and posts nothing when it does not verify'
     NOSLOP_GITHUB_APP_INSTALLATION_ID: '7',
   };
 
-  expect(sendResult(result, { env })).rejects.toThrowWithMessage(
+  await expect(sendResult(result, { env })).rejects.toThrowWithMessage(
     Error,
     /^noslop posts only a verified result, so it refuses this one: the result does not verify: /u,
   );

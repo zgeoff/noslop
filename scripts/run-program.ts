@@ -26,7 +26,8 @@ export function runProgram(
   });
 
   return {
-    exitCode: result.exitCode,
+    // Bun gives null when a signal ended the program, and `process.exitCode = null` exits 0
+    exitCode: result.exitCode ?? 1,
     stdout: result.stdout.toString(),
     stderr: result.stderr.toString(),
   };

@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { setImmediate } from 'node:timers/promises';
 import { runConcurrently } from './run-concurrently';
 
 test('it returns the results in the order of the items when later tasks end first', async () => {
@@ -66,7 +67,7 @@ test('it runs every task when the limit is above the count of items', async () =
   expect(results).toStrictEqual([10, 20]);
 });
 
-test('it starts no task after one rejects, and rejects once the running tasks settle', () => {
+test('it starts no task after one rejects, and rejects once the running tasks settle', async () => {
   const gate = Promise.withResolvers<null>();
   const started: number[] = [];
   const settled: number[] = [];
@@ -83,14 +84,22 @@ test('it starts no task after one rejects, and rejects once the running tasks se
     settled.push(item);
   });
 
+  // one turn of the event loop runs every queued continuation, so a rejection that does not wait for
+  // the running task has reached the caller by now
+  await setImmediate();
+
+  const statusWhileBlocked = Bun.peek.status(run);
+
   gate.resolve(null);
 
-  expect(run).rejects.toThrowWithMessage(Error, 'the first task failed');
+  await expect(run).rejects.toThrowWithMessage(Error, 'the first task failed');
+
+  expect(statusWhileBlocked).toBe('pending');
   expect(started).toStrictEqual([1, 2]);
   expect(settled).toStrictEqual([2]);
 });
 
-test('it rejects with the first error when 2 running tasks reject', () => {
+test('it rejects with the first error when 2 running tasks reject', async () => {
   const second = Promise.withResolvers<null>();
 
   const waits: Record<number, Promise<null>> = {
@@ -102,11 +111,11 @@ test('it rejects with the first error when 2 running tasks reject', () => {
 
   second.reject(new Error('the second task failed'));
 
-  expect(run).rejects.toThrowWithMessage(Error, 'the first task failed');
+  await expect(run).rejects.toThrowWithMessage(Error, 'the first task failed');
 });
 
-test('it rejects a limit below 1', () => {
-  expect(runConcurrently([1], 0, (item) => Promise.resolve(item))).rejects.toThrowWithMessage(
+test('it rejects a limit below 1', async () => {
+  await expect(runConcurrently([1], 0, (item) => Promise.resolve(item))).rejects.toThrowWithMessage(
     Error,
     'a concurrency limit is a positive whole number, not 0',
   );

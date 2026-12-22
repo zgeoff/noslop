@@ -22,11 +22,12 @@ async function setupTest() {
   return { directory, writeEmptyDeclarations };
 }
 
-test('it builds a manifest that names the bundle, the subpath exports and no workspace dependency', async () => {
-  const manifest = await readCLIManifest();
+test('it builds a manifest that names the bundle, the subpath exports and no workspace dependency', () => {
+  const manifest = readCLIManifest();
 
-  expect(manifest).toMatchObject({
+  expect(manifest).toStrictEqual({
     name: '@noslop/cli',
+    version: expect.any(String),
     description: 'A reviewer for pull requests that coding agents write',
     license: 'MIT',
     repository: { type: 'git', url: 'git+https://github.com/zgeoff/noslop.git' },
@@ -40,13 +41,14 @@ test('it builds a manifest that names the bundle, the subpath exports and no wor
       './check': { types: './check.d.ts', default: './check.js' },
     },
     files: ['*.js', '*.d.ts'],
+    engines: { bun: '1.4.5' },
+    dependencies: { 'oxc-parser': rootPackage.workspaces.catalog['oxc-parser'] },
+    peerDependencies: { zod: '^4.6.7' },
   });
-
-  expect(manifest.engines.bun).toMatch(/^\d+\.\d+\.\d+$/u);
 });
 
-test('it pins the native parser at its catalog version and takes zod as a peer from a fixed floor', async () => {
-  const manifest = await readCLIManifest();
+test('it pins the native parser at its catalog version and takes zod as a peer from a fixed floor', () => {
+  const manifest = readCLIManifest();
 
   expect({
     dependencies: manifest.dependencies,

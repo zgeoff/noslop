@@ -53,7 +53,7 @@ test('it reads the pull request as the App whose keys the environment holds', as
     NOSLOP_GITHUB_APP_INSTALLATION_ID: '7',
   };
 
-  expect(verify(result, { env })).rejects.toThrowWithMessage(
+  await expect(verify(result, { env })).rejects.toThrowWithMessage(
     Error,
     /^the result does not verify: it reviews bbbbbbbbbbbb, but the head of the pull request is cccccccccccc; /u,
   );
@@ -146,7 +146,7 @@ test('it refuses a result when the base config names another App than the App of
     NOSLOP_GITHUB_APP_INSTALLATION_ID: '7',
   };
 
-  expect(verify(result, { env })).rejects.toThrowWithMessage(
+  await expect(verify(result, { env })).rejects.toThrowWithMessage(
     Error,
     /; the config on main names the App example-reviewer, but the App's keys belong to noslop-review\[bot\]$/u,
   );

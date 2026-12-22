@@ -29,7 +29,7 @@ test('it sends each retry only once the wait before it ends, and fails after the
 
   stub.wake();
 
-  expect(retry).rejects.toThrowWithMessage(
+  await expect(retry).rejects.toThrowWithMessage(
     Error,
     'GitHub answered the summary comment with 500 on all 4 attempts',
   );
@@ -57,12 +57,10 @@ test('it waits a minute, then longer, after each secondary limit with no retry-a
 
   const retry = withWriteRetry('review', 'once', sleep, send);
 
-  expect(retry).rejects.toThrowWithMessage(
+  await expect(retry).rejects.toThrowWithMessage(
     Error,
     'GitHub answered the review with 403 (rate limit) on all 4 attempts',
   );
-
-  await retry.catch(() => null);
 
   expect(sleep.mock.calls).toStrictEqual([[60_000], [120_000], [240_000]]);
 });
@@ -121,7 +119,7 @@ test('it waits for the reset of a spent rate limit, by the clock of the answer',
   expect(sleep.mock.calls).toStrictEqual([[31_000], [31_000], [31_000]]);
 });
 
-test('it throws a spent rate limit whose reset is an hour away at once', () => {
+test('it throws a spent rate limit whose reset is an hour away at once', async () => {
   const sleep = mock((delayMs: number) => Promise.resolve(delayMs));
 
   const send = mock(() =>
@@ -139,11 +137,14 @@ test('it throws a spent rate limit whose reset is an hour away at once', () => {
     ),
   );
 
-  expect(withWriteRetry('review', 'once', sleep, send)).rejects.toMatchObject({ status: 403 });
+  await expect(withWriteRetry('review', 'once', sleep, send)).rejects.toMatchObject({
+    status: 403,
+  });
+
   expect(sleep).not.toHaveBeenCalled();
 });
 
-test('it throws a 403 that names no rate limit at once', () => {
+test('it throws a 403 that names no rate limit at once', async () => {
   const sleep = mock((delayMs: number) => Promise.resolve(delayMs));
 
   const send = mock(() =>
@@ -155,7 +156,7 @@ test('it throws a 403 that names no rate limit at once', () => {
     ),
   );
 
-  expect(withWriteRetry('summary comment', 'repeatable', sleep, send)).rejects.toMatchObject({
+  await expect(withWriteRetry('summary comment', 'repeatable', sleep, send)).rejects.toMatchObject({
     status: 403,
   });
 
@@ -163,14 +164,17 @@ test('it throws a 403 that names no rate limit at once', () => {
   expect(send).toHaveBeenCalledOnce();
 });
 
-test('it throws a server error of a write that runs once at once', () => {
+test('it throws a server error of a write that runs once at once', async () => {
   const sleep = mock((delayMs: number) => Promise.resolve(delayMs));
 
   const send = mock(() =>
     Promise.reject(Object.assign(new Error('Server Error'), { status: 500 })),
   );
 
-  expect(withWriteRetry('review', 'once', sleep, send)).rejects.toMatchObject({ status: 500 });
+  await expect(withWriteRetry('review', 'once', sleep, send)).rejects.toMatchObject({
+    status: 500,
+  });
+
   expect(sleep).not.toHaveBeenCalled();
   expect(send).toHaveBeenCalledOnce();
 });

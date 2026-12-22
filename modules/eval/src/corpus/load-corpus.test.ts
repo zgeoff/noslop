@@ -138,7 +138,7 @@ test('it loads the silences a case expects, with and without an anchor', async (
   ]);
 });
 
-test('it rejects a silence that names no lens a finding can carry', () => {
+test('it rejects a silence that names no lens a finding can carry', async () => {
   const ctx = setupTest();
 
   ctx.files.write(
@@ -156,10 +156,10 @@ test('it rejects a silence that names no lens a finding can carry', () => {
     }),
   );
 
-  expect(ctx.loadCorpus(ctx.directory)).rejects.toThrowWithMessage(Error, /silences/u);
+  await expect(ctx.loadCorpus(ctx.directory)).rejects.toThrowWithMessage(Error, /silences/u);
 });
 
-test('it rejects a last reviewed head that is not a full commit sha', () => {
+test('it rejects a last reviewed head that is not a full commit sha', async () => {
   const ctx = setupTest();
 
   ctx.files.write(
@@ -177,10 +177,10 @@ test('it rejects a last reviewed head that is not a full commit sha', () => {
     }),
   );
 
-  expect(ctx.loadCorpus(ctx.directory)).rejects.toThrowWithMessage(Error, /reviewedHead/u);
+  await expect(ctx.loadCorpus(ctx.directory)).rejects.toThrowWithMessage(Error, /reviewedHead/u);
 });
 
-test('it rejects a case that does not match the case schema', () => {
+test('it rejects a case that does not match the case schema', async () => {
   const ctx = setupTest();
 
   ctx.files.write(
@@ -197,7 +197,7 @@ test('it rejects a case that does not match the case schema', () => {
     }),
   );
 
-  expect(ctx.loadCorpus(ctx.directory)).rejects.toThrowWithMessage(
+  await expect(ctx.loadCorpus(ctx.directory)).rejects.toThrowWithMessage(
     Error,
     /case bad is not a valid case/u,
   );
@@ -237,7 +237,7 @@ test('it loads the answered fixes of a fix-check case with the verdict each one 
   expect(cases).toStrictEqual([corpusCase]);
 });
 
-test('it rejects an answered fix whose expected verdict is neither fixed nor not-fixed', () => {
+test('it rejects an answered fix whose expected verdict is neither fixed nor not-fixed', async () => {
   const ctx = setupTest();
 
   ctx.files.write(
@@ -267,13 +267,13 @@ test('it rejects an answered fix whose expected verdict is neither fixed nor not
     }),
   );
 
-  expect(ctx.loadCorpus(ctx.directory)).rejects.toThrowWithMessage(
+  await expect(ctx.loadCorpus(ctx.directory)).rejects.toThrowWithMessage(
     Error,
     /case cart-refusal is not a valid case[\s\S]*fixes/u,
   );
 });
 
-test('it rejects a case whose list of answered fixes is empty', () => {
+test('it rejects a case whose list of answered fixes is empty', async () => {
   const ctx = setupTest();
 
   ctx.files.write(
@@ -291,18 +291,18 @@ test('it rejects a case whose list of answered fixes is empty', () => {
     }),
   );
 
-  expect(ctx.loadCorpus(ctx.directory)).rejects.toThrowWithMessage(
+  await expect(ctx.loadCorpus(ctx.directory)).rejects.toThrowWithMessage(
     Error,
     /case cart-refusal is not a valid case[\s\S]*fixes/u,
   );
 });
 
-test('it rejects a case file that holds JSON null', () => {
+test('it rejects a case file that holds JSON null', async () => {
   const ctx = setupTest();
 
   ctx.files.write(join(ctx.directory, 'empty', 'case.json'), 'null');
 
-  expect(ctx.loadCorpus(ctx.directory)).rejects.toThrowWithMessage(
+  await expect(ctx.loadCorpus(ctx.directory)).rejects.toThrowWithMessage(
     Error,
     /case empty is not a valid case/u,
   );

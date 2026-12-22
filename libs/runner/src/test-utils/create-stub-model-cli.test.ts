@@ -82,7 +82,7 @@ test('it writes no last message when the arguments lack the output flag', async 
   expect(exists).toBe(false);
 });
 
-test('it waits the scripted delay before it exits', () => {
+test('it waits the scripted delay before it exits', async () => {
   const ctx = setupTest();
 
   const stub = createStubModelCLI(ctx.directory, {
@@ -94,7 +94,7 @@ test('it waits the scripted delay before it exits', () => {
     delayMs: 30_000,
   });
 
-  expect(ctx.runner.run([stub.path], { cwd: ctx.directory, timeoutMs: 300 })).rejects.toThrow(
+  await expect(ctx.runner.run([stub.path], { cwd: ctx.directory, timeoutMs: 300 })).rejects.toThrow(
     /did not exit in 300 ms/u,
   );
 });

@@ -470,7 +470,7 @@ test('it rejects a ref that names no commit', async () => {
     { message: 'base', files: { 'src/a.ts': 'export const a = 1;\n' } },
   ]);
 
-  expect(
+  await expect(
     readChange({
       runner: ctx.runner,
       repoDir: repo.path,

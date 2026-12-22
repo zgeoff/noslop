@@ -47,10 +47,10 @@ test("it leaves out a git hook's repo variables", async () => {
   expect(result.stdout).toBe('\n');
 });
 
-test('it throws on a process that runs past its timeout', () => {
+test('it throws on a process that runs past its timeout', async () => {
   const ctx = setupTest();
 
-  expect(ctx.runner.run(['sleep', '30'], { cwd: ctx.directory, timeoutMs: 100 })).rejects.toThrow(
-    /did not exit in 100 ms/u,
-  );
+  await expect(
+    ctx.runner.run(['sleep', '30'], { cwd: ctx.directory, timeoutMs: 100 }),
+  ).rejects.toThrow(/did not exit in 100 ms/u);
 });

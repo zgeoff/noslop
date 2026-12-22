@@ -26,7 +26,7 @@ test('it reads a relative path from the working directory and trims the text', a
 test('it rejects a path that names no file', async () => {
   const ctx = await setupTest();
 
-  expect(readIssueFile(ctx.directory, 'missing.md')).rejects.toThrowWithMessage(
+  await expect(readIssueFile(ctx.directory, 'missing.md')).rejects.toThrowWithMessage(
     Error,
     '--issue-file names no file: missing.md',
   );

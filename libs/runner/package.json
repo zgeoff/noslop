@@ -10,6 +10,9 @@
   "scripts": {
     "typecheck": "tsrs --fast --noEmit"
   },
+  "dependencies": {
+    "@zgeoff/std": "catalog:"
+  },
   "devDependencies": {
     "@zgeoff/testing": "catalog:"
   }

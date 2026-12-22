@@ -3,10 +3,13 @@ import { buildStubSleep } from './build-stub-sleep';
 
 test('it hands out the delay of a sleep that started before the test asked for it', async () => {
   const stub = buildStubSleep();
-
-  void stub.sleep(1000);
+  const sleeping = stub.sleep(1000);
 
   const delayMs = await stub.nextSleep();
+
+  stub.wake();
+
+  await sleeping;
 
   expect(delayMs).toBe(1000);
 });
@@ -14,10 +17,13 @@ test('it hands out the delay of a sleep that started before the test asked for i
 test('it hands out the delay of a sleep that starts after the test asked for it', async () => {
   const stub = buildStubSleep();
   const next = stub.nextSleep();
-
-  void stub.sleep(2000);
+  const sleeping = stub.sleep(2000);
 
   const delayMs = await next;
+
+  stub.wake();
+
+  await sleeping;
 
   expect(delayMs).toBe(2000);
 });

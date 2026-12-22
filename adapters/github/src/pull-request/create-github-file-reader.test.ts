@@ -229,7 +229,7 @@ test('it throws on a symlink cycle', async () => {
     target: 'one',
   });
 
-  expect(
+  await expect(
     ctx.read({
       kind: 'github',
       owner: 'example',

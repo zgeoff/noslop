@@ -43,7 +43,7 @@ test('it writes a finding that the recorded-findings read counts as unreadable',
     findings: [buildMockFinding({ criterion: 'untested-change' })],
   });
 
-  expect(readRecordedFindings(ctx.store, 'example/app', 7)).resolves.toStrictEqual({
+  await expect(readRecordedFindings(ctx.store, 'example/app', 7)).resolves.toStrictEqual({
     findings: [],
     unreadable: 1,
   });
@@ -52,7 +52,7 @@ test('it writes a finding that the recorded-findings read counts as unreadable',
 test('it refuses a finding whose criterion already sets P1', async () => {
   const ctx = await setupTest();
 
-  expect(
+  await expect(
     seedUnreadableFinding(ctx.store, {
       findings: [buildMockFinding({ criterion: 'data-loss', severity: 'P1' })],
     }),
