@@ -117,6 +117,34 @@ test('it starts no task after one throws before it returns a promise, and reject
   expect(started).toStrictEqual([1]);
 });
 
+test('it rejects once the running tasks settle when one throws before it returns a promise', async () => {
+  const gate = Promise.withResolvers<null>();
+  const started: number[] = [];
+
+  const run = runConcurrently([1, 2, 3], 2, (item) => {
+    started.push(item);
+
+    if (item === 2) {
+      throw new Error('the second task threw');
+    }
+
+    return gate.promise;
+  });
+
+  // one turn of the event loop runs every queued continuation, so a rejection that does not wait for
+  // the running task has reached the caller by now
+  await setImmediate();
+
+  const statusWhileBlocked = Bun.peek.status(run);
+
+  gate.resolve(null);
+
+  await expect(run).rejects.toThrowWithMessage(Error, 'the second task threw');
+
+  expect(statusWhileBlocked).toBe('pending');
+  expect(started).toStrictEqual([1, 2]);
+});
+
 test('it rejects with the first error when 2 running tasks reject', async () => {
   const second = Promise.withResolvers<null>();
 
