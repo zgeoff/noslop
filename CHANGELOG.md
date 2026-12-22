@@ -2,10 +2,11 @@
 
 ## [0.4.40](https://github.com/zgeoff/noslop/compare/@noslop/cli@0.4.39...@noslop/cli@0.4.40) (2026-12-22)
 
-
 ### Bug Fixes
 
-* accept a deferral to a same-numbered pr in another repo ([#551](https://github.com/zgeoff/noslop/issues/551)) ([7a267df](https://github.com/zgeoff/noslop/commit/7a267dfc48b65f9cba0665a496103f873f0cedfa))
+- accept a deferral to a same-numbered pr in another repo
+  ([#551](https://github.com/zgeoff/noslop/issues/551))
+  ([7a267df](https://github.com/zgeoff/noslop/commit/7a267dfc48b65f9cba0665a496103f873f0cedfa))
 
 ## [0.4.39](https://github.com/zgeoff/noslop/compare/@noslop/cli@0.4.38...@noslop/cli@0.4.39) (2026-12-22)
 
