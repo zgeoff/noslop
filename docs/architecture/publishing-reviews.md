@@ -84,4 +84,4 @@ finish posting findings from a saved result and refresh the check from GitHub. T
 GitHub reporter access to SQLite only when the review selects both reporters, because opening the
 store can create it. `noslop post` cannot recover findings from SQLite or save comment links and
 dispositions there. `noslop post` exits with an error when it skips a run that has findings missing
-from the pull request.
+from the pull request, unless a clean lens review of a newer push replaced that run.

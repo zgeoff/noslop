@@ -13,7 +13,7 @@ export interface SendDependencies {
 
 export interface SentReview {
   result: ReviewResult;
-  isSkipped: boolean;
+  outcome: 'posted' | 'already-posted' | 'replaced';
 }
 
 export async function sendReviewResult(
@@ -39,25 +39,28 @@ export async function sendReviewResult(
     );
   }
 
-  const skip: { unposted: number | null } = { unposted: null };
+  const sent: Pick<SentReview, 'outcome'> & { missing: number } = { outcome: 'posted', missing: 0 };
 
   const reporter = createGitHubReporter({
     loadConnection: deps.loadConnection,
     readDeferralPolicy: (pr) => readDeferralPolicy(deps.loadConnection, pr),
-    recordSkippedReview: (unposted) => {
-      skip.unposted = unposted;
+    recordSkippedReview: (skipped) => {
+      const isReplaced = skipped.unposted > 0 && skipped.isReplaced;
+
+      sent.outcome = isReplaced ? 'replaced' : 'already-posted';
+      sent.missing = isReplaced ? 0 : skipped.unposted;
     },
   });
 
   await reporter.report(result, { logger: deps.logger, options: {} });
 
-  if (skip.unposted !== null && skip.unposted > 0) {
+  if (sent.missing > 0) {
     throw new Error(
-      `a later review of the pull request already posted, so noslop skipped this one and ${skip.unposted} of its findings are not on the pull request: review it again with --full and send that result`,
+      `a later review of the pull request already posted, so noslop skipped this one and ${sent.missing} of its findings are not on the pull request: review it again with --full and send that result`,
     );
   }
 
-  return { result, isSkipped: skip.unposted !== null };
+  return { result, outcome: sent.outcome };
 }
 
 async function verifyBeforeSend(

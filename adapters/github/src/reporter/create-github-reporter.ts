@@ -26,9 +26,10 @@ import { readPullRequestState } from '../pull-request/read-pull-request-state';
 import { buildFixConfirmations } from './build-fix-confirmations';
 import type { FindingCommentChange } from './collect-thread-resolutions';
 import { findLensHead } from './find-lens-head';
+import { isReplacedReview } from './is-replaced-review';
 import { planReviewPost } from './plan-review-post';
 import { readSummaryChange } from './read-summary-change';
-import type { PacedWrite, SummaryChange } from './types';
+import type { PacedWrite, SkippedReview, SummaryChange } from './types';
 import type { FindingThreadUpdate } from './update-finding-threads';
 import { updateFindingThreads } from './update-finding-threads';
 import { writeSkipWarning } from './write-skip-warning';
@@ -46,7 +47,7 @@ export interface GitHubReporterOptions {
     dispositions: readonly Disposition[],
   ) => Promise<void>;
 
-  recordSkippedReview?: (unposted: number) => void;
+  recordSkippedReview?: (skipped: SkippedReview) => void;
 }
 
 export function createGitHubReporter(options: GitHubReporterOptions): Reporter {
@@ -139,8 +140,13 @@ async function runReviewPost(
 
     const unposted = result.findings.filter((finding) => !posted.has(finding.id)).length;
 
-    options.recordSkippedReview?.(unposted);
-    writeSkipWarning(ctx.logger, result.head, unposted);
+    const isReplaced = isReplacedReview(result.head, {
+      summary: before.summary?.marker ?? null,
+      currentHead: before.headSha,
+    });
+
+    options.recordSkippedReview?.({ unposted, isReplaced });
+    writeSkipWarning(ctx.logger, result.head, { unposted, isReplaced });
 
     return;
   }

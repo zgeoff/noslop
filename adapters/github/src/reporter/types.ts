@@ -8,3 +8,8 @@ export interface SummaryChange {
   failedCalls: number;
   isBaseMoved: boolean;
 }
+
+export interface SkippedReview {
+  unposted: number;
+  isReplaced: boolean;
+}

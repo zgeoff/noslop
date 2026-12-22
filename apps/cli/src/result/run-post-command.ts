@@ -1,3 +1,4 @@
+import { match } from 'ts-pattern';
 import type { CLIContext } from '../context/cli-context';
 import { loadResultFile } from './load-result-file';
 import { sendReviewResult } from './send-review-result';
@@ -22,9 +23,18 @@ export async function runPostCommand(values: PostValues, ctx: CLIContext): Promi
   const target = pr === null ? result.repo : `${pr.owner}/${pr.repo}#${pr.number}`;
   const review = `the review of ${result.head.slice(0, 12)}`;
 
-  const outcome = sent.isSkipped
-    ? `skipped ${review}, because a later review already posted to ${target}; no finding is missing`
-    : `posted ${review} to ${target}`;
+  const outcome = match(sent.outcome)
+    .with('posted', () => `posted ${review} to ${target}`)
+    .with(
+      'already-posted',
+      () =>
+        `skipped ${review}, because a later review already posted to ${target}; no finding is missing`,
+    )
+    .with(
+      'replaced',
+      () => `skipped ${review}, because a review of a newer push to ${target} replaced it`,
+    )
+    .exhaustive();
 
   ctx.writeStdout(`noslop post: ${outcome}\n`);
 

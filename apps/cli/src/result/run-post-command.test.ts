@@ -132,3 +132,43 @@ test('it never says it posted a skipped review whose findings are not on the pul
     'noslop post: posted the review of bbbbbbbbbbbb to example/app#9\n',
   ]);
 });
+
+test('it exits 0 and says a newer review replaced one of an older push whose findings are not on the pull request', async () => {
+  const ctx = await setupTest();
+
+  await githubCollections.pullRequests.create({
+    owner: 'example',
+    repo: 'app',
+    number: 9,
+    baseSha: 'a'.repeat(40),
+    headSha: 'c'.repeat(40),
+  });
+
+  await ctx.post(
+    buildMockReviewResult({
+      reviewID: 'newer-push',
+      pullRequest: { owner: 'example', repo: 'app', number: 9 },
+      head: 'c'.repeat(40),
+      startedAt: '2026-10-17T10:05:00.000Z',
+      findings: [],
+    }),
+  );
+
+  const code = await ctx.post(
+    buildMockReviewResult({
+      reviewID: 'older-push',
+      pullRequest: { owner: 'example', repo: 'app', number: 9 },
+      head: 'b'.repeat(40),
+      startedAt: '2026-10-17T10:00:00.000Z',
+      findings: [buildMockFinding()],
+    }),
+  );
+
+  expect({ code, stdout: ctx.stdout }).toStrictEqual({
+    code: 0,
+    stdout: [
+      'noslop post: posted the review of cccccccccccc to example/app#9\n',
+      'noslop post: skipped the review of bbbbbbbbbbbb, because a review of a newer push to example/app#9 replaced it\n',
+    ],
+  });
+});
