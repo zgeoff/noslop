@@ -497,6 +497,162 @@ test('it keeps the files of the secrets risk class out of the worktree the calls
   expect(removedAtCall).toStrictEqual([['.env.local'], ['.env.local']]);
 });
 
+test("it keeps the adapter's agent config of the head out of the worktree the calls read", async () => {
+  const ctx = await setupTest();
+
+  const repo = await createFixtureRepo([
+    { message: 'base', files: { 'src/total.ts': 'export const zero = 0;\n' } },
+    {
+      message: 'head',
+      files: {
+        'src/total.ts': 'export const zero = 0;\nexport const one = 1;\n',
+        '.tool/config.toml': 'x = 1\n',
+      },
+    },
+  ]);
+
+  const stub = buildStubAdapter({});
+
+  await Bun.write(join(ctx.directory, 'temp', '.keep'), '');
+
+  await runReview({
+    runner: ctx.runner,
+    files: { ...ctx.files, remove: (path) => rm(path, { recursive: true, force: true }) },
+    clock: ctx.clock,
+    repoDir: repo.path,
+    repo: 'example/total',
+    base: repo.commits[0] ?? '',
+    head: repo.commits[1] ?? '',
+    config: BUILT_IN_DEFAULTS,
+    configHash: 'hash',
+    rules: null,
+    adapter: { ...stub.adapter, agentConfigPaths: ['.tool'] },
+    logger: ctx.logger,
+    tempDir: join(ctx.directory, 'temp'),
+    cache: null,
+    title: 'Add one',
+    body: '',
+    linkedIssue: null,
+    pullRequest: null,
+    isPush: false,
+    pastEscapes: [],
+  });
+
+  expect(stub.seenFiles).toStrictEqual([['src/total.ts'], ['src/total.ts']]);
+});
+
+test('it runs no git hook that the head holds', async () => {
+  const ctx = await setupTest();
+
+  const marker = join(ctx.directory, 'hook-ran');
+  const hook = `#!/bin/sh\ntouch '${marker}'\n`;
+
+  const repo = await createFixtureRepo([
+    { message: 'base', files: { 'src/total.ts': 'export const zero = 0;\n' } },
+    {
+      message: 'head',
+      files: {
+        'src/total.ts': 'export const zero = 0;\nexport const one = 1;\n',
+        '.tool/config.toml': 'x = 1\n',
+        'hooks/post-checkout': hook,
+        'hooks/post-index-change': hook,
+      },
+    },
+  ]);
+
+  await ctx.runner.run(
+    [
+      'sh',
+      '-c',
+      'chmod +x hooks/* && git add hooks && git -c user.name=Fixture -c user.email=fixture@example.com commit -qm hooks && git config core.hooksPath hooks',
+    ],
+    { cwd: repo.path },
+  );
+
+  const head = await ctx.runner.run(['git', 'rev-parse', 'HEAD'], { cwd: repo.path });
+
+  const stub = buildStubAdapter({});
+
+  await Bun.write(join(ctx.directory, 'temp', '.keep'), '');
+
+  await rm(marker, { force: true });
+
+  await runReview({
+    runner: ctx.runner,
+    files: { ...ctx.files, remove: (path) => rm(path, { recursive: true, force: true }) },
+    clock: ctx.clock,
+    repoDir: repo.path,
+    repo: 'example/total',
+    base: repo.commits[0] ?? '',
+    head: head.stdout.trim(),
+    config: BUILT_IN_DEFAULTS,
+    configHash: 'hash',
+    rules: null,
+    adapter: { ...stub.adapter, agentConfigPaths: ['.tool'] },
+    logger: ctx.logger,
+    tempDir: join(ctx.directory, 'temp'),
+    cache: null,
+    title: 'Add one',
+    body: '',
+    linkedIssue: null,
+    pullRequest: null,
+    isPush: false,
+    pastEscapes: [],
+  });
+
+  const ran = await Bun.file(marker).exists();
+
+  expect(stub.requests).not.toBeEmpty();
+  expect(ran).toBeFalse();
+});
+
+test('it removes the worktree when its preparation fails', async () => {
+  const ctx = await setupTest();
+
+  const repo = await createFixtureRepo([
+    { message: 'base', files: { 'src/total.ts': 'export const zero = 0;\n' } },
+    {
+      message: 'head',
+      files: { 'src/total.ts': 'export const zero = 0;\nexport const one = 1;\n' },
+    },
+  ]);
+
+  const stub = buildStubAdapter({});
+
+  await Bun.write(join(ctx.directory, 'temp', '.keep'), '');
+
+  await expect(
+    runReview({
+      runner: ctx.runner,
+      files: { ...ctx.files, remove: () => Promise.reject(new Error('the disk is read-only')) },
+      clock: ctx.clock,
+      repoDir: repo.path,
+      repo: 'example/total',
+      base: repo.commits[0] ?? '',
+      head: repo.commits[1] ?? '',
+      config: BUILT_IN_DEFAULTS,
+      configHash: 'hash',
+      rules: null,
+      adapter: { ...stub.adapter, agentConfigPaths: ['.tool'] },
+      logger: ctx.logger,
+      tempDir: join(ctx.directory, 'temp'),
+      cache: null,
+      title: 'Add one',
+      body: '',
+      linkedIssue: null,
+      pullRequest: null,
+      isPush: false,
+      pastEscapes: [],
+    }),
+  ).rejects.toThrowWithMessage(Error, 'the disk is read-only');
+
+  const worktrees = await ctx.runner.run(['git', 'worktree', 'list', '--porcelain'], {
+    cwd: repo.path,
+  });
+
+  expect(worktrees.stdout.match(/^worktree /gmu)).toHaveLength(1);
+});
+
 test('it removes a submodule folder that the secrets risk class names and runs the calls', async () => {
   const ctx = await setupTest();
 

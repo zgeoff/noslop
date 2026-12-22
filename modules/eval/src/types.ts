@@ -37,6 +37,10 @@ export interface CaseReviewer {
   id: string;
 
   needsWorktree?: boolean;
+
+  // The entries at the root of a repo that the reviewer's CLI would load as its own settings. The
+  // eval removes them from the worktree it makes for the reviewer.
+  agentConfigPaths?: readonly string[];
   reviewCase: (corpusCase: Case, worktree: string) => Promise<CaseReview>;
 }
 

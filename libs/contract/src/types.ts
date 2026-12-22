@@ -38,6 +38,11 @@ export interface ReviewAdapter {
   id: string;
   defaultTimeoutMs: number;
   efforts: Readonly<Record<Effort, string>>;
+
+  // What the model CLI would load from the root of the repo as its own config. A review removes it
+  // from the worktree. Each entry is one name with no slash: a removal through a folder that is a
+  // symlink could reach outside the worktree.
+  agentConfigPaths: readonly string[];
   runCall: <Output>(call: CallRequest<Output>, ctx: AdapterContext) => Promise<CallResult<Output>>;
 }
 

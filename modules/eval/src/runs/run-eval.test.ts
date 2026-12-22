@@ -1,5 +1,5 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createFixtureRepo } from '@noslop/runner/test-utils/create-fixture-repo';
@@ -14,7 +14,12 @@ async function setupTest() {
 
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
 
-  return { directory, workDir: join(directory, 'work'), runner: createTestRunner() };
+  return {
+    directory,
+    workDir: join(directory, 'work'),
+    runner: createTestRunner(),
+    files: { remove: (path: string) => rm(path, { recursive: true, force: true }) },
+  };
 }
 
 test('it reviews each case in a detached worktree of its head and removes the worktree', async () => {
@@ -51,6 +56,7 @@ test('it reviews each case in a detached worktree of its head and removes the wo
     cases: [corpusCase],
     reviewer: { id: 'stub', reviewCase },
     runner: ctx.runner,
+    files: ctx.files,
     workDir: ctx.workDir,
     parallel: 1,
   });
@@ -61,6 +67,57 @@ test('it reviews each case in a detached worktree of its head and removes the wo
   const left = await Bun.file(join(ctx.workDir, 'case-1-stub', '.git')).exists();
 
   expect(left).toBe(false);
+});
+
+test("it removes the reviewer's agent config from the worktree before the review", async () => {
+  const ctx = await setupTest();
+
+  const repo = await createFixtureRepo([
+    { message: 'base', files: { 'a.ts': 'export const a = 1;\n' } },
+    {
+      message: 'head',
+      files: { 'a.ts': 'export const a = 2;\n', '.tool/config.toml': 'x = 1\n' },
+    },
+  ]);
+
+  const seen: string[] = [];
+
+  await runEval({
+    cases: [
+      {
+        id: 'case-1',
+        repo: repo.path,
+        base: repo.commits[0] ?? '',
+        head: repo.commits[1] ?? '',
+        title: 'feat: head',
+        body: '',
+        findings: [],
+        escapes: [],
+      },
+    ],
+    reviewer: {
+      id: 'stub',
+      agentConfigPaths: ['.tool'],
+      reviewCase: async (_, worktree) => {
+        seen.push(...(await readdir(worktree)));
+
+        return {
+          findings: [],
+          failed: false,
+          tokens: { input: 0, cachedInput: 0, cacheWrite: 0, output: 0 },
+          durationMs: 1,
+          calls: 1,
+          depth: 'light',
+        };
+      },
+    },
+    runner: ctx.runner,
+    files: ctx.files,
+    workDir: ctx.workDir,
+    parallel: 1,
+  });
+
+  expect(seen.toSorted()).toStrictEqual(['.git', 'a.ts']);
 });
 
 test('it replays cases at once and keeps their order when a later case ends first', async () => {
@@ -121,6 +178,7 @@ test('it replays cases at once and keeps their order when a later case ends firs
       },
     },
     runner: ctx.runner,
+    files: ctx.files,
     workDir: ctx.workDir,
     parallel: 2,
     onCase: (run) => {
@@ -167,6 +225,7 @@ test('it hands a reviewer that checks out the head itself the repo and adds no w
     cases: [corpusCase],
     reviewer: { id: 'self', needsWorktree: false, reviewCase },
     runner: ctx.runner,
+    files: ctx.files,
     workDir: ctx.workDir,
     parallel: 1,
   });
@@ -197,6 +256,7 @@ test('it records a failed review and reports it when the repo does not exist', a
     ],
     reviewer: { id: 'stub', reviewCase: mock() },
     runner: ctx.runner,
+    files: ctx.files,
     workDir: ctx.workDir,
     parallel: 1,
     onCase,
@@ -228,6 +288,7 @@ test('it records a failed review when the head is not in the repo', async () => 
     ],
     reviewer: { id: 'stub', reviewCase: mock() },
     runner: ctx.runner,
+    files: ctx.files,
     workDir: ctx.workDir,
     parallel: 1,
   });
@@ -270,6 +331,7 @@ test('it records a failed review and removes the worktree when the reviewer thro
     ],
     reviewer: { id: 'stub', reviewCase: () => Promise.reject(new Error('the model call failed')) },
     runner: ctx.runner,
+    files: ctx.files,
     workDir: ctx.workDir,
     parallel: 1,
   });
@@ -320,6 +382,7 @@ test('it records a failed review when a reviewer that checks out the head itself
       reviewCase: () => Promise.reject(new Error('the model call failed')),
     },
     runner: ctx.runner,
+    files: ctx.files,
     workDir: ctx.workDir,
     parallel: 1,
   });

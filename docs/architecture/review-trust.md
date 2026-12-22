@@ -44,17 +44,28 @@ Noslop reads the patch and file contents from Git. Lens calls look for specific 
 They run in a temporary detached worktree at the reviewed head, as does the design pass, so the
 model can read surrounding code at the same revision as the patch. Before those calls, noslop
 removes a path from the worktree if `git ls-files` lists it and `riskClasses.secrets.paths` matches
-it. Git objects and evidence that noslop has already read from Git for the prompt can still contain
-the removed files' contents. Merge and fix confirmation calls start from the review's temporary
-directory with their evidence in the prompt.
+it. Noslop creates the worktree with Git hooks turned off, so the head can't supply a hook that runs
+during the checkout. Git objects and evidence that noslop has already read from Git for the prompt
+can still contain the removed files' contents.
+
+Noslop also removes each entry at the worktree's root that the model CLI would load as its own
+configuration, whether the entry is a folder, a file or a symlink. Each adapter lists its CLI's
+entries. The Codex adapter lists `.codex` and `.agents`, and tells the model to read their files
+from Git. The Claude adapter lists none, because its flags keep Claude Code from loading repository
+settings.
+
+Merge and fix confirmation calls start from the review's temporary directory with their evidence in
+the prompt.
 
 Both adapters tell the model to treat repository instructions as material under review. Codex runs
-in its read-only sandbox. The adapter disables automatic project instructions and turns off the MCP
-servers it reads from user and repository configuration. The adapter refuses to start Codex if it
-cannot override a server name from that configuration. The Claude adapter sets its tool list to
-`Read`, `Grep` and `Glob`, excludes user and project settings and uses strict MCP configuration.
-Both adapters validate the model's output against the call's schema. Noslop checks rule citations
-against loaded rules before accepting findings that rely on a quote.
+in its read-only sandbox. Codex can run a command outside the sandbox when a command rule allows it,
+so the adapter ignores all command rules, including the user's own, and turns off approvals. The
+adapter disables automatic project instructions and turns off the MCP servers in the user's
+configuration. The adapter refuses to start Codex if it cannot override a server name from that
+configuration. The Claude adapter sets its tool list to `Read`, `Grep` and `Glob`, excludes user and
+project settings and uses strict MCP configuration. Both adapters validate the model's output
+against the call's schema. Noslop checks rule citations against loaded rules before accepting
+findings that rely on a quote.
 
 The executable keeps `NOSLOP_GITHUB_*` variables for its own use and removes them from the
 environment that model subprocesses inherit. The filter leaves other inherited variables in place,

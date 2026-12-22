@@ -50,6 +50,11 @@ test('it runs codex review read-only against the case base in the worktree', asy
         '--base',
         'a'.repeat(40),
         '--json',
+        '--ignore-rules',
+        '-c',
+        'approval_policy="never"',
+        '-c',
+        'project_root_markers=[]',
         '-c',
         'sandbox_mode="read-only"',
         '-o',
@@ -58,6 +63,18 @@ test('it runs codex review read-only against the case base in the worktree', asy
       options: { cwd: '/work/case-1', timeoutMs: 60_000 },
     },
   ]);
+});
+
+test('it names the folders that codex would load from the head', async () => {
+  const ctx = await setupTest();
+
+  const reviewer = createCodexReviewReviewer({
+    runner: buildStubRunner([]).runner,
+    tempDir: ctx.directory,
+    timeoutMs: 60_000,
+  });
+
+  expect(reviewer.agentConfigPaths).toStrictEqual(['.codex', '.agents']);
 });
 
 test('it runs codex review against the last reviewed head of a re-review case', async () => {
@@ -95,6 +112,11 @@ test('it runs codex review against the last reviewed head of a re-review case', 
         '--base',
         'c'.repeat(40),
         '--json',
+        '--ignore-rules',
+        '-c',
+        'approval_policy="never"',
+        '-c',
+        'project_root_markers=[]',
         '-c',
         'sandbox_mode="read-only"',
         '-o',
