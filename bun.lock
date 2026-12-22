@@ -121,7 +121,7 @@
     },
     "apps/cli": {
       "name": "@noslop/cli",
-      "version": "0.4.34",
+      "version": "0.4.35",
       "bin": {
         "noslop": "./src/cli.ts",
       },
