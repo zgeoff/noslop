@@ -1,4 +1,5 @@
 import type { Finding, FixCheck } from '@noslop/contract';
+import { isTitleBasedStaticID } from '@noslop/findings';
 import type { Runner } from '@noslop/runner';
 import type { StaticRecheck } from './run-static-recheck';
 
@@ -17,39 +18,45 @@ export interface StaticFixCheckInput {
 }
 
 export async function checkStaticFix(input: StaticFixCheckInput): Promise<FixCheck> {
-  if (input.recheck.changeWide.some((finding) => finding.title === input.title)) {
-    return {
-      findingID: input.findingID,
-      fixed: false,
-      reason: 'the static check still reports it at the head',
-    };
+  const isReported = await probeReported(input);
+
+  return {
+    findingID: input.findingID,
+    fixed: !isReported,
+    reason: isReported
+      ? 'the static check still reports it at the head'
+      : 'the static check no longer reports it at the head',
+  };
+}
+
+async function probeReported(input: StaticFixCheckInput): Promise<boolean> {
+  if (input.recheck.findings.some((finding) => finding.id === input.findingID)) {
+    return true;
+  }
+
+  // an ID that holds only the title can't tell 2 findings with one title apart, so the place decides
+  const isSameTitle = (finding: Finding): boolean =>
+    finding.title === input.title &&
+    isTitleBasedStaticID(input.findingID, {
+      ...finding,
+      anchor: { ...finding.anchor, path: input.path },
+    });
+
+  if (input.recheck.changeWide.some((finding) => isSameTitle(finding))) {
+    return true;
   }
 
   const same = input.recheck.findings.filter(
-    (finding) => finding.anchor.path === input.path && finding.title === input.title,
+    (finding) => finding.anchor.path === input.path && isSameTitle(finding),
   );
 
   if (same.length === 0) {
-    return {
-      findingID: input.findingID,
-      fixed: true,
-      reason: 'the static check no longer reports it at the head',
-    };
+    return false;
   }
 
-  const isReported = await probeReportedAtPlace(input, same);
+  const isAtPlace = await probeReportedAtPlace(input, same);
 
-  return isReported
-    ? {
-        findingID: input.findingID,
-        fixed: false,
-        reason: 'the static check still reports it at the head',
-      }
-    : {
-        findingID: input.findingID,
-        fixed: true,
-        reason: 'the static check no longer reports it at the head',
-      };
+  return isAtPlace;
 }
 
 async function probeReportedAtPlace(

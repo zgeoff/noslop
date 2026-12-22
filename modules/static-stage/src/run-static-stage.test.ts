@@ -4321,6 +4321,7 @@ test('it reports a version bump outside the range of a consumer in another repo'
       severity: 'P1',
       verdict: 'CONFIRMED',
       fix: null,
+      identity: 'refused-bump\n2.0.0\nacme/site package.json',
       isChangeWide: false,
       missingChange: false,
       rule: null,
@@ -4772,5 +4773,27 @@ test('it reads a Vue component as code', async () => {
 
   expect(result.files.map((entry) => [entry.file.path, entry.file.kind])).toStrictEqual([
     ['src/App.vue', 'code'],
+  ]);
+});
+
+test('it names each test that asserts nothing by its suite and its whole title', async () => {
+  const ctx = await setupTest();
+
+  const repo = await createFixtureRepo([
+    { message: 'base', files: { 'src/zero.ts': 'export const zero = 0;\n' } },
+    {
+      message: 'head',
+      files: {
+        'src/sum.test.ts':
+          "describe('sum', () => {\n  test('it adds 2 numbers', () => {\n    sum(1);\n  });\n});\n\ndescribe('count', () => {\n  test('it adds 3 numbers', () => {\n    sum(2);\n  });\n});\n",
+      },
+    },
+  ]);
+
+  const result = await ctx.runHeadStage(repo.path, '');
+
+  expect(result.findings.map((finding) => finding.identity)).toStrictEqual([
+    'unasserted-test\nsum\nit adds 2 numbers',
+    'unasserted-test\ncount\nit adds 3 numbers',
   ]);
 });

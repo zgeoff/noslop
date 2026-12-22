@@ -2627,7 +2627,7 @@ test('it reports no missing version bump on a later push when an earlier push bu
   expect(run.result.findings).toStrictEqual([]);
 });
 
-test('it reports a missing version bump once when a later push edits another file that needs it', async () => {
+test('it gives a missing version bump one ID when a later push edits another file that needs it', async () => {
   const ctx = await setupTest();
 
   const repo = await createFixtureRepo([
@@ -2659,7 +2659,11 @@ test('it reports a missing version bump once when a later push edits another fil
     isIncremental: true,
   });
 
-  expect([first, second].map((run) => run.result.findings.length)).toStrictEqual([1, 0]);
+  expect(second.result.findings.map((finding) => finding.anchor.path)).toStrictEqual(['src/b.ts']);
+
+  expect(second.result.findings.map((finding) => finding.id)).toStrictEqual(
+    first.result.findings.map((finding) => finding.id),
+  );
 });
 
 test('it posts a missing test that the body claims when the first change sits below line 1', async () => {
@@ -2866,5 +2870,94 @@ test('it reports a missing version bump on a push that moves and renames the pac
 
   expect(run.result.findings.map((finding) => finding.title)).toStrictEqual([
     'parts changes with no version bump',
+  ]);
+});
+
+test('it keeps a new access check above one whose finding the author dismissed', async () => {
+  const ctx = await setupTest();
+
+  const filler = Array.from({ length: 12 }, (_, index) => `export const n${index} = ${index};`);
+
+  const readNote =
+    'export function readNote(user: string) {\n  if (user === "") {\n    throw new Error("forbidden");\n  }\n}\n';
+
+  const wipeNotes = readNote.replace('readNote', 'wipeNotes');
+
+  const repo = await createFixtureRepo([
+    { message: 'base', files: { 'src/zero.ts': 'export const zero = 0;\n' } },
+    { message: 'Read', files: { 'src/notes.ts': `${filler.join('\n')}\n${readNote}` } },
+    {
+      message: 'Wipe',
+      files: { 'src/notes.ts': `${wipeNotes}${filler.join('\n')}\n${readNote}` },
+    },
+  ]);
+
+  const options = { repoDir: repo.path, base: repo.commits[0] ?? '', config: BUILT_IN_DEFAULTS };
+
+  const first = await ctx.runStaticReview({ ...options, head: repo.commits[1] ?? '' });
+
+  const second = await ctx.runStaticReview({
+    ...options,
+    head: repo.commits[2] ?? '',
+    dismissedFindings: first.result.findings.map((finding) => ({
+      id: finding.id,
+      path: finding.anchor.path,
+      criterion: finding.criterion,
+      rule: null,
+      head: repo.commits[1] ?? '',
+      startLine: finding.anchor.startLine,
+      endLine: finding.anchor.endLine,
+    })),
+  });
+
+  expect([
+    second.result.findings.map((finding) => finding.anchor.startLine),
+    second.result.dropped.map((item) => [item.anchor.startLine, item.reason]),
+  ]).toStrictEqual([[2], [[19, 'answered-not-a-defect']]]);
+});
+
+test('it gives a missing named test one ID when a later push changes another file', async () => {
+  const ctx = await setupTest();
+
+  const repo = await createFixtureRepo([
+    { message: 'base', files: { 'src/zero.ts': 'export const zero = 0;\n' } },
+    { message: 'Add b', files: { 'src/b.ts': 'export const b = 1;\n' } },
+    { message: 'Add a', files: { 'src/a.ts': 'export const a = 1;\n' } },
+  ]);
+
+  const options = {
+    repoDir: repo.path,
+    base: repo.commits[0] ?? '',
+    body: 'Adds src/value.test.ts.',
+    config: BUILT_IN_DEFAULTS,
+  };
+
+  const first = await ctx.runStaticReview({ ...options, head: repo.commits[1] ?? '' });
+  const second = await ctx.runStaticReview({ ...options, head: repo.commits[2] ?? '' });
+
+  expect(second.result.findings.map((finding) => finding.id)).toStrictEqual(
+    first.result.findings.map((finding) => finding.id),
+  );
+});
+
+test('it posts each of 2 missing named tests', async () => {
+  const ctx = await setupTest();
+
+  const repo = await createFixtureRepo([
+    { message: 'base', files: { 'src/zero.ts': 'export const zero = 0;\n' } },
+    { message: 'head', files: { 'src/a.ts': 'export const a = 1;\n' } },
+  ]);
+
+  const run = await ctx.runStaticReview({
+    repoDir: repo.path,
+    base: repo.commits[0] ?? '',
+    head: repo.commits[1] ?? '',
+    body: 'Adds src/value-1.test.ts and src/value-2.test.ts.',
+    config: BUILT_IN_DEFAULTS,
+  });
+
+  expect(run.result.findings.map((finding) => finding.title)).toIncludeSameMembers([
+    'The pull request names src/value-1.test.ts, which the change does not add',
+    'The pull request names src/value-2.test.ts, which the change does not add',
   ]);
 });

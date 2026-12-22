@@ -7,6 +7,7 @@ import { findEnclosingFunction } from './find-enclosing-function';
 import { findField } from './find-field';
 import { getFields } from './get-fields';
 import { getNodeText } from './get-node-text';
+import { getOwnerPath } from './get-owner-path';
 import { isCallMatch } from './is-call-match';
 
 const STACK_KINDS: readonly StackPatternKind[] = [
@@ -53,7 +54,7 @@ export function collectCallFacts(
     matches,
   });
 
-  collectTestFacts(node, name, ctx);
+  collectTestFacts(node, name, ancestors, ctx);
   collectTypeTest(node, name, ctx);
   collectSchemaBound(node, name, ancestors, ctx);
   collectSink(node, name, ctx);
@@ -143,6 +144,7 @@ function collectSchemaBound(
       property: keyName,
       max,
       line: ctx.parsed.getLine(maxToken.start),
+      owner: getOwnerPath(ancestors),
     });
   }
 }

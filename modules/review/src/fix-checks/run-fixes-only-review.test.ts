@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { getLogger } from '@logtape/logtape';
 import { BUILT_IN_DEFAULTS } from '@noslop/config';
 import { buildStubAdapter } from '@noslop/contract/test-utils/build-stub-adapter';
+import { buildFindingID, buildStaticFindingID } from '@noslop/findings';
 import { createFixtureRepo } from '@noslop/runner/test-utils/create-fixture-repo';
 import { createTestRunner } from '@noslop/runner/test-utils/create-test-runner';
 import { createFakeClock } from '@zgeoff/testing/clock';
@@ -2991,7 +2992,23 @@ test('it judges the answers to 2 different findings in one file in calls of thei
   ]);
 });
 
-test('it rejects the fix of a missing version bump whose report now sits on another file', async () => {
+test.each([
+  [
+    'the title and the file',
+    buildFindingID(
+      'static',
+      'src/b.ts',
+      'wrong-behaviour-edge-path',
+      'kit changes with no version bump',
+    ),
+    'kit changes with no version bump',
+  ],
+  [
+    'the package, under its earlier name',
+    buildStaticFindingID('\nmissing-bump\npackage.json'),
+    'old-kit changes with no version bump',
+  ],
+])('it rejects the fix of a missing version bump whose ID holds %s', async (_, id, title) => {
   const ctx = await setupTest();
 
   const repo = await createFixtureRepo([
@@ -3020,8 +3037,8 @@ test('it rejects the fix of a missing version bump whose report now sits on anot
     configHash: 'hash',
     fixes: [
       {
-        id: 'f3a135d185244d40',
-        title: 'kit changes with no version bump',
+        id,
+        title,
         lens: 'static',
         path: 'src/b.ts',
         line: 1,
@@ -3045,9 +3062,58 @@ test('it rejects the fix of a missing version bump whose report now sits on anot
 
   expect(result.fixChecks).toStrictEqual([
     {
-      findingID: 'f3a135d185244d40',
+      findingID: id,
       fixed: false,
       reason: 'the static check still reports it at the head',
     },
   ]);
+});
+
+test('it confirms the fix of a missing named test while another test with the same short title is missing', async () => {
+  const ctx = await setupTest();
+
+  const repo = await createFixtureRepo([
+    { message: 'base', files: { 'src/zero.ts': 'export const zero = 0;\n' } },
+    { message: 'Raise it', files: { 'src/zero.ts': 'export const zero = 1;\n' } },
+    {
+      message: 'Add the first test',
+      files: { 'src/a-folder-with-a-long-name/one-value.test.ts': 'export {};\n' },
+    },
+  ]);
+
+  const stub = buildStubAdapter({});
+
+  const result = await runFixesOnlyReview({
+    runner: ctx.runner,
+    clock: ctx.clock,
+    repoDir: repo.path,
+    repo: 'example/app',
+    pullRequest: { owner: 'example', repo: 'app', number: 9 },
+    head: repo.commits[2] ?? '',
+    mergeBase: repo.commits[0] ?? '',
+    title: 'Raise it',
+    configHash: 'hash',
+    fixes: [
+      {
+        id: buildStaticFindingID('\nnamed-test\nsrc/a-folder-with-a-long-name/one-value.test.ts'),
+        title:
+          'The pull request names src/a-folder-with-a-long-name/one-val..., which the change does not add',
+        lens: 'static',
+        path: 'src/zero.ts',
+        line: 1,
+        comment: 'The change does not add the test.',
+        postedHead: repo.commits[1] ?? '',
+        commit: null,
+      },
+    ],
+    maxFileChars: 10_000,
+    maxCallChars: 1_000_000,
+    adapter: stub.adapter,
+    tempDir: ctx.directory,
+    logger: ctx.logger,
+    body: 'Adds src/a-folder-with-a-long-name/one-value.test.ts and src/a-folder-with-a-long-name/one-value-more.test.ts.',
+    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cache: null },
+  });
+
+  expect(result.fixChecks?.map((check) => check.fixed)).toStrictEqual([true]);
 });

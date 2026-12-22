@@ -1,4 +1,5 @@
 import type { DismissedFinding, Finding } from '@noslop/contract';
+import { isTitleBasedStaticID } from './ids/is-title-based-static-id';
 
 export interface QuotedFinding<Item> {
   finding: Item;
@@ -57,6 +58,11 @@ function isAnsweredBy(
     (finding.rule ?? null) === earlier.rule;
 
   if (!isSameRule) {
+    return false;
+  }
+
+  // the ID of a static finding holds while its code does, so another ID belongs to another finding
+  if (finding.lens === 'static' && !isTitleBasedStaticID(earlier.id, finding)) {
     return false;
   }
 

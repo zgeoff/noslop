@@ -3,6 +3,7 @@ import { CRITERION_SEVERITY } from '@noslop/contract';
 import type { SourceLocation } from '../types';
 
 export interface StaticFindingFields {
+  identity: string;
   title: string;
   body: string;
   anchor: SourceLocation;
@@ -13,6 +14,9 @@ export interface StaticFindingFields {
 }
 
 export interface StaticFinding extends ModelFinding {
+  // The check and the code it reports on, by names that stay the same when lines move.
+  identity: string;
+
   // True for a claim about the whole change, whose anchor can move to another file as the change
   // grows.
   isChangeWide: boolean;
@@ -32,6 +36,7 @@ export function buildStaticFinding(fields: StaticFindingFields): StaticFinding {
     unverifiedFact: null,
     missingChange: fields.missingChange ?? false,
     fix: fields.fix ?? null,
+    identity: fields.identity,
     isChangeWide: fields.isChangeWide ?? false,
   };
 }

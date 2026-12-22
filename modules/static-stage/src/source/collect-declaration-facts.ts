@@ -7,6 +7,7 @@ import { findField } from './find-field';
 import { getFields } from './get-fields';
 import { getFunctionName } from './get-function-name';
 import { getNodeText } from './get-node-text';
+import { getOwnerPath } from './get-owner-path';
 import { isFunctionNode } from './is-function-node';
 
 export function collectDeclarationFacts(
@@ -214,6 +215,7 @@ function collectSecurityFunction(
       part: 'allow-deny-check',
       detail: `${name} decides access`,
       body: body === null ? '' : ctx.parsed.text.slice(body.start, body.end),
+      owner: getOwnerPath(ancestors),
     });
   }
 

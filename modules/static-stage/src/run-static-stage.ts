@@ -220,7 +220,6 @@ export async function runStaticStage(options: RunStaticStageOptions): Promise<St
       baseManifests,
       baseTexts,
       versionsBefore,
-      earlierPaths,
       consumerManifests,
       config: options.config,
       linkedIssue: options.linkedIssue,

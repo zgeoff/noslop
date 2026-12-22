@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { buildMockFinding } from '@noslop/contract/test-utils/build-mock-finding';
+import { buildFindingID } from './ids/build-finding-id';
 import { splitDismissedFindings } from './split-dismissed-findings';
 
 test('it drops a finding in the same file under the same criterion a few lines from an answered one', () => {
@@ -332,4 +333,64 @@ test('it drops a P1 finding whose own ID was answered', () => {
       maxLines: 5,
     }),
   ).toStrictEqual({ kept: [], dismissed: [{ finding, answeredID: '1111111111111111' }] });
+});
+
+test.each([
+  ['drops', 'a few lines from', 14, []],
+  ['keeps', 'far from', 40, ['2222222222222222']],
+])(
+  'it %s a static finding %s one answered under an ID built from the title',
+  (_, __, startLine, kept) => {
+    const finding = buildMockFinding({
+      id: '2222222222222222',
+      lens: 'static',
+      anchor: { path: 'src/a.ts', startLine, endLine: startLine },
+    });
+
+    const split = splitDismissedFindings({
+      findings: [{ finding, code: 'return total;' }],
+      dismissed: [
+        {
+          finding: {
+            id: buildFindingID('static', 'src/a.ts', finding.criterion, finding.title),
+            path: 'src/a.ts',
+            criterion: finding.criterion,
+            rule: null,
+            head: 'a'.repeat(40),
+            startLine: 10,
+            endLine: 10,
+          },
+          code: 'let total = 0;',
+        },
+      ],
+      maxLines: 5,
+    });
+
+    expect(split.kept.map((item) => item.id)).toStrictEqual(kept);
+  },
+);
+
+test('it keeps a static finding beside one answered under the ID of other code', () => {
+  const finding = buildMockFinding({ id: '2222222222222222', lens: 'static' });
+
+  const split = splitDismissedFindings({
+    findings: [{ finding, code: 'return total;' }],
+    dismissed: [
+      {
+        finding: {
+          id: '1111111111111111',
+          path: 'src/a.ts',
+          criterion: finding.criterion,
+          rule: null,
+          head: 'a'.repeat(40),
+          startLine: 1,
+          endLine: 1,
+        },
+        code: 'return total;',
+      },
+    ],
+    maxLines: 5,
+  });
+
+  expect(split).toStrictEqual({ kept: [finding], dismissed: [] });
 });

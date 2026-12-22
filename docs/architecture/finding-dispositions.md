@@ -26,16 +26,20 @@ marker, the machine-readable part of the App's review summary.
 noslop reads replies to the App's finding comments. It reads inline replies in their threads and
 uses the ID in a conversation reply to identify a finding posted in the conversation. A comment can
 hold multiple findings, so noslop tracks answers by finding ID even when a single inline reply
-addresses the whole comment. The ID survives line shifts but can change with the lens, path, rule or
-criterion, or normalized title. noslop ignores an entire block if it cannot parse the answer on any
-line with a finding ID. When writing the check, noslop can reply with the accepted forms. A reply
-that noslop cannot parse leaves the previous disposition in effect. The latest parsed answer applies
-even when it fails the rules for its type.
+addresses the whole comment. The ID survives line shifts. The ID of a model finding can change with
+the lens, path, rule or criterion, or normalized title. The ID of a static finding can change with
+the path or the name of the code it reports on, such as a function or a test. For a static finding
+about the whole pull request, such as a missing version bump, the ID leaves out the path. noslop
+ignores an entire block if it cannot parse the answer on any line with a finding ID. When writing
+the check, noslop can reply with the accepted forms. A reply that noslop cannot parse leaves the
+previous disposition in effect. The latest parsed answer applies even when it fails the rules for
+its type.
 
 noslop accepts `not-a-defect` with a reason. A later review suppresses a report that matches a
 finding whose latest answer is `not-a-defect`. Matching code or nearby lines can preserve the
 dismissal for the same criterion and rule in the same file. A new P1 or `security-defect` report
-must match by ID.
+must match by ID, and so must a static finding. For an answer to an ID built from a static finding's
+title, matching code or nearby lines still count.
 
 noslop requires GitHub repository admin permission for `accepted-risk`. For `deferred`, it checks
 that a GitHub issue other than the pull request itself exists or that an external key matches

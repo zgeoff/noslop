@@ -6,6 +6,7 @@ import { findEnclosingFunction } from './find-enclosing-function';
 import { findField } from './find-field';
 import { getFields } from './get-fields';
 import { getNodeText } from './get-node-text';
+import { getOwnerPath } from './get-owner-path';
 import { isCallMatch } from './is-call-match';
 import { isFunctionNode } from './is-function-node';
 
@@ -152,6 +153,7 @@ function collectGuard(node: ASTNode, ancestors: readonly ASTNode[], ctx: Analyze
       part: 'allow-deny-check',
       detail: `denies when ${getNodeText(test, ctx, 80)}`,
       body: ctx.parsed.text.slice(node.start, node.end),
+      owner: getOwnerPath(ancestors),
     });
   }
 }
