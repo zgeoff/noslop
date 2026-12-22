@@ -3,18 +3,14 @@ import type { StaticFinding } from './build-static-finding';
 import { buildStaticFinding } from './build-static-finding';
 import { findFirstChange } from './find-first-change';
 import { formatShort } from './format-short';
-import { isAbsenceStated, isEditClaimed } from './is-edit-claimed';
+import type { TestMention } from './mentions/collect-test-mentions';
+import { collectTestMentions } from './mentions/collect-test-mentions';
 
 export interface NamedTestClaims {
   body: string;
   pullRequestAndMergePaths: readonly string[];
   headPaths: readonly string[];
 }
-
-// File-based routers name files with `$param`, `+page`, `@slot` and `(group)` parts, while Markdown
-// wraps a path in parentheses, so a parenthesis counts only as a whole segment
-const TEST_PATH_IN_TEXT =
-  /(?<![\w./*?{}\]$+@)-])(?:[\w./*?{}$+@-]|\([\w.$+@-]*\))+\.(?:test|spec)\.[cm]?[jt]sx?(?![\w-])/gu;
 
 const GLOB_CHARACTERS = /[*?{}]/u;
 
@@ -44,24 +40,24 @@ export function collectNamedTestFindings(
 
   const body = claims.body.replaceAll(URL_IN_TEXT, ' ');
 
-  const written = new Set(
-    (body.match(TEST_PATH_IN_TEXT) ?? []).filter((name) => !GLOB_CHARACTERS.test(name)),
+  const named = Map.groupBy(
+    body
+      .split(SENTENCE_BREAK)
+      .flatMap((sentence) => collectTestMentions(sentence))
+      .filter((mention) => !GLOB_CHARACTERS.test(mention.name)),
+    (mention) => mention.name.replace(/^(?:\.\.?\/)+/u, ''),
   );
 
-  const named = Map.groupBy(written, (name) => name.replace(/^(?:\.\.?\/)+/u, ''));
-  const sentences = body.split(SENTENCE_BREAK);
+  const changedNames = collectListedNames(named, changed);
+  const headNames = collectListedNames(named, claims.headPaths);
 
   return [...named]
-    .filter(([name]) => !isPathListed(name, changed))
-    .filter(([name, forms]) => {
-      const mentions = sentences.flatMap((sentence) =>
-        forms.flatMap((form) => collectMentions(sentence, form)),
-      );
-
-      return isPathListed(name, claims.headPaths)
-        ? mentions.some((mention) => isEditClaimed(mention))
-        : !mentions.every((mention) => isAbsenceStated(mention));
-    })
+    .filter(([name]) => !changedNames.has(name))
+    .filter(([name, mentions]) =>
+      headNames.has(name)
+        ? mentions.some((mention) => mention.isEditClaimed)
+        : !mentions.every((mention) => mention.isAbsenceStated),
+    )
     .map(([name]) =>
       buildStaticFinding({
         title: `The pull request names ${formatShort(name)}, which the change does not add`,
@@ -74,31 +70,35 @@ export function collectNamedTestFindings(
     );
 }
 
-function isPathListed(name: string, paths: readonly string[]): boolean {
-  return paths.some((path) => path === name || path.endsWith(`/${name}`));
-}
+// The names that are one of the paths, or its end from a slash on. A lookup for each end keeps the
+// time off the product of the names and the paths.
+function collectListedNames(
+  named: ReadonlyMap<string, TestMention[]>,
+  paths: readonly string[],
+): Set<string> {
+  const listed = new Set<string>();
 
-const NON_PROSE = /`[^`]*`|"[^"]*"/gu;
+  if (named.size === 0) {
+    return listed;
+  }
 
-interface TestMention {
-  before: string;
-  after: string;
-}
+  for (const path of paths) {
+    for (let start = 0; ;) {
+      const end = path.slice(start);
 
-// the prose on each side of each place where the sentence names the test, without the other tests,
-// the quotes and the code beside it
-function collectMentions(sentence: string, name: string): TestMention[] {
-  return [...sentence.matchAll(TEST_PATH_IN_TEXT)]
-    .filter((match) => match[0] === name)
-    .map((match) => {
-      const marked = `${sentence.slice(0, match.index)}\0${sentence.slice(match.index + name.length)}`;
+      if (named.has(end)) {
+        listed.add(end);
+      }
 
-      const prose = marked
-        .replaceAll(NON_PROSE, (quoted) => (quoted.includes('\0') ? '\0' : ' '))
-        .replaceAll(TEST_PATH_IN_TEXT, ' ');
+      const slash = path.indexOf('/', start);
 
-      const [before = '', after = ''] = prose.split('\0');
+      if (slash === -1) {
+        break;
+      }
 
-      return { before, after };
-    });
+      start = slash + 1;
+    }
+  }
+
+  return listed;
 }

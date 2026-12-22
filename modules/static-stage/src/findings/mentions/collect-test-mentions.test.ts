@@ -1,25 +1,32 @@
 import { expect, test } from 'bun:test';
-import { isAbsenceStated, isEditClaimed } from './is-edit-claimed';
+import { collectTestMentions } from './collect-test-mentions';
 
 test.each([
   ['Adds ', ''],
+  ['_Adds_ ', ''],
+  ['Adds the "slow" cases to `', '`.'],
+  ['Updates ', ': one more case.'],
+  ['- [x] Update the (', ').'],
   ['Adds a regression case to\n', '.'],
   ['Updated ', ' with a new case.'],
   ['- Changes ', ' to cover the empty list.'],
   ['This change updates ', '.'],
   ['Raises the value, and also edits ', '.'],
   ['Adds a regression test (', ').'],
-  ['Adds   and ', '.'],
+  ['Adds `b.test.ts` and ', '.'],
   ['We added a table-driven regression test, ', '.'],
   ['Remove the legacy parser and add ', '.'],
   ['', ' was updated with a new case.'],
-  ['', ' and   were rewritten.'],
-])('#isEditClaimed accepts "%s<test>%s"', (before, after) => {
-  expect(isEditClaimed({ before, after })).toBe(true);
+  ['', ' and `b.test.ts` were rewritten.'],
+])('it reads "%s<test>%s" as a claimed edit', (before, after) => {
+  expect(collectTestMentions(`${before}a.test.ts${after}`)[0]?.isEditClaimed).toBe(true);
 });
 
 test.each([
   ['Ran ', ' to check the change.'],
+  ['Changes: ', '.'],
+  ["Didn't add ", '.'],
+  ['A follow-up edits ', '.'],
   ['No changes to ', ' were needed.'],
   ['No tests were added in ', '.'],
   ['Ran newly added cases in ', '.'],
@@ -35,8 +42,8 @@ test.each([
   ['This does not add a case to ', '.'],
   ['A later pull request will update ', '.'],
   ['', ' passes after the change adds a guard.'],
-])('#isEditClaimed refuses "%s<test>%s"', (before, after) => {
-  expect(isEditClaimed({ before, after })).toBe(false);
+])('it reads "%s<test>%s" as no claimed edit', (before, after) => {
+  expect(collectTestMentions(`${before}a.test.ts${after}`)[0]?.isEditClaimed).toBe(false);
 });
 
 test.each([
@@ -46,6 +53,16 @@ test.each([
   ['This does not add ', true],
   ['Removes the need for ', true],
   ['Remove the legacy parser and add ', false],
-])('#isAbsenceStated reads "%s<test>" as %p', (before, expected) => {
-  expect(isAbsenceStated({ before, after: '.' })).toBe(expected);
+])('it reads the absence that "%s<test>" states as %p', (before, expected) => {
+  expect(collectTestMentions(`${before}a.test.ts.`)[0]?.isAbsenceStated).toBe(expected);
+});
+
+test('it reads each test of a sentence by the words around that test', () => {
+  expect(
+    collectTestMentions('Adds src/a.test.ts, then ran "bun test b.test.ts" and (group)/c.test.ts.'),
+  ).toStrictEqual([
+    { name: 'src/a.test.ts', isEditClaimed: true, isAbsenceStated: false },
+    { name: 'b.test.ts', isEditClaimed: false, isAbsenceStated: false },
+    { name: '(group)/c.test.ts', isEditClaimed: false, isAbsenceStated: false },
+  ]);
 });
