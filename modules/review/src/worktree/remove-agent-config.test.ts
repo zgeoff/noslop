@@ -84,6 +84,45 @@ test('it removes a config path that is a symlink and leaves what it points at', 
   expect(outside).toStrictEqual(['config.toml']);
 });
 
+test('it shows no deletion in git for a file name that is not UTF-8', async () => {
+  const ctx = await setupTest();
+  const repo = await createFixtureRepo([{ message: 'base', files: { 'a.ts': '1\n' } }]);
+
+  await ctx.runner.run(
+    ['sh', '-c', String.raw`mkdir .tool && : > "$(printf '.tool/caf\351')" && git add .tool`],
+    { cwd: repo.path },
+  );
+
+  await ctx.runner.run(
+    [
+      'git',
+      '-c',
+      'user.name=Fixture',
+      '-c',
+      'user.email=fixture@example.com',
+      'commit',
+      '-qm',
+      'b',
+    ],
+    { cwd: repo.path },
+  );
+
+  await removeAgentConfig({
+    runner: ctx.runner,
+    files: ctx.files,
+    worktree: repo.path,
+    paths: ['.tool'],
+  });
+
+  const status = await ctx.runner.run(['git', 'status', '--porcelain'], { cwd: repo.path });
+  const listed = await ctx.runner.run(['git', 'ls-files', '-t'], { cwd: repo.path });
+
+  expect({ status: status.stdout, listed: listed.stdout }).toStrictEqual({
+    status: '',
+    listed: 'S ".tool/caf\\351"\nH a.ts\n',
+  });
+});
+
 test('it rejects a worktree that git cannot read', async () => {
   const ctx = await setupTest();
 

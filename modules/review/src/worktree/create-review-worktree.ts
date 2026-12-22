@@ -3,6 +3,7 @@ import type { Logger } from '@logtape/logtape';
 import type { ReviewConfig } from '@noslop/contract';
 import type { Runner } from '@noslop/runner';
 import type { ReviewFiles } from '../types';
+import { NO_HOOK_FLAGS } from './constants';
 import { removeAgentConfig } from './remove-agent-config';
 
 export interface ReviewWorktreeOptions {
@@ -20,7 +21,7 @@ export interface ReviewWorktreeOptions {
 
 export async function createReviewWorktree(options: ReviewWorktreeOptions): Promise<void> {
   const result = await options.runner.run(
-    ['git', 'worktree', 'add', '--detach', options.worktree, options.head],
+    ['git', ...NO_HOOK_FLAGS, 'worktree', 'add', '--detach', options.worktree, options.head],
     { cwd: options.repoDir },
   );
 

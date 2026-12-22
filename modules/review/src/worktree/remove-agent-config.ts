@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import type { Runner } from '@noslop/runner';
 import type { ReviewFiles } from '../types';
+import { NO_HOOK_FLAGS } from './constants';
 
 export interface AgentConfigOptions {
   runner: Runner;
@@ -22,9 +23,9 @@ export async function removeAgentConfig(options: AgentConfigOptions): Promise<vo
     options.paths.map((path) => options.files.remove(join(options.worktree, path))),
   );
 
+  // git quotes a name that is not plain ASCII, so its bytes survive the trip through a string
   const listed = await runGit(options, [
     'ls-files',
-    '-z',
     '--',
     ...options.paths.map((path) => `:(top,icase,literal)${path}`),
   ]);
@@ -34,7 +35,7 @@ export async function removeAgentConfig(options: AgentConfigOptions): Promise<vo
   }
 
   // git would otherwise show each removed file as deleted by the change under review
-  await runGit(options, ['update-index', '--skip-worktree', '-z', '--stdin'], listed);
+  await runGit(options, ['update-index', '--skip-worktree', '--stdin'], listed);
 }
 
 async function runGit(
@@ -42,10 +43,13 @@ async function runGit(
   args: readonly string[],
   stdin?: string,
 ): Promise<string> {
-  const result = await options.runner.run(['git', ...args], {
-    cwd: options.worktree,
-    ...(stdin === undefined ? {} : { stdin }),
-  });
+  const result = await options.runner.run(
+    ['git', ...NO_HOOK_FLAGS, '-c', 'core.quotePath=true', ...args],
+    {
+      cwd: options.worktree,
+      ...(stdin === undefined ? {} : { stdin }),
+    },
+  );
 
   if (result.exitCode !== 0) {
     throw new Error(`git ${args[0]} failed in the review worktree: ${result.stderr.trim()}`);

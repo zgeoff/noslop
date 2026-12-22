@@ -90,6 +90,8 @@ test('it runs codex read-only with the schema, the effort and the user instructi
     '--sandbox',
     'read-only',
     '--ignore-rules',
+    'approval_policy="never"',
+    'project_root_markers=[]',
     '--output-schema',
     'model_reasoning_effort="high"',
   ]);

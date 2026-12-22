@@ -3,4 +3,5 @@ export * from './fix-checks/run-fix-checks';
 export * from './fix-checks/run-fixes-only-review';
 export * from './run-review';
 export type * from './types';
+export * from './worktree/constants';
 export * from './worktree/remove-agent-config';

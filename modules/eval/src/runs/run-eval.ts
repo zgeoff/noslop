@@ -1,6 +1,6 @@
 import { join, resolve } from 'node:path';
 import type { ReviewFiles } from '@noslop/review';
-import { removeAgentConfig } from '@noslop/review';
+import { NO_HOOK_FLAGS, removeAgentConfig } from '@noslop/review';
 import type { Runner } from '@noslop/runner';
 import { runConcurrently } from '@noslop/runner';
 import type { Case } from '../corpus/case';
@@ -44,9 +44,21 @@ async function runCaseReview(
   }
 
   const added = await options.runner
-    .run(['git', 'worktree', 'add', '--detach', '--force', worktree, corpusCase.head], {
-      cwd: corpusCase.repo,
-    })
+    .run(
+      [
+        'git',
+        ...NO_HOOK_FLAGS,
+        'worktree',
+        'add',
+        '--detach',
+        '--force',
+        worktree,
+        corpusCase.head,
+      ],
+      {
+        cwd: corpusCase.repo,
+      },
+    )
     .catch(() => null);
 
   if (added === null || added.exitCode !== 0) {
