@@ -107,26 +107,25 @@ test('it never says it posted a skipped review whose findings are not on the pul
     lines: [1],
   });
 
-  const lens = buildMockReviewResult({
-    reviewID: 'lens-run',
+  const earlier = buildMockReviewResult({
+    reviewID: 'earlier-run',
     pullRequest: { owner: 'example', repo: 'app', number: 9 },
     head: 'b'.repeat(40),
     startedAt: '2026-10-17T10:00:00.000Z',
     findings: [buildMockFinding({ anchor: { path: 'src/a.ts', startLine: 1, endLine: 1 } })],
   });
 
-  const fixes = buildMockReviewResult({
-    reviewID: 'fixes-run',
+  const later = buildMockReviewResult({
+    reviewID: 'later-run',
     pullRequest: { owner: 'example', repo: 'app', number: 9 },
     head: 'b'.repeat(40),
     startedAt: '2026-10-17T10:05:00.000Z',
-    fixesOnly: true,
     findings: [],
   });
 
-  await ctx.post(fixes);
+  await ctx.post(later);
 
-  await expect(ctx.post(lens)).rejects.toThrow();
+  await expect(ctx.post(earlier)).rejects.toThrow();
 
   expect(ctx.stdout).toStrictEqual([
     'noslop post: posted the review of bbbbbbbbbbbb to example/app#9\n',
@@ -160,7 +159,12 @@ test('it exits 0 and says a newer review replaced one of an older push whose fin
       pullRequest: { owner: 'example', repo: 'app', number: 9 },
       head: 'b'.repeat(40),
       startedAt: '2026-10-17T10:00:00.000Z',
-      findings: [buildMockFinding()],
+      findings: [
+        buildMockFinding({
+          title: 'Check the empty list',
+          anchor: { path: 'src/a.ts', startLine: 4, endLine: 6 },
+        }),
+      ],
     }),
   );
 
@@ -168,7 +172,67 @@ test('it exits 0 and says a newer review replaced one of an older push whose fin
     code: 0,
     stdout: [
       'noslop post: posted the review of cccccccccccc to example/app#9\n',
-      'noslop post: skipped the review of bbbbbbbbbbbb, because a review of a newer push to example/app#9 replaced it; 1 of its findings were not posted\n',
+      'noslop post: skipped the review of bbbbbbbbbbbb, because a review of a newer push to example/app#9 replaced it\n1 of its findings are not on the pull request, and the newer review may not have read their files; run a --full review to check for them:\n- src/a.ts:4 Check the empty list\n',
     ],
+  });
+});
+
+test('it posts the findings of a review whose push is the head again after a review of a newer push', async () => {
+  const ctx = await setupTest();
+
+  await githubCollections.pullRequests.create({
+    owner: 'example',
+    repo: 'app',
+    number: 9,
+    baseSha: 'a'.repeat(40),
+    headSha: 'c'.repeat(40),
+  });
+
+  await githubCollections.pullFiles.create({
+    owner: 'example',
+    repo: 'app',
+    number: 9,
+    path: 'src/a.ts',
+    lines: [1],
+  });
+
+  await ctx.post(
+    buildMockReviewResult({
+      reviewID: 'newer-push',
+      pullRequest: { owner: 'example', repo: 'app', number: 9 },
+      head: 'c'.repeat(40),
+      startedAt: '2026-10-17T10:05:00.000Z',
+      findings: [],
+    }),
+  );
+
+  await githubCollections.pullRequests.update((query) => query.where({ number: 9 }), {
+    data(pullRequest) {
+      pullRequest.headSha = 'b'.repeat(40);
+    },
+  });
+
+  const code = await ctx.post(
+    buildMockReviewResult({
+      reviewID: 'older-push',
+      pullRequest: { owner: 'example', repo: 'app', number: 9 },
+      head: 'b'.repeat(40),
+      startedAt: '2026-10-17T10:00:00.000Z',
+      findings: [buildMockFinding({ anchor: { path: 'src/a.ts', startLine: 1, endLine: 1 } })],
+    }),
+  );
+
+  expect({ code, last: ctx.stdout.at(-1) }).toStrictEqual({
+    code: 0,
+    last: 'noslop post: posted the review of bbbbbbbbbbbb to example/app#9\n',
+  });
+
+  expect(
+    githubCollections.reviewComments.all().map((comment) => [comment.path, comment.line]),
+  ).toStrictEqual([['src/a.ts', 1]]);
+
+  expect(githubCollections.checkRuns.all().at(-1)).toMatchObject({
+    headSha: 'b'.repeat(40),
+    conclusion: 'failure',
   });
 });

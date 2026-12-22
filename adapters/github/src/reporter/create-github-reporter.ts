@@ -129,6 +129,7 @@ async function runReviewPost(
       posted,
       recorded,
       unreadable: before.unreadable,
+      currentHead: before.headSha,
     },
     result,
   );
@@ -138,7 +139,7 @@ async function runReviewPost(
   if (!plan.writesSummary) {
     await runCheck(options, connection, { pullRequest: pr, head: result.head }, ctx);
 
-    const unposted = result.findings.filter((finding) => !posted.has(finding.id)).length;
+    const unposted = result.findings.filter((finding) => !posted.has(finding.id));
 
     const isReplaced = isReplacedReview(result.head, {
       summary: before.summary?.marker ?? null,

@@ -7,7 +7,7 @@ test('it writes the first review of a pull request in full', () => {
   const finding = buildMockFinding({ id: '1111111111111111' });
 
   const plan = planReviewPost(
-    { summary: null, posted: new Set(), recorded: [], unreadable: 0 },
+    { summary: null, posted: new Set(), recorded: [], unreadable: 0, currentHead: 'b'.repeat(40) },
     buildMockReviewResult({ reviewID: 'review-a', findings: [finding] }),
   );
 
@@ -33,6 +33,7 @@ test('it writes a repost of the latest review without listing it again', () => {
       posted: new Set(),
       recorded: [],
       unreadable: 0,
+      currentHead: 'b'.repeat(40),
     },
     buildMockReviewResult({ reviewID: 'review-b', startedAt: '2026-10-17T10:05:00.000Z' }),
   );
@@ -59,6 +60,7 @@ test('it lists a fixes-only run among the reviews it wrote', () => {
       posted: new Set(),
       recorded: [],
       unreadable: 0,
+      currentHead: 'b'.repeat(40),
     },
     buildMockReviewResult({
       reviewID: 'review-c',
@@ -89,6 +91,7 @@ test('it leaves the summary to a later review when a listed earlier review is re
       posted: new Set(),
       recorded: [],
       unreadable: 0,
+      currentHead: 'b'.repeat(40),
     },
     buildMockReviewResult({
       reviewID: 'review-a',
@@ -118,6 +121,7 @@ test('it leaves the summary to a later review when an unlisted review that start
       posted: new Set(),
       recorded: [],
       unreadable: 0,
+      currentHead: 'b'.repeat(40),
     },
     buildMockReviewResult({
       reviewID: 'review-a',
@@ -151,6 +155,7 @@ test.each([
       posted: new Set(),
       recorded: [],
       unreadable: 0,
+      currentHead: 'b'.repeat(40),
     },
     buildMockReviewResult({ reviewID: 'review-b', startedAt }),
   );
@@ -176,6 +181,7 @@ test('it writes an unlisted review in full when the summary marker holds no star
       posted: new Set(),
       recorded: [],
       unreadable: 0,
+      currentHead: 'b'.repeat(40),
     },
     buildMockReviewResult({ reviewID: 'review-a', startedAt: '2026-10-17T09:00:00.000Z' }),
   );
@@ -197,6 +203,7 @@ test('it posts no finding that a comment already carries', () => {
       posted: new Set(['1111111111111111', '2222222222222222']),
       recorded: [],
       unreadable: 0,
+      currentHead: 'b'.repeat(40),
     },
     buildMockReviewResult({
       reviewID: 'review-a',
@@ -227,6 +234,7 @@ test('it posts each new finding on the pull request however many reviews came be
       posted: new Set(),
       recorded: [],
       unreadable: 0,
+      currentHead: 'b'.repeat(40),
     },
     buildMockReviewResult({ reviewID: 'review-d', findings: [unwritten, written] }),
   );
@@ -247,6 +255,7 @@ test('it carries each recorded finding that no comment or finding of the review 
         unposted,
       ],
       unreadable: 0,
+      currentHead: 'b'.repeat(40),
     },
     buildMockReviewResult({
       reviewID: 'review-b',
@@ -264,9 +273,44 @@ test('it carries no recorded finding onto the pull request when a finding commen
       posted: new Set(),
       recorded: [buildMockFinding({ id: '1111111111111111', anchorCommit: 'a'.repeat(40) })],
       unreadable: 1,
+      currentHead: 'b'.repeat(40),
     },
     buildMockReviewResult({ reviewID: 'review-b', findings: [] }),
   );
 
   expect(plan.carried).toStrictEqual([]);
+});
+
+test('it writes an unlisted review that started before the summary when only it read the current head', () => {
+  const finding = buildMockFinding({ id: '1111111111111111' });
+
+  const plan = planReviewPost(
+    {
+      summary: {
+        head: 'c'.repeat(40),
+        reported: [],
+        failedCalls: 0,
+        confirmed: [],
+        reviewIDs: ['review-b'],
+        startedAt: '2026-10-17T10:05:00.000Z',
+      },
+      posted: new Set(),
+      recorded: [],
+      unreadable: 0,
+      currentHead: 'b'.repeat(40),
+    },
+    buildMockReviewResult({
+      reviewID: 'review-a',
+      head: 'b'.repeat(40),
+      startedAt: '2026-10-17T10:00:00.000Z',
+      findings: [finding],
+    }),
+  );
+
+  expect(plan).toStrictEqual({
+    writesSummary: true,
+    reviewIDs: ['review-b', 'review-a'],
+    inline: [finding],
+    carried: [],
+  });
 });

@@ -118,26 +118,25 @@ test('it rejects a result it skips for a later review while its findings are not
     lines: [1],
   });
 
-  const lens = buildMockReviewResult({
-    reviewID: 'lens-run',
+  const earlier = buildMockReviewResult({
+    reviewID: 'earlier-run',
     pullRequest: { owner: 'example', repo: 'app', number: 9 },
     head: 'b'.repeat(40),
     startedAt: '2026-10-17T10:00:00.000Z',
     findings: [buildMockFinding({ anchor: { path: 'src/a.ts', startLine: 1, endLine: 1 } })],
   });
 
-  const fixes = buildMockReviewResult({
-    reviewID: 'fixes-run',
+  const later = buildMockReviewResult({
+    reviewID: 'later-run',
     pullRequest: { owner: 'example', repo: 'app', number: 9 },
     head: 'b'.repeat(40),
     startedAt: '2026-10-17T10:05:00.000Z',
-    fixesOnly: true,
     findings: [],
   });
 
-  await sendResult(fixes, { env: ctx.env, verify: false });
+  await sendResult(later, { env: ctx.env, verify: false });
 
-  await expect(sendResult(lens, { env: ctx.env, verify: false })).rejects.toThrowWithMessage(
+  await expect(sendResult(earlier, { env: ctx.env, verify: false })).rejects.toThrowWithMessage(
     Error,
     'a later review of the pull request already posted, so noslop skipped this one and 1 of its findings are not on the pull request: review it again with --full and send that result',
   );

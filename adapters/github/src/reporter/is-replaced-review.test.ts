@@ -38,3 +38,18 @@ test.each([
 
   expect(isReplaced).toBeFalse();
 });
+
+test('it never counts a review of the current head as replaced', () => {
+  const isReplaced = isReplacedReview('b'.repeat(40), {
+    summary: {
+      head: 'c'.repeat(40),
+      lensHead: 'c'.repeat(40),
+      reported: [],
+      failedCalls: 0,
+      confirmed: [],
+    },
+    currentHead: 'b'.repeat(40),
+  });
+
+  expect(isReplaced).toBeFalse();
+});

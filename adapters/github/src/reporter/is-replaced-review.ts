@@ -11,7 +11,7 @@ export interface PostedReview {
 export function isReplacedReview(skippedHead: string, posted: PostedReview): boolean {
   const lensHead = findLensHead(posted.summary);
 
-  if (lensHead === null || lensHead === skippedHead) {
+  if (lensHead === null || lensHead === skippedHead || skippedHead === posted.currentHead) {
     return false;
   }
 

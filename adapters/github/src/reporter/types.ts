@@ -1,3 +1,4 @@
+import type { Finding } from '@noslop/contract';
 import type { NetChangeKey } from '../markers/net-change-key';
 
 export type PacedWrite = (send: () => Promise<void>) => Promise<void>;
@@ -10,6 +11,6 @@ export interface SummaryChange {
 }
 
 export interface SkippedReview {
-  unposted: number;
+  unposted: readonly Finding[];
   isReplaced: boolean;
 }

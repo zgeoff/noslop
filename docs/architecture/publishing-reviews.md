@@ -48,7 +48,8 @@ so a queued post reads what the prior attempt left behind even if that attempt f
 latest run retries, the reporter can finish missing writes without listing the run twice or
 reposting findings it can already see. A run listed before the latest leaves the findings and
 summary untouched. An unlisted run does the same if the summary records a start time and the run
-started earlier.
+started earlier, unless the run reviewed the current head and the summary names another head. A
+force-push back to an earlier commit can cause this.
 
 The reporter writes the summary only after writing the findings. Even an older retry can refresh the
 check using GitHub state and the head read for that check. If the pull request's base branch differs

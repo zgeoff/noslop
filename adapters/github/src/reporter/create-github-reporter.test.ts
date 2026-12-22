@@ -1491,6 +1491,7 @@ test('it warns that a skipped review has findings that are not on the pull reque
     owner: 'example',
     repo: 'app',
     number: 5,
+    baseSha: 'a'.repeat(40),
     headSha: 'b'.repeat(40),
   });
 
@@ -1501,7 +1502,6 @@ test('it warns that a skipped review has findings that are not on the pull reque
       head: 'b'.repeat(40),
       startedAt: '2026-10-17T10:05:00.000Z',
       findings: [],
-      fixesOnly: true,
     }),
     { logger: ctx.logger, options: {} },
   );
@@ -1518,7 +1518,99 @@ test('it warns that a skipped review has findings that are not on the pull reque
   );
 
   expect(ctx.warnings).toStrictEqual([
-    'skipped the review of bbbbbbbbbbbb, because a later one already posted; 1 of its findings are not on the pull request',
+    'skipped the review of bbbbbbbbbbbb, because a later one already posted; 1 of its findings are not on the pull request, so review again with --full: src/a.ts:1 Return the total of every item',
+  ]);
+});
+
+test('it posts the findings of a lens review after a fixes-only run that started later judged no fix', async () => {
+  const ctx = setupTest();
+
+  await githubCollections.pullRequests.create({
+    owner: 'example',
+    repo: 'app',
+    number: 5,
+    baseSha: 'a'.repeat(40),
+    headSha: 'b'.repeat(40),
+  });
+
+  await githubCollections.pullFiles.create({
+    owner: 'example',
+    repo: 'app',
+    number: 5,
+    path: 'src/a.ts',
+    lines: [1],
+  });
+
+  await ctx.reporter.report(
+    buildMockReviewResult({
+      reviewID: 'fixes-run',
+      pullRequest: { owner: 'example', repo: 'app', number: 5 },
+      head: 'b'.repeat(40),
+      startedAt: '2026-10-17T10:05:00.000Z',
+      findings: [],
+      fixesOnly: true,
+    }),
+    { logger: ctx.logger, options: {} },
+  );
+
+  await ctx.reporter.report(
+    buildMockReviewResult({
+      reviewID: 'lens-run',
+      pullRequest: { owner: 'example', repo: 'app', number: 5 },
+      head: 'b'.repeat(40),
+      startedAt: '2026-10-17T10:00:00.000Z',
+      findings: [buildMockFinding()],
+    }),
+    { logger: ctx.logger, options: {} },
+  );
+
+  expect(githubCollections.reviewComments.all().map((comment) => comment.path)).toStrictEqual([
+    'src/a.ts',
+  ]);
+
+  expect(githubCollections.checkRuns.all().at(-1)?.conclusion).toBe('failure');
+});
+
+test('it warns of the unposted findings of a review that a review of a newer push replaced', async () => {
+  const ctx = setupTest();
+
+  await githubCollections.pullRequests.create({
+    owner: 'example',
+    repo: 'app',
+    number: 5,
+    baseSha: 'a'.repeat(40),
+    headSha: 'c'.repeat(40),
+  });
+
+  await ctx.reporter.report(
+    buildMockReviewResult({
+      reviewID: 'newer-push',
+      pullRequest: { owner: 'example', repo: 'app', number: 5 },
+      head: 'c'.repeat(40),
+      startedAt: '2026-10-17T10:05:00.000Z',
+      findings: [],
+    }),
+    { logger: ctx.logger, options: {} },
+  );
+
+  await ctx.reporter.report(
+    buildMockReviewResult({
+      reviewID: 'older-push',
+      pullRequest: { owner: 'example', repo: 'app', number: 5 },
+      head: 'b'.repeat(40),
+      startedAt: '2026-10-17T10:00:00.000Z',
+      findings: [
+        buildMockFinding({
+          title: 'Check the empty list',
+          anchor: { path: 'src/a.ts', startLine: 4, endLine: 6 },
+        }),
+      ],
+    }),
+    { logger: ctx.logger, options: {} },
+  );
+
+  expect(ctx.warnings).toStrictEqual([
+    'skipped the review of bbbbbbbbbbbb, because a review of a newer push replaced it; 1 of its findings are not on the pull request, so review again with --full: src/a.ts:4 Check the empty list',
   ]);
 });
 
