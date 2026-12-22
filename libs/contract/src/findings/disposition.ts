@@ -16,7 +16,7 @@ export const dispositionSchema = z
   })
   .refine((disposition) => disposition.kind === 'fixed' || disposition.value !== '', {
     path: ['value'],
-    message: 'only a `fixed` disposition may have no value',
+    error: 'only a `fixed` disposition may have no value',
   });
 
 export type Disposition = z.infer<typeof dispositionSchema>;
