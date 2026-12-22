@@ -1518,7 +1518,7 @@ test('it warns that a skipped review has findings that are not on the pull reque
   );
 
   expect(ctx.warnings).toStrictEqual([
-    'skipped the review of bbbbbbbbbbbb, because a later one already posted; 1 of its findings are not on the pull request, so review again with --full: src/a.ts:1 Return the total of every item',
+    'skipped the review of bbbbbbbbbbbb, because another one already posted; 1 of its findings are not on the pull request, so review again with --full: src/a.ts:1 Return the total of every item',
   ]);
 });
 

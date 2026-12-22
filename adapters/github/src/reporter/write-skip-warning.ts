@@ -13,7 +13,7 @@ export function writeSkipWarning(
 
   const cause = skipped.isReplaced
     ? 'a review of a newer push replaced it'
-    : 'a later one already posted';
+    : 'another one already posted';
 
   const findings = skipped.unposted.map((finding) => formatFindingLine(finding)).join('; ');
 

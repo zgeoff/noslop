@@ -30,7 +30,7 @@ export async function runPostCommand(values: PostValues, ctx: CLIContext): Promi
     .with(
       'already-posted',
       () =>
-        `skipped ${review}, because a later review already posted to ${target}; no finding is missing`,
+        `skipped ${review}, because another review already posted to ${target}; no finding is missing`,
     )
     .with(
       'replaced',

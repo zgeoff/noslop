@@ -84,7 +84,7 @@ test('it exits 0 and says it skipped a review whose findings are already on the 
     stdout: [
       'noslop post: posted the review of bbbbbbbbbbbb to example/app#9\n',
       'noslop post: posted the review of bbbbbbbbbbbb to example/app#9\n',
-      'noslop post: skipped the review of bbbbbbbbbbbb, because a later review already posted to example/app#9; no finding is missing\n',
+      'noslop post: skipped the review of bbbbbbbbbbbb, because another review already posted to example/app#9; no finding is missing\n',
     ],
   });
 });

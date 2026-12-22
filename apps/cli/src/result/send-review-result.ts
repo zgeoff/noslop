@@ -57,7 +57,7 @@ export async function sendReviewResult(
 
   if (sent.outcome === 'already-posted' && sent.unposted.length > 0) {
     throw new Error(
-      `a later review of the pull request already posted, so noslop skipped this one and ${sent.unposted.length} of its findings are not on the pull request: review it again with --full and send that result`,
+      `another review of the pull request already posted, so noslop skipped this one and ${sent.unposted.length} of its findings are not on the pull request: review it again with --full and send that result`,
     );
   }
 

@@ -138,7 +138,7 @@ test('it rejects a result it skips for a later review while its findings are not
 
   await expect(sendResult(earlier, { env: ctx.env, verify: false })).rejects.toThrowWithMessage(
     Error,
-    'a later review of the pull request already posted, so noslop skipped this one and 1 of its findings are not on the pull request: review it again with --full and send that result',
+    'another review of the pull request already posted, so noslop skipped this one and 1 of its findings are not on the pull request: review it again with --full and send that result',
   );
 });
 
