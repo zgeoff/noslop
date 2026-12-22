@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.37](https://github.com/zgeoff/noslop/compare/@noslop/cli@0.4.36...@noslop/cli@0.4.37) (2026-12-22)
+
+### Bug Fixes
+
+- **cli:** fail noslop post when it skips unposted findings
+  ([#543](https://github.com/zgeoff/noslop/issues/543))
+  ([4b7f4e9](https://github.com/zgeoff/noslop/commit/4b7f4e910f81468505f4bec60e47e351ff43a97c))
+
 ## [0.4.36](https://github.com/zgeoff/noslop/compare/@noslop/cli@0.4.35...@noslop/cli@0.4.36) (2026-12-22)
 
 ### Bug Fixes
