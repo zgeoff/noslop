@@ -1,1 +1,10 @@
+import type { NetChangeKey } from '../markers/net-change-key';
+
 export type PacedWrite = (send: () => Promise<void>) => Promise<void>;
+
+export interface SummaryChange {
+  head: string;
+  key?: NetChangeKey;
+  failedCalls: number;
+  isBaseMoved: boolean;
+}

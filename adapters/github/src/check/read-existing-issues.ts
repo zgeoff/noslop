@@ -24,7 +24,7 @@ export async function readExistingIssues(
       continue;
     }
 
-    const found = await probeIssue(client, issue);
+    const found = await probeIssue(client, issue, pr);
 
     if (found) {
       existing.add(value);
@@ -68,17 +68,23 @@ function isIssueKey(value: string, issueKeys: readonly string[]): boolean {
   return issueKeys.some((pattern) => new RegExp(pattern, 'u').test(token));
 }
 
-async function probeIssue(client: GitHubClient, issue: IssueRef): Promise<boolean> {
+async function probeIssue(
+  client: GitHubClient,
+  issue: IssueRef,
+  pr: PullRequestRef,
+): Promise<boolean> {
   try {
-    await client.request('GET /repos/{owner}/{repo}/issues/{issue_number}', {
+    const response = await client.request('GET /repos/{owner}/{repo}/issues/{issue_number}', {
       owner: issue.owner,
       repo: issue.repo,
       issue_number: issue.number,
     });
 
-    return true;
+    // the endpoint serves a pull request too, and follows a renamed repo, so the names in the answer
+    // can differ from the pull request's own
+    return response.data.pull_request === undefined || response.data.number !== pr.number;
   } catch (error) {
-    if (isNotFound(error)) {
+    if (isMissing(error)) {
       return false;
     }
 
@@ -86,6 +92,12 @@ async function probeIssue(client: GitHubClient, issue: IssueRef): Promise<boolea
   }
 }
 
-function isNotFound(error: unknown): boolean {
-  return typeof error === 'object' && error !== null && 'status' in error && error.status === 404;
+// GitHub answers 410 for an issue that was deleted
+function isMissing(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'status' in error &&
+    (error.status === 404 || error.status === 410)
+  );
 }

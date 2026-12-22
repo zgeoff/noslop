@@ -4,7 +4,19 @@ import { githubCollections } from '@noslop/github/test-utils/github-collections'
 import { STUB_APP_LOGIN } from '@noslop/github/test-utils/github-handlers';
 import { check } from './check';
 
+function setupTest() {
+  return {
+    env: {
+      NOSLOP_GITHUB_APP_ID: '1',
+      NOSLOP_GITHUB_APP_PRIVATE_KEY: buildStubAppKey(),
+      NOSLOP_GITHUB_APP_INSTALLATION_ID: '7',
+    },
+  };
+}
+
 test('it sets the check as the App whose keys the environment holds and returns its outcome', async () => {
+  const ctx = setupTest();
+
   await githubCollections.pullRequests.create({
     owner: 'example',
     repo: 'app',
@@ -24,11 +36,7 @@ test('it sets the check as the App whose keys the environment holds and returns 
   const outcome = await check(
     { owner: 'example', repo: 'app', number: 9 },
     {
-      env: {
-        NOSLOP_GITHUB_APP_ID: '1',
-        NOSLOP_GITHUB_APP_PRIVATE_KEY: buildStubAppKey(),
-        NOSLOP_GITHUB_APP_INSTALLATION_ID: '7',
-      },
+      env: ctx.env,
     },
   );
 
@@ -92,4 +100,39 @@ test('it refuses to check under a token without readOnly', async () => {
   await expect(
     check({ owner: 'example', repo: 'app', number: 9 }, { env: { GITHUB_TOKEN: 'ghp_ci_job' } }),
   ).rejects.toThrowWithMessage(Error, /^checking sets the check run as the App: /u);
+});
+
+test('it refuses the keys of an App that github.app does not name, and sets no check run', async () => {
+  const ctx = setupTest();
+
+  await githubCollections.pullRequests.create({
+    owner: 'example',
+    repo: 'app',
+    number: 9,
+    baseRef: 'main',
+    baseSha: 'a'.repeat(40),
+    headSha: 'b'.repeat(40),
+  });
+
+  await githubCollections.files.create({
+    owner: 'example',
+    repo: 'app',
+    ref: 'a'.repeat(40),
+    path: 'review.json',
+    content: '{ "github": { "app": "example-reviewer" } }\n',
+  });
+
+  const outcome = check(
+    { owner: 'example', repo: 'app', number: 9 },
+    {
+      env: ctx.env,
+    },
+  );
+
+  await expect(outcome).rejects.toThrowWithMessage(
+    Error,
+    /^github\.app names the App example-reviewer, but the App's keys belong to /u,
+  );
+
+  expect(githubCollections.checkRuns.all()).toStrictEqual([]);
 });

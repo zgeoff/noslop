@@ -17,6 +17,7 @@ import { GITHUB_API_URL, STUB_APP_LOGIN } from '../test-utils/github-handlers';
 import { githubNetwork } from '../test-utils/github-network';
 import { watchGitHubRequests } from '../test-utils/watch-github-requests';
 import { createGitHubReporter } from './create-github-reporter';
+import { findLensHead } from './find-lens-head';
 
 function setupTest() {
   const warnings: string[] = [];
@@ -412,6 +413,7 @@ test('it writes no kept ranges or review count to the summary marker and reads a
     owner: 'example',
     repo: 'app',
     number: 5,
+    baseSha: 'b'.repeat(40),
     headSha: 'c'.repeat(40),
   });
 
@@ -1965,6 +1967,7 @@ test('it drops the failed fix call of an earlier fixes-only run when a later one
     owner: 'example',
     repo: 'app',
     number: 5,
+    baseSha: 'a'.repeat(40),
     headSha: 'b'.repeat(40),
   });
 
@@ -2790,6 +2793,7 @@ test('it writes the net-change key of a lens review with no failed call as the l
     owner: 'example',
     repo: 'app',
     number: 5,
+    baseSha: 'a'.repeat(40),
     headSha: 'c'.repeat(40),
   });
 
@@ -2896,6 +2900,7 @@ test('it keeps the key of the last lens review when a fixes-only run moves the k
     owner: 'example',
     repo: 'app',
     number: 5,
+    baseSha: 'b'.repeat(40),
     headSha: 'c'.repeat(40),
   });
 
@@ -5074,4 +5079,230 @@ test('it reads no review thread for a review that confirms no fix', async () => 
   );
 
   expect(urls).not.toContain(GITHUB_GRAPHQL_URL);
+});
+
+test('it records no lens review, and warns, when the base branch changed between the review and the post', async () => {
+  const ctx = setupTest();
+
+  await githubCollections.pullRequests.create({
+    owner: 'example',
+    repo: 'app',
+    number: 5,
+    baseSha: 'a'.repeat(40),
+    headSha: 'c'.repeat(40),
+  });
+
+  await githubCollections.pullFiles.create({
+    owner: 'example',
+    repo: 'app',
+    number: 5,
+    path: 'src/parent-layer.ts',
+    patch: '@@ -0,0 +1 @@\n+export const parent = 1;',
+  });
+
+  await ctx.reporter.report(
+    buildMockReviewResult({
+      pullRequest: { owner: 'example', repo: 'app', number: 5 },
+      base: 'b'.repeat(40),
+      head: 'c'.repeat(40),
+      findings: [],
+    }),
+    { logger: ctx.logger, options: {} },
+  );
+
+  const connection = await createGitHubConnection({
+    appID: 1,
+    privateKey: buildStubAppKey(),
+    installationID: 7,
+  });
+
+  const state = await readPullRequestState(connection, {
+    owner: 'example',
+    repo: 'app',
+    number: 5,
+  });
+
+  const marker = state.summary?.marker;
+
+  expect(marker).toStrictEqual({
+    head: 'c'.repeat(40),
+    checked: [],
+    reviewIDs: ['review-1'],
+    reported: [],
+    failedCalls: 0,
+    confirmed: [],
+    startedAt: '2026-10-17T10:00:00.000Z',
+  });
+
+  expect(findLensHead(marker ?? null)).toBeNull();
+
+  expect(ctx.warnings).toStrictEqual([
+    'the base of the pull request changed during the review of cccccccccccc, so the next review reads the whole change',
+  ]);
+});
+
+test('it keeps the key of the last lens review and drops its head when the base branch changed during a later one', async () => {
+  const ctx = setupTest();
+
+  await githubCollections.pullRequests.create({
+    owner: 'example',
+    repo: 'app',
+    number: 5,
+    baseSha: 'a'.repeat(40),
+    headSha: 'c'.repeat(40),
+  });
+
+  await githubCollections.issueComments.create({
+    owner: 'example',
+    repo: 'app',
+    number: 5,
+    authorLogin: STUB_APP_LOGIN,
+    authorType: 'Bot',
+    body: `<!-- noslop:summary {"head":"${'d'.repeat(40)}","reported":[],"failedCalls":0,"lensHead":"${'d'.repeat(40)}","lensKey":{"files":{"src/a.ts":"1111111111111111"}},"reviewIDs":["review-0"]} -->`,
+  });
+
+  await ctx.reporter.report(
+    buildMockReviewResult({
+      pullRequest: { owner: 'example', repo: 'app', number: 5 },
+      base: 'b'.repeat(40),
+      head: 'c'.repeat(40),
+      findings: [],
+    }),
+    { logger: ctx.logger, options: {} },
+  );
+
+  const connection = await createGitHubConnection({
+    appID: 1,
+    privateKey: buildStubAppKey(),
+    installationID: 7,
+  });
+
+  const state = await readPullRequestState(connection, {
+    owner: 'example',
+    repo: 'app',
+    number: 5,
+  });
+
+  const marker = state.summary?.marker ?? null;
+
+  expect(marker).toStrictEqual({
+    head: 'c'.repeat(40),
+    checked: [],
+    lensKey: { files: { 'src/a.ts': '1111111111111111' } },
+    reviewIDs: ['review-0', 'review-1'],
+    reported: [],
+    failedCalls: 0,
+    confirmed: [],
+    startedAt: '2026-10-17T10:00:00.000Z',
+  });
+
+  expect(findLensHead(marker)).toBeNull();
+});
+
+test('it keeps the key of the last lens review and drops its head when the base branch changed during a fixes-only run', async () => {
+  const ctx = setupTest();
+
+  await githubCollections.pullRequests.create({
+    owner: 'example',
+    repo: 'app',
+    number: 5,
+    baseSha: 'a'.repeat(40),
+    headSha: 'c'.repeat(40),
+  });
+
+  await githubCollections.issueComments.create({
+    owner: 'example',
+    repo: 'app',
+    number: 5,
+    authorLogin: STUB_APP_LOGIN,
+    authorType: 'Bot',
+    body: `<!-- noslop:summary {"head":"${'c'.repeat(40)}","reported":[],"failedCalls":0,"lensHead":"${'c'.repeat(40)}","lensKey":{"head":"${'c'.repeat(40)}"},"reviewIDs":["review-0"]} -->`,
+  });
+
+  await ctx.reporter.report(
+    buildMockReviewResult({
+      pullRequest: { owner: 'example', repo: 'app', number: 5 },
+      base: 'b'.repeat(40),
+      head: 'c'.repeat(40),
+      findings: [],
+      fixesOnly: true,
+      fixChecks: [{ findingID: '2222222222222222', fixed: true, reason: 'the write is awaited' }],
+    }),
+    { logger: ctx.logger, options: {} },
+  );
+
+  const connection = await createGitHubConnection({
+    appID: 1,
+    privateKey: buildStubAppKey(),
+    installationID: 7,
+  });
+
+  const state = await readPullRequestState(connection, {
+    owner: 'example',
+    repo: 'app',
+    number: 5,
+  });
+
+  const marker = state.summary?.marker ?? null;
+
+  expect(marker).toStrictEqual({
+    head: 'c'.repeat(40),
+    checked: ['2222222222222222'],
+    lensKey: { head: 'c'.repeat(40) },
+    reviewIDs: ['review-0', 'review-1'],
+    reported: [],
+    failedCalls: 0,
+    confirmed: [],
+    startedAt: '2026-10-17T10:00:00.000Z',
+  });
+
+  expect(findLensHead(marker)).toBeNull();
+});
+
+test('it posts the summary and the check beside an answer from an account that is not a GitHub user', async () => {
+  const ctx = setupTest();
+
+  await githubCollections.pullRequests.create({
+    owner: 'example',
+    repo: 'app',
+    number: 5,
+    headSha: 'b'.repeat(40),
+  });
+
+  const root = await githubCollections.reviewComments.create({
+    owner: 'example',
+    repo: 'app',
+    number: 5,
+    authorLogin: STUB_APP_LOGIN,
+    authorType: 'Bot',
+    body: 'Await the write\n<!-- noslop:finding {"id":"1111111111111111","title":"Await the write","path":"src/a.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":true} -->',
+  });
+
+  await githubCollections.reviewComments.create({
+    owner: 'example',
+    repo: 'app',
+    number: 5,
+    authorLogin: 'helper-bot',
+    authorType: 'Bot',
+    inReplyToID: root.id,
+    body: 'not-a-defect the caller awaits it',
+  });
+
+  githubNetwork.use(
+    http.get(`${GITHUB_API_URL}/repos/:owner/:repo/collaborators/:login/permission`, () =>
+      HttpResponse.json({ message: 'helper-bot is not a user', status: '404' }, { status: 404 }),
+    ),
+  );
+
+  await ctx.reporter.report(
+    buildMockReviewResult({
+      pullRequest: { owner: 'example', repo: 'app', number: 5 },
+      head: 'b'.repeat(40),
+      findings: [],
+    }),
+    { logger: ctx.logger, options: {} },
+  );
+
+  expect(githubCollections.issueComments.all()).toHaveLength(1);
+  expect(githubCollections.checkRuns.all()).toMatchObject([{ conclusion: 'success' }]);
 });
