@@ -1,6 +1,5 @@
 import { basename } from 'node:path';
 import type { AnalyzedFile } from '../analyzed-file';
-import type { SourceAnalysis } from '../source/source-analysis';
 import type { SecurityEntry } from '../types';
 import type { StaticFinding } from './build-static-finding';
 import { buildStaticFinding } from './build-static-finding';
@@ -124,15 +123,52 @@ function collectUntabledChecks(
   security: readonly SecurityEntry[],
   baseChecks: ReadonlyMap<string, readonly string[]>,
 ): StaticFinding[] {
-  const checks = security.flatMap((check, index) => {
+  const facts = files.flatMap((entry) =>
+    entry.isContext
+      ? []
+      : (entry.analysis?.security ?? []).flatMap((fact) =>
+          fact.part === 'allow-deny-check' ? [{ path: entry.file.path, fact }] : [],
+        ),
+  );
+
+  const factsByPlace = Map.groupBy(facts, (item) =>
+    JSON.stringify([item.path, item.fact.line, item.fact.endLine, item.fact.detail]),
+  );
+
+  const headCounts = countBodies(facts.map((item) => ({ path: item.path, body: item.fact.body })));
+
+  const baseCounts = countBodies(
+    [...baseChecks].flatMap(([path, bodies]) => bodies.map((body) => ({ path, body }))),
+  );
+
+  // 2 checks can share a line and a detail, so each one takes the next fact of its place
+  const placeCounts = new Map<string, number>();
+
+  const checks = security.flatMap((check) => {
     if (check.part !== 'allow-deny-check') {
       return [];
     }
 
-    const twins = security.slice(0, index).filter((earlier) => isSameCheckPlace(earlier, check));
-    const headChecks = collectHeadChecks(check, files);
-    const fact = headChecks.filter((item) => isFactOf(item, check))[twins.length];
-    const isChanged = hasChangedBody(fact, headChecks, baseChecks.get(check.location.path));
+    const path = check.location.path;
+
+    const place = JSON.stringify([
+      path,
+      check.location.startLine,
+      check.location.endLine,
+      check.detail,
+    ]);
+
+    const placeCount = placeCounts.get(place) ?? 0;
+
+    placeCounts.set(place, placeCount + 1);
+
+    const fact = factsByPlace.get(place)?.[placeCount]?.fact;
+    const body = JSON.stringify([path, fact?.body]);
+
+    const isChanged =
+      fact?.body === undefined ||
+      !baseChecks.has(path) ||
+      (headCounts.get(body) ?? 0) > (baseCounts.get(body) ?? 0);
 
     return isChanged ? [{ check, subject: fact?.subject ?? check.detail }] : [];
   });
@@ -169,43 +205,16 @@ function collectUntabledChecks(
   });
 }
 
-function isSameCheckPlace(left: SecurityEntry, right: SecurityEntry): boolean {
-  return (
-    left.part === right.part &&
-    left.detail === right.detail &&
-    left.location.path === right.location.path &&
-    left.location.startLine === right.location.startLine &&
-    left.location.endLine === right.location.endLine
-  );
-}
+function countBodies(
+  checks: readonly { path: string; body: string | undefined }[],
+): Map<string, number> {
+  const counts = new Map<string, number>();
 
-type SecurityFact = SourceAnalysis['security'][number];
+  for (const check of checks) {
+    const key = JSON.stringify([check.path, check.body]);
 
-function collectHeadChecks(check: SecurityEntry, files: readonly AnalyzedFile[]): SecurityFact[] {
-  const entry = files.find((item) => !item.isContext && item.file.path === check.location.path);
-
-  return (entry?.analysis?.security ?? []).filter((item) => item.part === 'allow-deny-check');
-}
-
-function isFactOf(fact: SecurityFact, check: SecurityEntry): boolean {
-  return (
-    fact.line === check.location.startLine &&
-    fact.endLine === check.location.endLine &&
-    fact.detail === check.detail
-  );
-}
-
-function hasChangedBody(
-  fact: SecurityFact | undefined,
-  headChecks: readonly SecurityFact[],
-  baseBodies: readonly string[] | undefined,
-): boolean {
-  if (fact?.body === undefined || baseBodies === undefined) {
-    return true;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
   }
 
-  const headCount = headChecks.filter((item) => item.body === fact.body).length;
-  const baseCount = baseBodies.filter((body) => body === fact.body).length;
-
-  return headCount > baseCount;
+  return counts;
 }

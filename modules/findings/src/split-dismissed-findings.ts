@@ -1,5 +1,5 @@
 import type { DismissedFinding, Finding } from '@noslop/contract';
-import { isTitleBasedStaticID } from './ids/is-title-based-static-id';
+import { collectTitleBasedIDs } from './ids/collect-title-based-ids';
 
 export interface QuotedFinding<Item> {
   finding: Item;
@@ -24,7 +24,15 @@ export function splitDismissedFindings(input: DismissedFindingsInput): Dismissed
   const dismissed: DismissedFindingsSplit['dismissed'] = [];
 
   for (const item of input.findings) {
-    const answered = input.dismissed.find((earlier) => isAnsweredBy(item, earlier, input.maxLines));
+    // the IDs cost a hash each, so one set serves every answer
+    const titleBasedIDs =
+      item.finding.lens === 'static' && !isOwnIDOnly(item.finding) && input.dismissed.length > 0
+        ? collectTitleBasedIDs(item.finding)
+        : null;
+
+    const answered = input.dismissed.find((earlier) =>
+      isAnsweredBy(item, earlier, titleBasedIDs, input.maxLines),
+    );
 
     if (answered === undefined) {
       kept.push(item.finding);
@@ -36,9 +44,14 @@ export function splitDismissedFindings(input: DismissedFindingsInput): Dismissed
   return { kept, dismissed };
 }
 
+function isOwnIDOnly(finding: Finding): boolean {
+  return finding.severity === 'P1' || finding.criterion === 'security-defect';
+}
+
 function isAnsweredBy(
   item: QuotedFinding<Finding>,
   answered: QuotedFinding<DismissedFinding>,
+  titleBasedIDs: ReadonlySet<string> | null,
   maxLines: number,
 ): boolean {
   const finding = item.finding;
@@ -62,15 +75,11 @@ function isAnsweredBy(
   }
 
   // the ID of a static finding holds while its code does, so another ID belongs to another finding
-  if (finding.lens === 'static' && !isTitleBasedStaticID(earlier.id, finding)) {
+  if (titleBasedIDs?.has(earlier.id) === false) {
     return false;
   }
 
   return isNearby(finding, earlier, maxLines) || hasSameCode(item.code, answered.code);
-}
-
-function isOwnIDOnly(finding: Finding): boolean {
-  return finding.severity === 'P1' || finding.criterion === 'security-defect';
 }
 
 function isNearby(finding: Finding, earlier: DismissedFinding, maxLines: number): boolean {

@@ -1,5 +1,5 @@
 import type { Finding, FixCheck } from '@noslop/contract';
-import { isTitleBasedStaticID } from '@noslop/findings';
+import { collectTitleBasedIDs } from '@noslop/findings';
 import type { Runner } from '@noslop/runner';
 import type { StaticRecheck } from './run-static-recheck';
 
@@ -34,16 +34,21 @@ async function probeReported(input: StaticFixCheckInput): Promise<boolean> {
     return true;
   }
 
-  const isTitleBased = (finding: Finding): boolean =>
-    isTitleBasedStaticID(input.findingID, {
-      ...finding,
-      anchor: { ...finding.anchor, path: input.path },
-    });
+  // these findings share a title and get one path, so those of one criterion have the same IDs
+  const isTitleBased = (findings: readonly Finding[]): boolean =>
+    new Map(findings.map((finding) => [finding.rule ?? finding.criterion, finding]))
+      .values()
+      .some((finding) =>
+        collectTitleBasedIDs({
+          ...finding,
+          anchor: { ...finding.anchor, path: input.path },
+        }).has(input.findingID),
+      );
 
   const changeWide = input.recheck.changeWide.filter((finding) => finding.title === input.title);
 
   if (changeWide.length > 0) {
-    return changeWide.some((finding) => isTitleBased(finding));
+    return isTitleBased(changeWide);
   }
 
   const same = input.recheck.findings.filter(
@@ -55,7 +60,7 @@ async function probeReported(input: StaticFixCheckInput): Promise<boolean> {
   }
 
   if (input.line === null || input.postedHead === null) {
-    return same.some((finding) => isTitleBased(finding));
+    return isTitleBased(same);
   }
 
   // an edit beside the reported code can change the ID while the report stays, so the place decides
