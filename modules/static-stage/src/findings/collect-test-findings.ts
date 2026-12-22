@@ -108,7 +108,7 @@ function collectMissingTypeKeys(files: readonly AnalyzedFile[]): StaticFinding[]
 
       return [
         buildStaticFinding({
-          identity: `missing-type-key\n${typeTest.typeName}\n${typeTest.key}`,
+          identity: `missing-type-key\n${typeTest.owner}\n${typeTest.typeName}\n${typeTest.key}`,
           title: `Type test checks key "${typeTest.key}" that ${typeTest.typeName} lacks`,
           body: `${typeTest.typeName} declares ${declared.keys.join(', ') || 'no keys'}, so the type test cannot pass as written.`,
           anchor: { path: entry.file.path, startLine: typeTest.line, endLine: typeTest.line },
@@ -134,7 +134,7 @@ function collectUntabledChecks(
     const fact = headChecks.filter((item) => isFactOf(item, check))[twins.length];
     const isChanged = hasChangedBody(fact, headChecks, baseChecks.get(check.location.path));
 
-    return isChanged ? [{ check, owner: fact?.owner ?? '' }] : [];
+    return isChanged ? [{ check, subject: fact?.subject ?? check.detail }] : [];
   });
 
   return checks.flatMap((item) => {
@@ -157,7 +157,7 @@ function collectUntabledChecks(
 
     return [
       buildStaticFinding({
-        identity: `untabled-check\n${item.owner}\n${check.detail}`,
+        identity: `untabled-check\n${item.subject}`,
         title: 'New allow-or-deny check has no table of hostile inputs',
         body: `${check.detail}, and no test of this file runs a test.each table over the inputs the check must refuse.`,
         anchor: check.location,

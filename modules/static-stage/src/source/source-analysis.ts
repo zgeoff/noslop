@@ -73,12 +73,12 @@ export interface SourceAnalysis {
     part: SecurityPart;
     detail: string;
     body?: string;
-    owner?: string;
+    subject?: string;
   }[];
   imports: { source: string; names: string[]; line: number }[];
   exports: { name: string; line: number; endLine: number }[];
   types: TypeDeclaration[];
-  typeTests: { typeName: string; key: string; line: number }[];
+  typeTests: { typeName: string; key: string; line: number; owner: string }[];
 
   anyTypes: number[];
   jsonParses: number[];

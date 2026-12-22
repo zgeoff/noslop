@@ -40,7 +40,7 @@ export function collectTestFacts(
 
   ctx.analysis.tests.push({
     title: getTitle(title, ctx),
-    owner: getOwnerPath(ancestors),
+    owner: getOwnerPath(ancestors, ctx),
     startLine: ctx.parsed.getLine(node.start),
     endLine: ctx.parsed.getLine(node.end),
     hasAssertion: hasAssertion(body, ctx),

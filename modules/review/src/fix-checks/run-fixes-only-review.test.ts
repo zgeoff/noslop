@@ -3117,3 +3117,48 @@ test('it confirms the fix of a missing named test while another test with the sa
 
   expect(result.fixChecks?.map((check) => check.fixed)).toStrictEqual([true]);
 });
+
+test('it rejects the fix of a format-only edit when a later push reformats the next line too', async () => {
+  const ctx = await setupTest();
+
+  const repo = await createFixtureRepo([
+    { message: 'base', files: { 'src/a.ts': 'const a=1;\nconst b=2;\n' } },
+    { message: 'Reformat a', files: { 'src/a.ts': 'const a = 1;\nconst b=2;\n' } },
+    { message: 'Reformat b', files: { 'src/a.ts': 'const a = 1;\nconst b = 2;\n' } },
+  ]);
+
+  const stub = buildStubAdapter({});
+
+  const result = await runFixesOnlyReview({
+    runner: ctx.runner,
+    clock: ctx.clock,
+    repoDir: repo.path,
+    repo: 'example/app',
+    pullRequest: { owner: 'example', repo: 'app', number: 9 },
+    head: repo.commits[2] ?? '',
+    mergeBase: repo.commits[0] ?? '',
+    title: 'Reformat',
+    configHash: 'hash',
+    fixes: [
+      {
+        id: buildStaticFindingID('src/a.ts\nformat-only\nconst a = 1;'),
+        title: 'Format-only edit to a.ts, outside the linked issue',
+        lens: 'static',
+        path: 'src/a.ts',
+        line: 1,
+        comment: 'The hunk changes only whitespace.',
+        postedHead: repo.commits[1] ?? '',
+        commit: null,
+      },
+    ],
+    maxFileChars: 10_000,
+    maxCallChars: 1_000_000,
+    adapter: stub.adapter,
+    tempDir: ctx.directory,
+    logger: ctx.logger,
+    body: '',
+    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: 'Add the notes page.', cache: null },
+  });
+
+  expect(result.fixChecks?.map((check) => check.fixed)).toStrictEqual([false]);
+});

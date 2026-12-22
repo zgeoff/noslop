@@ -55,7 +55,7 @@ export function collectCallFacts(
   });
 
   collectTestFacts(node, name, ancestors, ctx);
-  collectTypeTest(node, name, ctx);
+  collectTypeTest(node, name, ancestors, ctx);
   collectSchemaBound(node, name, ancestors, ctx);
   collectSink(node, name, ctx);
 }
@@ -86,7 +86,12 @@ function isStackMatch(name: string, kind: StackPatternKind, ctx: AnalyzeContext)
   return source !== undefined && pattern.imports.includes(source);
 }
 
-function collectTypeTest(node: ASTNode, name: string, ctx: AnalyzeContext): void {
+function collectTypeTest(
+  node: ASTNode,
+  name: string,
+  ancestors: readonly ASTNode[],
+  ctx: AnalyzeContext,
+): void {
   if (!name.endsWith('.toHaveProperty')) {
     return;
   }
@@ -95,7 +100,12 @@ function collectTypeTest(node: ASTNode, name: string, ctx: AnalyzeContext): void
   const typeName = findExpectedType(findField(node, 'callee'));
 
   if (typeof key === 'string' && typeName !== null) {
-    ctx.analysis.typeTests.push({ typeName, key, line: ctx.parsed.getLine(node.start) });
+    ctx.analysis.typeTests.push({
+      typeName,
+      key,
+      line: ctx.parsed.getLine(node.start),
+      owner: getOwnerPath(ancestors, ctx),
+    });
   }
 }
 
@@ -144,7 +154,7 @@ function collectSchemaBound(
       property: keyName,
       max,
       line: ctx.parsed.getLine(maxToken.start),
-      owner: getOwnerPath(ancestors),
+      owner: getOwnerPath(ancestors, ctx),
     });
   }
 }

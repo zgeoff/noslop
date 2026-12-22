@@ -112,7 +112,7 @@ function collectBoundsOverLimit(inputs: ChangeFindingInputs): StaticFinding[] {
 
       return [
         buildStaticFinding({
-          identity: `bound-over-limit\n${bound.owner}`,
+          identity: `bound-over-limit\n${bound.owner}\n${bound.max}`,
           title: `Schema lets "${bound.property}" reach ${bound.max}, above the limit of ${limit}`,
           body: `The schema accepts a "${bound.property}" up to ${bound.max}, and the downstream limit is ${limit}, so a valid input fails downstream.`,
           anchor: { path: entry.file.path, startLine: bound.line, endLine: bound.line },

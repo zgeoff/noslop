@@ -347,6 +347,9 @@ function runDroppedFixChecks(
       linkedIssue: options.linkedIssue,
       cache: options.cache,
       ...(options.author === undefined ? {} : { author: options.author }),
+      ...(options.readConsumerFile === undefined
+        ? {}
+        : { readConsumerFile: options.readConsumerFile }),
     },
   });
 }

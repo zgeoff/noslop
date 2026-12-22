@@ -34,39 +34,42 @@ async function probeReported(input: StaticFixCheckInput): Promise<boolean> {
     return true;
   }
 
-  // an ID that holds only the title can't tell 2 findings with one title apart, so the place decides
-  const isSameTitle = (finding: Finding): boolean =>
-    finding.title === input.title &&
+  const isTitleBased = (finding: Finding): boolean =>
     isTitleBasedStaticID(input.findingID, {
       ...finding,
       anchor: { ...finding.anchor, path: input.path },
     });
 
-  if (input.recheck.changeWide.some((finding) => isSameTitle(finding))) {
-    return true;
+  const changeWide = input.recheck.changeWide.filter((finding) => finding.title === input.title);
+
+  if (changeWide.length > 0) {
+    return changeWide.some((finding) => isTitleBased(finding));
   }
 
   const same = input.recheck.findings.filter(
-    (finding) => finding.anchor.path === input.path && isSameTitle(finding),
+    (finding) => finding.anchor.path === input.path && finding.title === input.title,
   );
 
   if (same.length === 0) {
     return false;
   }
 
-  const isAtPlace = await probeReportedAtPlace(input, same);
+  if (input.line === null || input.postedHead === null) {
+    return same.some((finding) => isTitleBased(finding));
+  }
+
+  // an edit beside the reported code can change the ID while the report stays, so the place decides
+  const isAtPlace = await probeReportedAtPlace(input, input.postedHead, input.line, same);
 
   return isAtPlace;
 }
 
 async function probeReportedAtPlace(
   input: StaticFixCheckInput,
+  postedHead: string,
+  line: number,
   same: readonly Finding[],
 ): Promise<boolean> {
-  if (input.line === null || input.postedHead === null) {
-    return true;
-  }
-
   const result = await input.runner.run(
     [
       'git',
@@ -75,7 +78,7 @@ async function probeReportedAtPlace(
       '--no-ext-diff',
       '--no-renames',
       '--unified=0',
-      input.postedHead,
+      postedHead,
       input.head,
       '--',
       input.path,
@@ -87,7 +90,7 @@ async function probeReportedAtPlace(
     return true;
   }
 
-  const lines = findHeadLines(result.stdout, input.line);
+  const lines = findHeadLines(result.stdout, line);
 
   return (
     lines !== null &&

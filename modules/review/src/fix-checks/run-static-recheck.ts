@@ -9,6 +9,7 @@ export interface StaticRecheckOptions {
   linkedIssue: string | null;
   cache: IndexCache | null;
   author?: string;
+  readConsumerFile?: (repo: string, path: string) => Promise<string | null>;
 }
 
 export interface StaticRecheckInput extends StaticRecheckOptions {
@@ -48,6 +49,7 @@ export async function runStaticRecheck(input: StaticRecheckInput): Promise<Stati
     cache: input.cache,
     pastEscapes: [],
     ...(input.author === undefined ? {} : { author: input.author }),
+    ...(input.readConsumerFile === undefined ? {} : { readConsumerFile: input.readConsumerFile }),
   });
 
   const buildStaticFindings = (findings: readonly StaticFinding[]) =>
