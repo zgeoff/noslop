@@ -1,5 +1,5 @@
 import type { FindingLens } from '@noslop/contract';
-import { normalizeTitle } from './normalize-title';
+import { normalizeTitle } from '../normalize-title';
 
 export function buildFindingID(
   lens: FindingLens,

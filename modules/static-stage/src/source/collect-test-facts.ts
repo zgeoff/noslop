@@ -3,6 +3,7 @@ import type { ASTNode } from './ast-node';
 import { collectFromAST } from './collect-from-ast';
 import { findCalleeName } from './find-callee-name';
 import { getFields } from './get-fields';
+import { getOwnerPath } from './get-owner-path';
 import { isCallMatch } from './is-call-match';
 import { isFunctionNode } from './is-function-node';
 
@@ -17,7 +18,12 @@ const TEST_CALLS = new Set([
 
 const TABLE_CALLS = new Set(['test.each()', 'it.each()']);
 
-export function collectTestFacts(node: ASTNode, name: string, ctx: AnalyzeContext): void {
+export function collectTestFacts(
+  node: ASTNode,
+  name: string,
+  ancestors: readonly ASTNode[],
+  ctx: AnalyzeContext,
+): void {
   const isTable = TABLE_CALLS.has(name);
 
   if (!TEST_CALLS.has(name) && !isTable) {
@@ -34,6 +40,7 @@ export function collectTestFacts(node: ASTNode, name: string, ctx: AnalyzeContex
 
   ctx.analysis.tests.push({
     title: getTitle(title, ctx),
+    owner: getOwnerPath(ancestors, ctx),
     startLine: ctx.parsed.getLine(node.start),
     endLine: ctx.parsed.getLine(node.end),
     hasAssertion: hasAssertion(body, ctx),

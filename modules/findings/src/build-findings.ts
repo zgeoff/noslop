@@ -16,14 +16,19 @@ import {
 } from '@noslop/contract';
 import type { ChangedLines } from '@noslop/static-stage';
 import { buildChangedLines, isGlobMatch } from '@noslop/static-stage';
-import { buildFindingID } from './build-finding-id';
 import { findRuleCitation } from './find-rule-citation';
+import { buildFindingID } from './ids/build-finding-id';
+import { buildPlacedID } from './ids/build-placed-id';
+import { buildStaticFindingID } from './ids/build-static-finding-id';
 import { isSameTitle } from './is-same-title';
 
 export interface RawFinding {
   lens: FindingLens;
   callID: string | null;
   finding: ModelFinding;
+
+  // What a static finding reports on, in place of the title and the path in its ID.
+  identity?: string;
 }
 
 export interface AssembleInput {
@@ -109,7 +114,10 @@ function buildFinding(
   );
 
   const parsed = findingSchema.safeParse({
-    id: buildFindingID(raw.lens, anchor.path, cited ?? model.criterion, title),
+    id:
+      raw.identity === undefined
+        ? buildFindingID(raw.lens, anchor.path, cited ?? model.criterion, title)
+        : buildStaticFindingID(raw.identity),
     lens: raw.lens,
     callID: raw.callID,
     title,
@@ -194,17 +202,8 @@ function buildUniqueIDs(findings: readonly Finding[]): Finding[] {
 
     seen.set(finding.id, place);
 
-    return place === 1 ? finding : buildPlacedFinding(finding, place);
+    return { ...finding, id: buildPlacedID(finding.id, place) };
   });
-}
-
-function buildPlacedFinding(finding: Finding, place: number): Finding {
-  const id = new Bun.CryptoHasher('sha256')
-    .update(`${finding.id}\n${place}`)
-    .digest('hex')
-    .slice(0, 16);
-
-  return { ...finding, id };
 }
 
 const SEVERITY_RANK = { P1: 0, P2: 1, P3: 2 } as const;

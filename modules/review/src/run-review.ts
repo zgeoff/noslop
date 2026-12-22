@@ -17,7 +17,7 @@ import type {
 } from '@noslop/contract';
 import { REVIEW_OUTPUT_VERSION } from '@noslop/contract';
 import type { AssembledFindings, RawFinding } from '@noslop/findings';
-import { buildFindings } from '@noslop/findings';
+import { buildFindings, toRawStaticFinding } from '@noslop/findings';
 import { renderHunks } from '@noslop/lenses';
 import type { PlannedCall, Route } from '@noslop/routing';
 import type { Runner } from '@noslop/runner';
@@ -113,7 +113,7 @@ export async function runReview(options: RunReviewOptions): Promise<ReviewRun> {
     stage,
     route: plan.route,
     worktree: join(options.tempDir, 'head'),
-    staticRaw: stage.findings.map((finding) => ({ lens: 'static', callID: null, finding })),
+    staticRaw: stage.findings.map((finding) => toRawStaticFinding(finding)),
     rules: collectChangeRules(options.rules, change),
   };
 
@@ -347,6 +347,9 @@ function runDroppedFixChecks(
       linkedIssue: options.linkedIssue,
       cache: options.cache,
       ...(options.author === undefined ? {} : { author: options.author }),
+      ...(options.readConsumerFile === undefined
+        ? {}
+        : { readConsumerFile: options.readConsumerFile }),
     },
   });
 }

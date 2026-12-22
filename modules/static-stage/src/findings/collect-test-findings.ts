@@ -26,6 +26,7 @@ function collectUnassertedTests(files: readonly AnalyzedFile[]): StaticFinding[]
       )
       .map((test) =>
         buildStaticFinding({
+          identity: `unasserted-test\n${test.owner}\n${test.title}`,
           title: `Test "${formatShort(test.title)}" asserts nothing`,
           body: 'The test body holds no assertion, so it passes whatever the code under test does.',
           anchor: { path: entry.file.path, startLine: test.startLine, endLine: test.startLine },
@@ -67,6 +68,7 @@ function collectDuplicateTests(files: readonly AnalyzedFile[]): StaticFinding[] 
     if (item.isNew && !item.entry.isContext) {
       findings.push(
         buildStaticFinding({
+          identity: `repeated-test\n${item.test.owner}\n${item.test.title}`,
           title: `Test "${formatShort(item.test.title)}" repeats another test's body`,
           body: `The body is the same as the body of "${first.title}" at ${first.path}:${first.line}, so one of the 2 tests checks nothing the other does not.`,
           anchor: {
@@ -105,6 +107,7 @@ function collectMissingTypeKeys(files: readonly AnalyzedFile[]): StaticFinding[]
 
       return [
         buildStaticFinding({
+          identity: `missing-type-key\n${typeTest.owner}\n${typeTest.typeName}\n${typeTest.key}`,
           title: `Type test checks key "${typeTest.key}" that ${typeTest.typeName} lacks`,
           body: `${typeTest.typeName} declares ${declared.keys.join(', ') || 'no keys'}, so the type test cannot pass as written.`,
           anchor: { path: entry.file.path, startLine: typeTest.line, endLine: typeTest.line },
@@ -120,24 +123,64 @@ function collectUntabledChecks(
   security: readonly SecurityEntry[],
   baseChecks: ReadonlyMap<string, readonly string[]>,
 ): StaticFinding[] {
-  const checks = security.filter(
-    (item, index) =>
-      item.part === 'allow-deny-check' &&
-      hasChangedBody(
-        item,
-        security.slice(0, index).filter((earlier) => isSameCheckPlace(earlier, item)).length,
-        files,
-        baseChecks,
-      ),
+  const facts = files.flatMap((entry) =>
+    entry.isContext
+      ? []
+      : (entry.analysis?.security ?? []).flatMap((fact) =>
+          fact.part === 'allow-deny-check' ? [{ path: entry.file.path, fact }] : [],
+        ),
   );
 
-  return checks.flatMap((check) => {
+  const factsByPlace = Map.groupBy(facts, (item) =>
+    JSON.stringify([item.path, item.fact.line, item.fact.endLine, item.fact.detail]),
+  );
+
+  const headCounts = countBodies(facts.map((item) => ({ path: item.path, body: item.fact.body })));
+
+  const baseCounts = countBodies(
+    [...baseChecks].flatMap(([path, bodies]) => bodies.map((body) => ({ path, body }))),
+  );
+
+  // 2 checks can share a line and a detail, so each one takes the next fact of its place
+  const placeCounts = new Map<string, number>();
+
+  const checks = security.flatMap((check) => {
+    if (check.part !== 'allow-deny-check') {
+      return [];
+    }
+
+    const path = check.location.path;
+
+    const place = JSON.stringify([
+      path,
+      check.location.startLine,
+      check.location.endLine,
+      check.detail,
+    ]);
+
+    const placeCount = placeCounts.get(place) ?? 0;
+
+    placeCounts.set(place, placeCount + 1);
+
+    const fact = factsByPlace.get(place)?.[placeCount]?.fact;
+    const body = JSON.stringify([path, fact?.body]);
+
+    const isChanged =
+      fact?.body === undefined ||
+      !baseChecks.has(path) ||
+      (headCounts.get(body) ?? 0) > (baseCounts.get(body) ?? 0);
+
+    return isChanged ? [{ check, subject: fact?.subject ?? check.detail }] : [];
+  });
+
+  return checks.flatMap((item) => {
+    const check = item.check;
     const stem = basename(check.location.path).replace(/\.[cm]?[jt]sx?$/u, '');
 
     const tests = files.filter(
       (entry) =>
         (entry.file.kind === 'test' && basename(entry.file.path).startsWith(`${stem}.`)) ||
-        entry.analysis?.imports.some((item) => item.source.endsWith(`/${stem}`)) === true,
+        entry.analysis?.imports.some((imported) => imported.source.endsWith(`/${stem}`)) === true,
     );
 
     const hasTable = tests.some((entry) =>
@@ -150,6 +193,7 @@ function collectUntabledChecks(
 
     return [
       buildStaticFinding({
+        identity: `untabled-check\n${item.subject}`,
         title: 'New allow-or-deny check has no table of hostile inputs',
         body: `${check.detail}, and no test of this file runs a test.each table over the inputs the check must refuse.`,
         anchor: check.location,
@@ -161,43 +205,16 @@ function collectUntabledChecks(
   });
 }
 
-function hasChangedBody(
-  check: SecurityEntry,
-  ordinal: number,
-  files: readonly AnalyzedFile[],
-  baseChecks: ReadonlyMap<string, readonly string[]>,
-): boolean {
-  const entry = files.find((item) => !item.isContext && item.file.path === check.location.path);
+function countBodies(
+  checks: readonly { path: string; body: string | undefined }[],
+): Map<string, number> {
+  const counts = new Map<string, number>();
 
-  const headChecks = (entry?.analysis?.security ?? []).filter(
-    (item) => item.part === 'allow-deny-check',
-  );
+  for (const check of checks) {
+    const key = JSON.stringify([check.path, check.body]);
 
-  const fact = headChecks.filter(
-    (item) =>
-      item.line === check.location.startLine &&
-      item.endLine === check.location.endLine &&
-      item.detail === check.detail,
-  )[ordinal];
-
-  const baseBodies = baseChecks.get(check.location.path);
-
-  if (fact?.body === undefined || baseBodies === undefined) {
-    return true;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
   }
 
-  const headCount = headChecks.filter((item) => item.body === fact.body).length;
-  const baseCount = baseBodies.filter((body) => body === fact.body).length;
-
-  return headCount > baseCount;
-}
-
-function isSameCheckPlace(left: SecurityEntry, right: SecurityEntry): boolean {
-  return (
-    left.part === right.part &&
-    left.detail === right.detail &&
-    left.location.path === right.location.path &&
-    left.location.startLine === right.location.startLine &&
-    left.location.endLine === right.location.endLine
-  );
+  return counts;
 }

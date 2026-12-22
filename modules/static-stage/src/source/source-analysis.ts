@@ -24,6 +24,8 @@ interface CallFacts {
 
 interface TestFacts {
   title: string;
+
+  owner: string;
   startLine: number;
   endLine: number;
   hasAssertion: boolean;
@@ -65,15 +67,22 @@ export interface SourceAnalysis {
   guards: GuardFacts[];
   throws: ThrowFacts[];
 
-  security: { line: number; endLine: number; part: SecurityPart; detail: string; body?: string }[];
+  security: {
+    line: number;
+    endLine: number;
+    part: SecurityPart;
+    detail: string;
+    body?: string;
+    subject?: string;
+  }[];
   imports: { source: string; names: string[]; line: number }[];
   exports: { name: string; line: number; endLine: number }[];
   types: TypeDeclaration[];
-  typeTests: { typeName: string; key: string; line: number }[];
+  typeTests: { typeName: string; key: string; line: number; owner: string }[];
 
   anyTypes: number[];
   jsonParses: number[];
-  schemaBounds: { property: string; max: number; line: number }[];
+  schemaBounds: { property: string; max: number; line: number; owner: string }[];
   configReads: { name: string; line: number }[];
 }
 

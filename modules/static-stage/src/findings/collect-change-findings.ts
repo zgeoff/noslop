@@ -24,9 +24,6 @@ export interface ChangeFindingInputs {
 
   // The version of each package before the pull request, by the manifest's path at the head.
   versionsBefore: ReadonlyMap<string, string | null>;
-
-  // The paths of the pull request that an earlier review read.
-  earlierPaths: readonly string[];
   consumerManifests: readonly ConsumerManifest[];
   config: ReviewConfig;
   linkedIssue: string | null;
@@ -84,6 +81,7 @@ function collectRefusedBumps(inputs: ChangeFindingInputs): StaticFinding[] {
 
       return [
         buildStaticFinding({
+          identity: `refused-bump\n${version}\n${dependent.label}`,
           title: `Version ${version} of ${name} falls outside a consumer's range`,
           body: `${dependent.label} pins ${name} at ${range}, which ${version} does not satisfy, so that consumer cannot take the release.`,
           anchor: getVersionLocation(manifest),
@@ -114,6 +112,7 @@ function collectBoundsOverLimit(inputs: ChangeFindingInputs): StaticFinding[] {
 
       return [
         buildStaticFinding({
+          identity: `bound-over-limit\n${bound.owner}\n${bound.max}`,
           title: `Schema lets "${bound.property}" reach ${bound.max}, above the limit of ${limit}`,
           body: `The schema accepts a "${bound.property}" up to ${bound.max}, and the downstream limit is ${limit}, so a valid input fails downstream.`,
           anchor: { path: entry.file.path, startLine: bound.line, endLine: bound.line },
@@ -145,6 +144,7 @@ function collectSyncedEdits(inputs: ChangeFindingInputs): StaticFinding[] {
 
     return [
       buildStaticFinding({
+        identity: 'synced-edit',
         title: `Edit to the synced copy ${basename(synced)}`,
         body: `${synced} is a synced copy, so the next sync from its source overwrites this edit.`,
         anchor: findFirstChange(entry),
@@ -284,6 +284,7 @@ function collectStrayFormatHunks(inputs: ChangeFindingInputs): StaticFinding[] {
 
       return [
         buildStaticFinding({
+          identity: `format-only\n${added.map((line) => line.text.trim()).join('\n')}`,
           title: `Format-only edit to ${basename(path)}, outside the linked issue`,
           body: 'The hunk changes only whitespace and line breaks, in a file the linked issue does not name, so it widens the change past its intent.',
           anchor: {
@@ -355,23 +356,16 @@ function collectMissingBumps(inputs: ChangeFindingInputs): StaticFinding[] {
     }
   }
 
-  // the review of an earlier push that needed the same bump already reported it
-  const reported = new Set(
-    inputs.earlierPaths.map((path) => findReleasedPackage(path, inputs)?.path),
-  );
-
   return [...needing.values()].flatMap((need) => {
     const manifest = need.manifest;
 
-    if (
-      reported.has(manifest.path) ||
-      inputs.versionsBefore.get(manifest.path) !== manifest.version
-    ) {
+    if (inputs.versionsBefore.get(manifest.path) !== manifest.version) {
       return [];
     }
 
     return [
       buildStaticFinding({
+        identity: `missing-bump\n${manifest.path}`,
         title: `${manifest.name ?? manifest.path} changes with no version bump`,
         body: `The change edits files that the release rules tie to a version bump, and ${manifest.path} keeps version ${manifest.version ?? 'unset'}.`,
         anchor: findFirstChange(need.entry),

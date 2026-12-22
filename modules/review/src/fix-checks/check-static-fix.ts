@@ -1,4 +1,5 @@
 import type { Finding, FixCheck } from '@noslop/contract';
+import { collectTitleBasedIDs } from '@noslop/findings';
 import type { Runner } from '@noslop/runner';
 import type { StaticRecheck } from './run-static-recheck';
 
@@ -17,12 +18,37 @@ export interface StaticFixCheckInput {
 }
 
 export async function checkStaticFix(input: StaticFixCheckInput): Promise<FixCheck> {
-  if (input.recheck.changeWide.some((finding) => finding.title === input.title)) {
-    return {
-      findingID: input.findingID,
-      fixed: false,
-      reason: 'the static check still reports it at the head',
-    };
+  const isReported = await probeReported(input);
+
+  return {
+    findingID: input.findingID,
+    fixed: !isReported,
+    reason: isReported
+      ? 'the static check still reports it at the head'
+      : 'the static check no longer reports it at the head',
+  };
+}
+
+async function probeReported(input: StaticFixCheckInput): Promise<boolean> {
+  if (input.recheck.findings.some((finding) => finding.id === input.findingID)) {
+    return true;
+  }
+
+  // these findings share a title and get one path, so those of one criterion have the same IDs
+  const isTitleBased = (findings: readonly Finding[]): boolean =>
+    new Map(findings.map((finding) => [finding.rule ?? finding.criterion, finding]))
+      .values()
+      .some((finding) =>
+        collectTitleBasedIDs({
+          ...finding,
+          anchor: { ...finding.anchor, path: input.path },
+        }).has(input.findingID),
+      );
+
+  const changeWide = input.recheck.changeWide.filter((finding) => finding.title === input.title);
+
+  if (changeWide.length > 0) {
+    return isTitleBased(changeWide);
   }
 
   const same = input.recheck.findings.filter(
@@ -30,36 +56,25 @@ export async function checkStaticFix(input: StaticFixCheckInput): Promise<FixChe
   );
 
   if (same.length === 0) {
-    return {
-      findingID: input.findingID,
-      fixed: true,
-      reason: 'the static check no longer reports it at the head',
-    };
+    return false;
   }
 
-  const isReported = await probeReportedAtPlace(input, same);
+  if (input.line === null || input.postedHead === null) {
+    return isTitleBased(same);
+  }
 
-  return isReported
-    ? {
-        findingID: input.findingID,
-        fixed: false,
-        reason: 'the static check still reports it at the head',
-      }
-    : {
-        findingID: input.findingID,
-        fixed: true,
-        reason: 'the static check no longer reports it at the head',
-      };
+  // an edit beside the reported code can change the ID while the report stays, so the place decides
+  const isAtPlace = await probeReportedAtPlace(input, input.postedHead, input.line, same);
+
+  return isAtPlace;
 }
 
 async function probeReportedAtPlace(
   input: StaticFixCheckInput,
+  postedHead: string,
+  line: number,
   same: readonly Finding[],
 ): Promise<boolean> {
-  if (input.line === null || input.postedHead === null) {
-    return true;
-  }
-
   const result = await input.runner.run(
     [
       'git',
@@ -68,7 +83,7 @@ async function probeReportedAtPlace(
       '--no-ext-diff',
       '--no-renames',
       '--unified=0',
-      input.postedHead,
+      postedHead,
       input.head,
       '--',
       input.path,
@@ -80,7 +95,7 @@ async function probeReportedAtPlace(
     return true;
   }
 
-  const lines = findHeadLines(result.stdout, input.line);
+  const lines = findHeadLines(result.stdout, line);
 
   return (
     lines !== null &&

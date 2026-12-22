@@ -38,6 +38,7 @@ export function collectInstructionFindings(
       if (vague !== undefined) {
         findings.push(
           buildStaticFinding({
+            identity: `vague-rule\n${line.trim()}`,
             title: `Instruction rule leaves a choice open with "${vague.toLowerCase()}"`,
             body: `"${vague}" lets an agent read the rule either way, so 2 runs can follow it differently.`,
             anchor,
@@ -53,6 +54,7 @@ export function collectInstructionFindings(
         if (twin !== undefined) {
           findings.push(
             buildStaticFinding({
+              identity: `repeated-rule\n${sentence}`,
               title: 'Instruction rule repeats a rule from another loaded file',
               body: `${twin.path} holds the same rule, and an agent loads both files, so a later edit to one copy leaves the 2 in conflict.`,
               anchor,

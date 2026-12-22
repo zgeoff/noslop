@@ -4321,6 +4321,7 @@ test('it reports a version bump outside the range of a consumer in another repo'
       severity: 'P1',
       verdict: 'CONFIRMED',
       fix: null,
+      identity: 'refused-bump\n2.0.0\nacme/site package.json',
       isChangeWide: false,
       missingChange: false,
       rule: null,
@@ -4773,4 +4774,90 @@ test('it reads a Vue component as code', async () => {
   expect(result.files.map((entry) => [entry.file.path, entry.file.kind])).toStrictEqual([
     ['src/App.vue', 'code'],
   ]);
+});
+
+test('it names each test that asserts nothing by its suite and its whole title', async () => {
+  const ctx = await setupTest();
+
+  const repo = await createFixtureRepo([
+    { message: 'base', files: { 'src/zero.ts': 'export const zero = 0;\n' } },
+    {
+      message: 'head',
+      files: {
+        'src/sum.test.ts':
+          "describe('sum', () => {\n  test('it adds 2 numbers', () => {\n    sum(1);\n  });\n});\n\ndescribe('count', () => {\n  test('it adds 3 numbers', () => {\n    sum(2);\n  });\n});\n",
+      },
+    },
+  ]);
+
+  const result = await ctx.runHeadStage(repo.path, '');
+
+  expect(result.findings.map((finding) => finding.identity)).toStrictEqual([
+    'unasserted-test\n["sum"]\nit adds 2 numbers',
+    'unasserted-test\n["count"]\nit adds 3 numbers',
+  ]);
+});
+
+test.each([
+  [
+    'an access check by its whole condition',
+    'src/notes.ts',
+    'export function readNote(code: string) {\n  if (code === "A  B") throw new Error("forbidden");\n  if (code === "A B") throw new Error("forbidden");\n}\n',
+  ],
+  [
+    'a guard apart from the function it calls',
+    'src/notes.ts',
+    'if (canRead) {\n  throw new Error("forbidden");\n}\nfunction canRead() {\n  return true;\n}\n',
+  ],
+  [
+    'a nested test apart from one whose title joins the same names',
+    'src/notes.test.ts',
+    "interface Note {\n  title: string;\n}\ndescribe('read', () => {\n  test('notes', () => {\n    expectTypeOf<Note>().toHaveProperty('key');\n    expect(1).toBe(1);\n  });\n});\ntest('read.notes', () => {\n  expectTypeOf<Note>().toHaveProperty('key');\n  expect(2).toBe(2);\n});\n",
+  ],
+  [
+    'a schema bound by its value',
+    'src/notes.ts',
+    'export const notes = [{ title: z.string().max(300) }, { title: z.string().max(400) }];\n',
+  ],
+  [
+    'a test by the template text of its suite',
+    'src/notes.test.ts',
+    "describe(`read`, () => {\n  test('it keeps a note', () => {\n    read();\n  });\n});\ndescribe(`write`, () => {\n  test('it keeps a note', () => {\n    write();\n  });\n});\n",
+  ],
+  [
+    'a type test by its test',
+    'src/notes.test.ts',
+    "interface Note {\n  title: string;\n}\ntest('it reads', () => {\n  expectTypeOf<Note>().toHaveProperty('key');\n  expect(1).toBe(1);\n});\ntest('it writes', () => {\n  expectTypeOf<Note>().toHaveProperty('key');\n  expect(2).toBe(2);\n});\n",
+  ],
+])('it names %s, so 2 of them never share an identity', async (_, path, text) => {
+  const ctx = await setupTest();
+
+  const repo = await createFixtureRepo([
+    { message: 'base', files: { 'src/zero.ts': 'export const zero = 0;\n' } },
+    { message: 'head', files: { [path]: text } },
+  ]);
+
+  const config = { ...BUILT_IN_DEFAULTS, limits: { title: 256 } };
+
+  const change = await readChange({
+    runner: ctx.runner,
+    repoDir: repo.path,
+    base: 'HEAD~1',
+    head: 'HEAD',
+    config,
+  });
+
+  const result = await runStaticStage({
+    runner: ctx.runner,
+    repoDir: repo.path,
+    change,
+    config,
+    title: 'feat: notes',
+    body: '',
+    linkedIssue: null,
+    cache: null,
+    pastEscapes: [],
+  });
+
+  expect(new Set(result.findings.map((finding) => finding.identity)).size).toBe(2);
 });

@@ -1,7 +1,7 @@
-import type { Finding, ModelFinding, ReviewConfig } from '@noslop/contract';
-import { buildFindings } from '@noslop/findings';
+import type { Finding, ReviewConfig } from '@noslop/contract';
+import { buildFindings, toRawStaticFinding } from '@noslop/findings';
 import type { Runner } from '@noslop/runner';
-import type { IndexCache } from '@noslop/static-stage';
+import type { IndexCache, StaticFinding } from '@noslop/static-stage';
 import { readChange, runStaticStage } from '@noslop/static-stage';
 
 export interface StaticRecheckOptions {
@@ -9,6 +9,7 @@ export interface StaticRecheckOptions {
   linkedIssue: string | null;
   cache: IndexCache | null;
   author?: string;
+  readConsumerFile?: (repo: string, path: string) => Promise<string | null>;
 }
 
 export interface StaticRecheckInput extends StaticRecheckOptions {
@@ -48,11 +49,12 @@ export async function runStaticRecheck(input: StaticRecheckInput): Promise<Stati
     cache: input.cache,
     pastEscapes: [],
     ...(input.author === undefined ? {} : { author: input.author }),
+    ...(input.readConsumerFile === undefined ? {} : { readConsumerFile: input.readConsumerFile }),
   });
 
-  const buildStaticFindings = (findings: readonly ModelFinding[]) =>
+  const buildStaticFindings = (findings: readonly StaticFinding[]) =>
     buildFindings({
-      raw: findings.map((finding) => ({ lens: 'static', callID: null, finding })),
+      raw: findings.map((finding) => toRawStaticFinding(finding)),
       files: change.files,
       rules: [],
       riskClasses: stage.signals.riskClasses,

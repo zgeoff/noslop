@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
 import { BUILT_IN_DEFAULTS } from '@noslop/config';
 import { buildMockChangedFile } from '@noslop/contract/test-utils/build-mock-changed-file';
-import { buildFindingID } from './build-finding-id';
 import { buildFindings } from './build-findings';
+import { buildFindingID } from './ids/build-finding-id';
 import { splitDismissedFindings } from './split-dismissed-findings';
 
 test('it keeps a finding on a changed line with its ID, severity and change marker', () => {

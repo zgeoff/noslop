@@ -61,6 +61,7 @@ export function collectNamedTestFindings(
     )
     .map(([name]) =>
       buildStaticFinding({
+        identity: `named-test\n${name}`,
         title: `The pull request names ${formatShort(name)}, which the change does not add`,
         body: `The pull request body names the test file ${name}, and the change neither adds nor edits it.`,
         anchor,
