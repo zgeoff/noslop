@@ -190,7 +190,10 @@ export async function runStaticStage(options: RunStaticStageOptions): Promise<St
   const isSync =
     change.files.length > 0 &&
     [
-      ...change.files.flatMap((file) => [file.path, file.oldPath ?? file.path]),
+      ...changedPaths,
+      ...change.files
+        .map((file) => file.oldPath ?? file.path)
+        .filter((path) => !isGlobMatch(path, options.config.generated)),
       ...earlierPaths,
     ].every((path) => isGlobMatch(path, options.config.synced));
 
@@ -379,13 +382,17 @@ async function readVersionsBefore(
     [...new Set(paths)],
   );
 
+  const oldPaths = new Map(change.files.map((file) => [file.path, file.oldPath]));
+
   const before = [...texts].flatMap(([path, text]) => parsePackageManifest(path, text) ?? []);
 
   return new Map(
     manifests.flatMap((manifest) => {
       // a package that the pull request moves keeps its name
+      const pathBefore = oldPaths.get(manifest.path) ?? manifest.path;
+
       const earlier =
-        before.find((item) => item.path === manifest.path) ??
+        before.find((item) => item.path === pathBefore) ??
         before.find((item) => item.name !== null && item.name === manifest.name);
 
       return earlier === undefined ? [] : [[manifest.path, earlier.version]];

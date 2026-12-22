@@ -2656,3 +2656,59 @@ test('it reports a missing version bump on a push after the one that moved the p
     'kit changes with no version bump',
   ]);
 });
+
+test('it treats the lone move of a generated file into the synced folder as a sync', async () => {
+  const ctx = await setupTest();
+
+  const repo = await createFixtureRepo([
+    { message: 'base', files: { 'dist/shared.ts': 'export const shared = 1;\n' } },
+    {
+      message: 'head',
+      files: { 'dist/shared.ts': null, 'vendor/shared.ts': 'export const shared = 1;\n' },
+    },
+  ]);
+
+  const run = await ctx.runStaticReview({
+    repoDir: repo.path,
+    base: repo.commits[0] ?? '',
+    head: repo.commits[1] ?? '',
+    config: { ...BUILT_IN_DEFAULTS, synced: ['vendor/**'], generated: ['dist/**'] },
+  });
+
+  expect(run.result.special).toBe('sync');
+});
+
+test('it reports a missing version bump on a push that moves and renames the package', async () => {
+  const ctx = await setupTest();
+
+  const repo = await createFixtureRepo([
+    {
+      message: 'base',
+      files: {
+        'old/package.json':
+          '{\n  "name": "kit",\n  "version": "1.0.0",\n  "description": "Shared parts",\n  "license": "MIT"\n}\n',
+        'kit/src/a.ts': 'export const a = 1;\n',
+      },
+    },
+    {
+      message: 'head',
+      files: {
+        'old/package.json': null,
+        'kit/package.json':
+          '{\n  "name": "parts",\n  "version": "1.0.0",\n  "description": "Shared parts",\n  "license": "MIT"\n}\n',
+        'kit/src/a.ts': 'export const a = 2;\n',
+      },
+    },
+  ]);
+
+  const run = await ctx.runStaticReview({
+    repoDir: repo.path,
+    base: repo.commits[0] ?? '',
+    head: repo.commits[1] ?? '',
+    config: { ...BUILT_IN_DEFAULTS, versionBump: ['kit/src/**'] },
+  });
+
+  expect(run.result.findings.map((finding) => finding.title)).toStrictEqual([
+    'parts changes with no version bump',
+  ]);
+});

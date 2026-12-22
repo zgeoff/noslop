@@ -7,6 +7,7 @@ const TYPE_WRAPPERS = new Set([
   'TSAsExpression',
   'TSNonNullExpression',
   'TSSatisfiesExpression',
+  'TSTypeAssertion',
 ]);
 
 // The names an exported expression hands on, such as `save` in `memo(save)` or `{ save }`.

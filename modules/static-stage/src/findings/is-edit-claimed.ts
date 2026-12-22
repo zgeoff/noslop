@@ -20,12 +20,12 @@ const NOT_DONE =
 // the words between the verb and the test: nothing, a noun phrase that names a test, or a phrase that
 // ends by placing the edit in the test
 const DIRECT_OBJECT =
-  /^(?:[\s,&(:*_-]|\b(?:and|the|an?|new|existing|missing|files?|both)\b)*$|[^\s,;:]\s+(?:tests?|cases?|specs?|suites?|coverage)(?:\s+files?)?[\s,(:*_-]*$|^\s*(?:tests?|cases?|specs?|suites?|coverage)[\s,(:*_-]*$/iu;
+  /^(?:[\s,&(:*_-]|\b(?:and|the|an?|new|existing|missing|files?|both)\b)*$|^(?:(?!\b(?:to|of|from|in|on|with|for|by)\b)[^,;:])*[^\s,;:]\s+(?:tests?|cases?|specs?|suites?|coverage)(?:\s+files?)?[\s,(:*_-]*$|^\s*(?:tests?|cases?|specs?|suites?|coverage)[\s,(:*_-]*$/iu;
 
 const PLACED_OBJECT = /\b(?:to|in|into|inside|under)\s+(?:(?:the|existing|new)\s+)*[(*_]*$/iu;
 
 const RUN_WORD =
-  /\b(?:pass(?:es|ed|ing)?|ran|runs?|rerun|running|verif\w*|check(?:s|ed)?|tested|covered|prove[ns]?|exercised|see|fails?|failed)\b/iu;
+  /\b(?:pass(?:es|ed|ing)?|ran|runs?|rerun|running|verif\w*|check(?:s|ed)?|tested|covered|prove[ns]?|exercised|links?|references?|mentions?|see|fails?|failed)\b/iu;
 
 const RESULT_AFTER = /^\W*(?:(?:still|now|also)\s+)?(?:pass|fail|stay|cover|is green|are green)/iu;
 

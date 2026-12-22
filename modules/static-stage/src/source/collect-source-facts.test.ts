@@ -18,6 +18,7 @@ test.each([
   ['export { save as "store-it" };', 'store-it'],
   ['export default save;', 'default'],
   ['export default save satisfies () => void;', 'default'],
+  ['export default <() => void>save;', 'default'],
   ['export default memo(save);', 'default'],
   ['export default { save };', 'default'],
 ])('it places the export "%s" on the declaration and on its own line', (line, name) => {
