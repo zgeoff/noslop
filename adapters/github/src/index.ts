@@ -9,6 +9,7 @@ export * from './reporter/create-github-reporter';
 export type * from './dispositions/deferral-policy';
 export * from './pull-request/find-changed-paths';
 export * from './reporter/find-lens-head';
+export * from './reporter/format-finding-line';
 export * from './connection/parse-github-app-env';
 export * from './connection/parse-github-token-env';
 export * from './pull-request/read-branch-head';

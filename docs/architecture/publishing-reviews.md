@@ -47,8 +47,9 @@ The reporter serializes posts with the same owner, repo, and pull request number
 so a queued post reads what the prior attempt left behind even if that attempt failed. When the
 latest run retries, the reporter can finish missing writes without listing the run twice or
 reposting findings it can already see. A run listed before the latest leaves the findings and
-summary untouched. An unlisted run does the same if the summary records a start time and the run
-started earlier.
+summary untouched. If either the summary or an unlisted run names the current head and the other
+does not, the one that does wins. Otherwise, an unlisted run leaves them untouched if the summary
+records a start time and the run started earlier.
 
 The reporter writes the summary only after writing the findings. Even an older retry can refresh the
 check using GitHub state and the head read for that check. If the pull request's base branch differs
@@ -83,4 +84,5 @@ After any required [verification](./review-trust.md#verification-before-posting)
 finish posting findings from a saved result and refresh the check from GitHub. The CLI gives the
 GitHub reporter access to SQLite only when the review selects both reporters, because opening the
 store can create it. `noslop post` cannot recover findings from SQLite or save comment links and
-dispositions there.
+dispositions there. `noslop post` exits with an error when it skips a run that has findings missing
+from the pull request, unless a clean lens review of a newer push replaced that run.

@@ -1,5 +1,5 @@
 import type { Logger } from '@logtape/logtape';
-import type { ReviewResult } from '@noslop/contract';
+import type { Finding, ReviewResult } from '@noslop/contract';
 import { reviewResultSchema } from '@noslop/contract';
 import type { GitHubConnection } from '@noslop/github';
 import { createGitHubReporter } from '@noslop/github';
@@ -11,11 +11,17 @@ export interface SendDependencies {
   logger: Logger;
 }
 
+export interface SentReview {
+  result: ReviewResult;
+  outcome: 'posted' | 'already-posted' | 'replaced';
+  unposted: readonly Finding[];
+}
+
 export async function sendReviewResult(
   input: unknown,
   deps: SendDependencies,
   shouldVerify: boolean,
-): Promise<ReviewResult> {
+): Promise<SentReview> {
   const result = shouldVerify
     ? await verifyBeforeSend(input, deps.loadConnection)
     : reviewResultSchema.parse(input);
@@ -34,14 +40,28 @@ export async function sendReviewResult(
     );
   }
 
+  const sent: Omit<SentReview, 'result'> = { outcome: 'posted', unposted: [] };
+
   const reporter = createGitHubReporter({
     loadConnection: deps.loadConnection,
     readDeferralPolicy: (pr) => readDeferralPolicy(deps.loadConnection, pr),
+    recordSkippedReview: (skipped) => {
+      sent.outcome =
+        skipped.unposted.length > 0 && skipped.isReplaced ? 'replaced' : 'already-posted';
+
+      sent.unposted = skipped.unposted;
+    },
   });
 
   await reporter.report(result, { logger: deps.logger, options: {} });
 
-  return result;
+  if (sent.outcome === 'already-posted' && sent.unposted.length > 0) {
+    throw new Error(
+      `another review of the pull request already posted, so noslop skipped this one and ${sent.unposted.length} of its findings are not on the pull request: review it again with --full and send that result`,
+    );
+  }
+
+  return { result, ...sent };
 }
 
 async function verifyBeforeSend(

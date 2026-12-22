@@ -10,8 +10,8 @@ export interface PostOptions extends AppOptions {
   verify?: boolean;
 }
 
-export function sendResult(input: unknown, options: PostOptions): Promise<ReviewResult> {
-  return sendReviewResult(
+export async function sendResult(input: unknown, options: PostOptions): Promise<ReviewResult> {
+  const sent = await sendReviewResult(
     input,
     {
       loadConnection: createGitHubConnectionLoader(options.env).load,
@@ -19,4 +19,6 @@ export function sendResult(input: unknown, options: PostOptions): Promise<Review
     },
     options.verify ?? true,
   );
+
+  return sent.result;
 }

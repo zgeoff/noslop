@@ -5,6 +5,7 @@ import { collectUnpostedFindings } from './collect-unposted-findings';
 
 export interface PostPrior extends UnpostedInput {
   summary: SummaryMarker | null;
+  currentHead: string;
 }
 
 export interface PostPlan {
@@ -19,7 +20,7 @@ export function planReviewPost(prior: PostPrior, result: ReviewResult): PostPlan
   const isRepost = listedReviewIDs.includes(result.reviewID);
   const isLatest = listedReviewIDs.at(-1) === result.reviewID;
 
-  if ((isRepost && !isLatest) || (!isRepost && isEarlier(result, prior.summary))) {
+  if ((isRepost && !isLatest) || (!isRepost && isSuperseded(prior, result))) {
     return { writesSummary: false, reviewIDs: listedReviewIDs, inline: [], carried: [] };
   }
 
@@ -29,6 +30,15 @@ export function planReviewPost(prior: PostPrior, result: ReviewResult): PostPlan
     inline: result.findings.filter((finding) => !prior.posted.has(finding.id)),
     carried: collectUnpostedFindings(prior, result),
   };
+}
+
+// After a force-push back to an earlier commit, a review that started first can be the one that read
+// the current head, so the head decides before the start time does.
+function isSuperseded(prior: PostPrior, result: ReviewResult): boolean {
+  const isCurrent = result.head === prior.currentHead;
+  const isSummaryCurrent = prior.summary?.head === prior.currentHead;
+
+  return isCurrent === isSummaryCurrent ? isEarlier(result, prior.summary) : isSummaryCurrent;
 }
 
 function isEarlier(result: ReviewResult, summary: SummaryMarker | null): boolean {
