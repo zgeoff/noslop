@@ -147,7 +147,7 @@ test.each([
 
     githubNetwork.use(
       http.get(`${GITHUB_API_URL}/repos/:owner/:repo/issues/5`, () =>
-        HttpResponse.json({ number: 5, title: 'feat: add it', pull_request: {} }),
+        HttpResponse.json({ id: 501, number: 5, title: 'feat: add it', pull_request: {} }),
       ),
     );
 
@@ -191,6 +191,48 @@ test('it takes a deferral to an issue with the same number in another repo', asy
     inReplyToID: root.id,
     body: 'deferred example/docs#5',
   });
+
+  const outcome = await ctx.runCheck();
+
+  expect(outcome).toStrictEqual({
+    conclusion: 'success',
+    title: 'No open finding (1)',
+    summary: '',
+    open: [],
+  });
+});
+
+test('it takes a deferral to a pull request with the same number in another repo', async () => {
+  const ctx = await setupTest();
+
+  await githubCollections.pullRequests.create({ owner: 'example', repo: 'app', number: 5 });
+
+  const root = await githubCollections.reviewComments.create({
+    owner: 'example',
+    repo: 'app',
+    number: 5,
+    authorLogin: STUB_APP_LOGIN,
+    authorType: 'Bot',
+    body: '<!-- noslop:finding {"id":"1111111111111111","title":"Await the write","path":"src/a.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":false} -->',
+  });
+
+  await githubCollections.reviewComments.create({
+    owner: 'example',
+    repo: 'app',
+    number: 5,
+    authorLogin: 'dev',
+    inReplyToID: root.id,
+    body: 'deferred example/docs#5',
+  });
+
+  githubNetwork.use(
+    http.get(`${GITHUB_API_URL}/repos/example/app/issues/5`, () =>
+      HttpResponse.json({ id: 501, number: 5, title: 'feat: add it', pull_request: {} }),
+    ),
+    http.get(`${GITHUB_API_URL}/repos/example/docs/issues/5`, () =>
+      HttpResponse.json({ id: 502, number: 5, title: 'docs: explain it', pull_request: {} }),
+    ),
+  );
 
   const outcome = await ctx.runCheck();
 
