@@ -57,7 +57,9 @@ export function buildFindings(input: AssembleInput): AssembledFindings {
     }
   }
 
-  return { findings: buildUniqueIDs(mergeDuplicates(kept, input.config.thresholds)), dropped };
+  const distinct = collectDistinctFindings(kept);
+
+  return { findings: buildUniqueIDs(mergeDuplicates(distinct, input.config.thresholds)), dropped };
 }
 
 interface HeadFile {
@@ -164,6 +166,24 @@ function isOnChangedLine(
   }
 
   return false;
+}
+
+// one line can hold the same failing check twice, and the author needs one report of it
+function collectDistinctFindings(findings: readonly Finding[]): Finding[] {
+  const seen = new Set<string>();
+
+  return findings.filter((finding) => {
+    if (finding.lens !== 'static') {
+      return true;
+    }
+
+    const key = JSON.stringify([finding.id, finding.title, finding.body, finding.anchor]);
+    const isNew = !seen.has(key);
+
+    seen.add(key);
+
+    return isNew;
+  });
 }
 
 function buildUniqueIDs(findings: readonly Finding[]): Finding[] {

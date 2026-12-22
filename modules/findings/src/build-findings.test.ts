@@ -975,3 +975,39 @@ test('it assembles the findings of the longest body over a large diff in under 2
   expect(performance.now() - startedAtMs).toBeLessThan(2000);
   expect(result.findings).toHaveLength(5000);
 });
+
+test('it keeps one of 2 static findings with one title, body and place, and each that differs', () => {
+  const finding = {
+    title: 'Type test checks key "width" that Panel lacks',
+    body: 'Panel declares height, so the type test cannot pass as written.',
+    anchor: { path: 'src/a.ts', startLine: 1, endLine: 1 },
+    secondLocation: null,
+    severity: 'P2' as const,
+    criterion: 'untested-change' as const,
+    rule: null,
+    ruleQuote: null,
+    verdict: 'CONFIRMED' as const,
+    unverifiedFact: null,
+    missingChange: false,
+    fix: null,
+  };
+
+  const other = {
+    ...finding,
+    body: 'Panel declares depth, so the type test cannot pass as written.',
+  };
+
+  const result = buildFindings({
+    raw: [finding, finding, other].map((item) => ({
+      lens: 'static' as const,
+      callID: null,
+      finding: item,
+    })),
+    files: [buildMockChangedFile({ path: 'src/a.ts' })],
+    rules: [],
+    riskClasses: [],
+    config: BUILT_IN_DEFAULTS,
+  });
+
+  expect(result.findings.map((item) => item.body)).toStrictEqual([finding.body, other.body]);
+});
