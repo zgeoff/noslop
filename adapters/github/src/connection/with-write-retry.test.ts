@@ -62,8 +62,6 @@ test('it waits a minute, then longer, after each secondary limit with no retry-a
     'GitHub answered the review with 403 (rate limit) on all 4 attempts',
   );
 
-  await retry.catch(() => null);
-
   expect(sleep.mock.calls).toStrictEqual([[60_000], [120_000], [240_000]]);
 });
 
