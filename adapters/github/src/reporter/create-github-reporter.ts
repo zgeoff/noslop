@@ -27,9 +27,8 @@ import { buildFixConfirmations } from './build-fix-confirmations';
 import type { FindingCommentChange } from './collect-thread-resolutions';
 import { findLensHead } from './find-lens-head';
 import { planReviewPost } from './plan-review-post';
-import type { SummaryChange } from './read-summary-change';
 import { readSummaryChange } from './read-summary-change';
-import type { PacedWrite } from './types';
+import type { PacedWrite, SummaryChange } from './types';
 import type { FindingThreadUpdate } from './update-finding-threads';
 import { updateFindingThreads } from './update-finding-threads';
 

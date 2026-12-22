@@ -4,7 +4,19 @@ import { githubCollections } from '@noslop/github/test-utils/github-collections'
 import { STUB_APP_LOGIN } from '@noslop/github/test-utils/github-handlers';
 import { check } from './check';
 
+function setupTest() {
+  return {
+    env: {
+      NOSLOP_GITHUB_APP_ID: '1',
+      NOSLOP_GITHUB_APP_PRIVATE_KEY: buildStubAppKey(),
+      NOSLOP_GITHUB_APP_INSTALLATION_ID: '7',
+    },
+  };
+}
+
 test('it sets the check as the App whose keys the environment holds and returns its outcome', async () => {
+  const ctx = setupTest();
+
   await githubCollections.pullRequests.create({
     owner: 'example',
     repo: 'app',
@@ -24,11 +36,7 @@ test('it sets the check as the App whose keys the environment holds and returns 
   const outcome = await check(
     { owner: 'example', repo: 'app', number: 9 },
     {
-      env: {
-        NOSLOP_GITHUB_APP_ID: '1',
-        NOSLOP_GITHUB_APP_PRIVATE_KEY: buildStubAppKey(),
-        NOSLOP_GITHUB_APP_INSTALLATION_ID: '7',
-      },
+      env: ctx.env,
     },
   );
 
@@ -95,6 +103,8 @@ test('it refuses to check under a token without readOnly', async () => {
 });
 
 test('it refuses the keys of an App that github.app does not name, and sets no check run', async () => {
+  const ctx = setupTest();
+
   await githubCollections.pullRequests.create({
     owner: 'example',
     repo: 'app',
@@ -115,11 +125,7 @@ test('it refuses the keys of an App that github.app does not name, and sets no c
   const outcome = check(
     { owner: 'example', repo: 'app', number: 9 },
     {
-      env: {
-        NOSLOP_GITHUB_APP_ID: '1',
-        NOSLOP_GITHUB_APP_PRIVATE_KEY: buildStubAppKey(),
-        NOSLOP_GITHUB_APP_INSTALLATION_ID: '7',
-      },
+      env: ctx.env,
     },
   );
 

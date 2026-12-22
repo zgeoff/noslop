@@ -1,17 +1,10 @@
 import type { PullRequestRef, ReviewResult } from '@noslop/contract';
 import { match } from 'ts-pattern';
 import type { GitHubClient } from '../connection/create-github-connection';
-import type { NetChangeKey } from '../markers/net-change-key';
 import type { SummaryMarker } from '../markers/summary-marker';
 import { buildReviewedChange } from './build-reviewed-change';
 import { readReviewedKey } from './read-reviewed-key';
-
-export interface SummaryChange {
-  head: string;
-  key?: NetChangeKey;
-  failedCalls: number;
-  isBaseMoved: boolean;
-}
+import type { SummaryChange } from './types';
 
 export function readSummaryChange(
   client: GitHubClient,
