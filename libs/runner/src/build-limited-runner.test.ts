@@ -62,14 +62,10 @@ test('it frees the slot of a run that rejects', async () => {
     1,
   );
 
-  const failed = await limited.run(['fail'], { cwd: '/' }).then(
-    () => null,
-    (error: unknown) => error,
-  );
+  await expect(limited.run(['fail'], { cwd: '/' })).rejects.toBeInstanceOf(Error);
 
   const result = await limited.run(['echo'], { cwd: '/' });
 
-  expect(failed).toBeInstanceOf(Error);
   expect(result.stdout).toBe('ok');
 });
 

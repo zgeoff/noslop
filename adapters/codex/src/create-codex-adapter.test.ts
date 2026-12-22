@@ -223,14 +223,10 @@ test('it rejects output that breaks the schema and leaves no temp files', async 
     { tempDir, logger: ctx.logger },
   );
 
-  const failure = await call.then(
-    () => null,
-    (error: unknown) => error,
-  );
+  await expect(call).rejects.toBeInstanceOf(Error);
 
   const left = await readdir(tempDir);
 
-  expect(failure).toBeInstanceOf(Error);
   expect(left).toStrictEqual(['.keep']);
 });
 

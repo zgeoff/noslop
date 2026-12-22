@@ -1,3 +1,5 @@
+import { toSettledResult } from '@zgeoff/std';
+
 export async function runConcurrently<Item, Result>(
   items: readonly Item[],
   limit: number,
@@ -24,21 +26,18 @@ export async function runConcurrently<Item, Result>(
 
     const [index, item] = next.value;
 
-    const outcome = await task(item, index).then(
-      (result) => ({ ok: true as const, result }),
-      (error: unknown) => ({ ok: false as const, error }),
-    );
+    const outcome = await toSettledResult(task(item, index));
 
-    if (!outcome.ok) {
+    if (outcome.status === 'rejected') {
       if (!failure.failed) {
         failure.failed = true;
-        failure.error = outcome.error;
+        failure.error = outcome.reason;
       }
 
       return;
     }
 
-    results[index] = outcome.result;
+    results[index] = outcome.value;
 
     await runNext();
   };

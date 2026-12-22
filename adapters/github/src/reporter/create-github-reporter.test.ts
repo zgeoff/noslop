@@ -1464,19 +1464,16 @@ test('it keeps a later summary when an earlier review that failed at the summary
     failedCalls: [{ id: 'light', lenses: ['correctness'], reason: 'the call timed out' }],
   });
 
-  const failed = await ctx.reporter.report(first, { logger: ctx.logger, options: {} }).then(
-    () => null,
-    (error: unknown) => error,
-  );
+  await expect(
+    ctx.reporter.report(first, { logger: ctx.logger, options: {} }),
+  ).rejects.toMatchObject({
+    message: 'GitHub answered the summary comment with 500 on all 4 attempts',
+  });
 
   await ctx.reporter.report(second, { logger: ctx.logger, options: {} });
   await ctx.reporter.report(first, { logger: ctx.logger, options: {} });
 
   const summaries = githubCollections.issueComments.all().map((comment) => comment.body);
-
-  expect(failed).toMatchObject({
-    message: 'GitHub answered the summary comment with 500 on all 4 attempts',
-  });
 
   expect(summaries).toHaveLength(1);
   expect(summaries[0]).toInclude('"reviewIDs":["review-b"]');
@@ -3010,21 +3007,16 @@ test('it fails the post and names the summary comment when GitHub answers 500 on
     http.post(`${GITHUB_API_URL}/repos/:owner/:repo/issues/:number/comments`, answer),
   );
 
-  const failed = await ctx.reporter
-    .report(
-      buildMockReviewResult({
-        pullRequest: { owner: 'example', repo: 'app', number: 5 },
-        head: 'b'.repeat(40),
-        findings: [],
-      }),
-      { logger: ctx.logger, options: {} },
-    )
-    .then(
-      () => null,
-      (error: unknown) => error,
-    );
+  const post = ctx.reporter.report(
+    buildMockReviewResult({
+      pullRequest: { owner: 'example', repo: 'app', number: 5 },
+      head: 'b'.repeat(40),
+      findings: [],
+    }),
+    { logger: ctx.logger, options: {} },
+  );
 
-  expect(failed).toMatchObject({
+  await expect(post).rejects.toMatchObject({
     message: 'GitHub answered the summary comment with 500 on all 4 attempts',
     cause: { status: 500 },
   });
@@ -3092,21 +3084,17 @@ test('it sends a summary post that GitHub refuses with a permission 403 once, wi
     http.post(`${GITHUB_API_URL}/repos/:owner/:repo/issues/:number/comments`, refuse),
   );
 
-  const failed = await ctx.reporter
-    .report(
-      buildMockReviewResult({
-        pullRequest: { owner: 'example', repo: 'app', number: 5 },
-        head: 'b'.repeat(40),
-        findings: [],
-      }),
-      { logger: ctx.logger, options: {} },
-    )
-    .then(
-      () => null,
-      (error: unknown) => error,
-    );
+  const post = ctx.reporter.report(
+    buildMockReviewResult({
+      pullRequest: { owner: 'example', repo: 'app', number: 5 },
+      head: 'b'.repeat(40),
+      findings: [],
+    }),
+    { logger: ctx.logger, options: {} },
+  );
 
-  expect(failed).toMatchObject({ status: 403 });
+  await expect(post).rejects.toMatchObject({ status: 403 });
+
   expect(refuse).toHaveBeenCalledOnce();
   expect(ctx.sleep).not.toHaveBeenCalled();
 });
