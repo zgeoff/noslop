@@ -4,13 +4,15 @@ import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { getLogger } from '@logtape/logtape';
 import { BUILT_IN_DEFAULTS } from '@noslop/config';
-import type { ReviewAdapter } from '@noslop/contract';
+import type { ReviewAdapter, SpecialChange } from '@noslop/contract';
+import { LENS_IDS } from '@noslop/contract';
 import { buildStubAdapter } from '@noslop/contract/test-utils/build-stub-adapter';
 import { buildFindingID } from '@noslop/findings';
 import { createFixtureRepo } from '@noslop/runner/test-utils/create-fixture-repo';
 import { createTestRunner } from '@noslop/runner/test-utils/create-test-runner';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { readRunFolderPrefix } from '@zgeoff/testing/fs';
+import type { RunReviewOptions } from './run-review';
 import { runReview } from './run-review';
 import { buildFakeReviewFiles } from './test-utils/build-fake-review-files';
 
@@ -19,13 +21,40 @@ async function setupTest() {
 
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
 
-  return {
-    directory,
+  const deps = {
     runner: createTestRunner(),
     files: buildFakeReviewFiles(),
     clock: createFakeClock({ startMs: Date.UTC(2026, 0, 2, 3, 4, 5) }),
     logger: getLogger(['test']),
   };
+
+  // Runs the static checks alone, with every lens off.
+  const runStaticReview = (
+    options: Pick<RunReviewOptions, 'repoDir' | 'base' | 'head' | 'config'> &
+      Partial<RunReviewOptions>,
+  ) =>
+    runReview({
+      ...deps,
+      repo: 'example/app',
+      configHash: 'hash',
+      rules: null,
+      adapter: buildStubAdapter({}).adapter,
+      tempDir: directory,
+      cache: null,
+      title: 'Change the app',
+      body: '',
+      linkedIssue: null,
+      pullRequest: null,
+      isPush: false,
+      pastEscapes: [],
+      ...options,
+      config: {
+        ...options.config,
+        lenses: Object.fromEntries(LENS_IDS.map((lens) => [lens, { enabled: false }])),
+      },
+    });
+
+  return { directory, ...deps, runStaticReview };
 }
 
 test('it reviews a small change at Light and reports the finding of its one call', async () => {
@@ -2530,4 +2559,312 @@ test('it makes no fix call for a fixed answer whose finding the review reports a
   expect(run.result.findings.map((finding) => finding.id)).toStrictEqual([findingID]);
   expect(stub.requests.map((request) => request.callID)).toStrictEqual(['light']);
   expect(run.result.fixChecks).toStrictEqual([]);
+});
+
+test('it posts a missing version bump on the changed line that needs it', async () => {
+  const ctx = await setupTest();
+
+  const lines = Array.from({ length: 30 }, (_, index) => `export const n${index} = ${index};`);
+
+  const repo = await createFixtureRepo([
+    {
+      message: 'base',
+      files: {
+        'package.json': '{\n  "name": "kit",\n  "version": "1.0.0"\n}\n',
+        'src/numbers.ts': `${lines.join('\n')}\n`,
+      },
+    },
+    {
+      message: 'head',
+      files: { 'src/numbers.ts': `${lines.with(19, 'export const n19 = 119;').join('\n')}\n` },
+    },
+  ]);
+
+  const run = await ctx.runStaticReview({
+    repoDir: repo.path,
+    base: repo.commits[0] ?? '',
+    head: repo.commits[1] ?? '',
+    config: { ...BUILT_IN_DEFAULTS, versionBump: ['src/**'] },
+  });
+
+  expect([
+    run.result.findings.map((finding) => [finding.title, finding.anchor]),
+    run.result.dropped,
+  ]).toStrictEqual([
+    [['kit changes with no version bump', { path: 'src/numbers.ts', startLine: 20, endLine: 20 }]],
+    [],
+  ]);
+});
+
+test('it reports no missing version bump on a later push when an earlier push bumped the version', async () => {
+  const ctx = await setupTest();
+
+  const repo = await createFixtureRepo([
+    {
+      message: 'base',
+      files: {
+        'package.json': '{\n  "name": "kit",\n  "version": "1.0.0"\n}\n',
+        'src/a.ts': 'export const a = 1;\n',
+      },
+    },
+    {
+      message: 'Bump the version',
+      files: { 'package.json': '{\n  "name": "kit",\n  "version": "1.1.0"\n}\n' },
+    },
+    { message: 'Raise a', files: { 'src/a.ts': 'export const a = 2;\n' } },
+  ]);
+
+  const run = await ctx.runStaticReview({
+    repoDir: repo.path,
+    base: repo.commits[0] ?? '',
+    head: repo.commits[2] ?? '',
+    mergeBase: repo.commits[0] ?? '',
+    paths: ['src/a.ts'],
+    isIncremental: true,
+    config: { ...BUILT_IN_DEFAULTS, versionBump: ['src/**'] },
+  });
+
+  expect(run.result.findings).toStrictEqual([]);
+});
+
+test('it reports a missing version bump once when a later push edits another file that needs it', async () => {
+  const ctx = await setupTest();
+
+  const repo = await createFixtureRepo([
+    {
+      message: 'base',
+      files: {
+        'package.json': '{\n  "name": "kit",\n  "version": "1.0.0"\n}\n',
+        'src/a.ts': 'export const a = 1;\n',
+        'src/b.ts': 'export const b = 1;\n',
+      },
+    },
+    { message: 'Raise a', files: { 'src/a.ts': 'export const a = 2;\n' } },
+    { message: 'Raise b', files: { 'src/b.ts': 'export const b = 2;\n' } },
+  ]);
+
+  const options = {
+    repoDir: repo.path,
+    base: repo.commits[0] ?? '',
+    config: { ...BUILT_IN_DEFAULTS, versionBump: ['src/**'] },
+  };
+
+  const first = await ctx.runStaticReview({ ...options, head: repo.commits[1] ?? '' });
+
+  const second = await ctx.runStaticReview({
+    ...options,
+    head: repo.commits[2] ?? '',
+    mergeBase: repo.commits[0] ?? '',
+    paths: ['src/b.ts'],
+    isIncremental: true,
+  });
+
+  expect([first, second].map((run) => run.result.findings.length)).toStrictEqual([1, 0]);
+});
+
+test('it posts a missing test that the body claims when the first change sits below line 1', async () => {
+  const ctx = await setupTest();
+
+  const lines = Array.from({ length: 30 }, (_, index) => `export const n${index} = ${index};`);
+
+  const repo = await createFixtureRepo([
+    { message: 'base', files: { 'src/numbers.ts': `${lines.join('\n')}\n` } },
+    {
+      message: 'head',
+      files: { 'src/numbers.ts': `${lines.with(19, 'export const n19 = 119;').join('\n')}\n` },
+    },
+  ]);
+
+  const run = await ctx.runStaticReview({
+    repoDir: repo.path,
+    base: repo.commits[0] ?? '',
+    head: repo.commits[1] ?? '',
+    body: 'Adds src/numbers.test.ts for the new value.',
+    config: BUILT_IN_DEFAULTS,
+  });
+
+  expect(run.result.findings.map((finding) => [finding.title, finding.anchor])).toStrictEqual([
+    [
+      'The pull request names src/numbers.test.ts, which the change does not add',
+      { path: 'src/numbers.ts', startLine: 20, endLine: 20 },
+    ],
+  ]);
+});
+
+test.each<[string, Record<string, string | null>, string]>([
+  ['deletes', { 'vendor/shared.ts': null }, 'vendor/shared.ts'],
+  [
+    'renames',
+    { 'vendor/shared.ts': null, 'vendor/moved.ts': 'export const shared = 1;\n' },
+    'vendor/moved.ts',
+  ],
+  [
+    'moves out',
+    { 'vendor/shared.ts': null, 'src/shared.ts': 'export const shared = 1;\n' },
+    'src/shared.ts',
+  ],
+])('it posts the edit of a pull request that %s a synced copy', async (_, files, path) => {
+  const ctx = await setupTest();
+
+  const repo = await createFixtureRepo([
+    {
+      message: 'base',
+      files: {
+        'src/a.ts': 'export const a = 1;\n',
+        'vendor/shared.ts': 'export const shared = 1;\n',
+      },
+    },
+    { message: 'head', files: { 'src/a.ts': 'export const a = 2;\n', ...files } },
+  ]);
+
+  const run = await ctx.runStaticReview({
+    repoDir: repo.path,
+    base: repo.commits[0] ?? '',
+    head: repo.commits[1] ?? '',
+    config: { ...BUILT_IN_DEFAULTS, synced: ['vendor/**'] },
+  });
+
+  expect(run.result.findings.map((finding) => [finding.criterion, finding.anchor])).toStrictEqual([
+    ['intent-mismatch', { path, startLine: 1, endLine: 1 }],
+  ]);
+});
+
+test.each<[string, SpecialChange | null, string[]]>([
+  ['src/a.ts', null, ['Edit to the synced copy shared.ts']],
+  ['vendor/other.ts', 'sync', []],
+  ['dist/a.ts', 'sync', []],
+])(
+  'it reviews a push that edits only a synced copy by the whole pull request, which also changes %s',
+  async (path, special, titles) => {
+    const ctx = await setupTest();
+
+    const repo = await createFixtureRepo([
+      { message: 'base', files: { 'vendor/shared.ts': 'export const shared = 1;\n' } },
+      { message: 'Add a file', files: { [path]: 'export const a = 1;\n' } },
+      { message: 'Edit the copy', files: { 'vendor/shared.ts': 'export const shared = 2;\n' } },
+    ]);
+
+    const run = await ctx.runStaticReview({
+      repoDir: repo.path,
+      base: repo.commits[0] ?? '',
+      head: repo.commits[2] ?? '',
+      mergeBase: repo.commits[0] ?? '',
+      paths: ['vendor/shared.ts'],
+      isIncremental: true,
+      config: { ...BUILT_IN_DEFAULTS, synced: ['vendor/**'], generated: ['dist/**'] },
+    });
+
+    expect([run.result.special, run.result.findings.map((finding) => finding.title)]).toStrictEqual(
+      [special, titles],
+    );
+  },
+);
+
+test('it reviews the lone move of a file into the synced folder as an edit to a synced copy', async () => {
+  const ctx = await setupTest();
+
+  const repo = await createFixtureRepo([
+    { message: 'base', files: { 'src/shared.ts': 'export const shared = 1;\n' } },
+    {
+      message: 'head',
+      files: { 'src/shared.ts': null, 'vendor/shared.ts': 'export const shared = 1;\n' },
+    },
+  ]);
+
+  const run = await ctx.runStaticReview({
+    repoDir: repo.path,
+    base: repo.commits[0] ?? '',
+    head: repo.commits[1] ?? '',
+    config: { ...BUILT_IN_DEFAULTS, synced: ['vendor/**'] },
+  });
+
+  expect([run.result.special, run.result.findings.map((finding) => finding.title)]).toStrictEqual([
+    null,
+    ['Edit to the synced copy shared.ts'],
+  ]);
+});
+
+test('it reports a missing version bump on a push after the one that moved the package', async () => {
+  const ctx = await setupTest();
+
+  const manifest = '{\n  "name": "kit",\n  "version": "1.0.0"\n}\n';
+
+  const repo = await createFixtureRepo([
+    {
+      message: 'base',
+      files: { 'old/package.json': manifest, 'kit/src/a.ts': 'export const a = 1;\n' },
+    },
+    { message: 'Move', files: { 'old/package.json': null, 'kit/package.json': manifest } },
+    { message: 'Raise a', files: { 'kit/src/a.ts': 'export const a = 2;\n' } },
+  ]);
+
+  const run = await ctx.runStaticReview({
+    repoDir: repo.path,
+    base: repo.commits[0] ?? '',
+    head: repo.commits[2] ?? '',
+    mergeBase: repo.commits[0] ?? '',
+    paths: ['kit/src/a.ts'],
+    isIncremental: true,
+    config: { ...BUILT_IN_DEFAULTS, versionBump: ['kit/src/**'] },
+  });
+
+  expect(run.result.findings.map((finding) => finding.title)).toStrictEqual([
+    'kit changes with no version bump',
+  ]);
+});
+
+test('it treats the lone move of a generated file into the synced folder as a sync', async () => {
+  const ctx = await setupTest();
+
+  const repo = await createFixtureRepo([
+    { message: 'base', files: { 'dist/shared.ts': 'export const shared = 1;\n' } },
+    {
+      message: 'head',
+      files: { 'dist/shared.ts': null, 'vendor/shared.ts': 'export const shared = 1;\n' },
+    },
+  ]);
+
+  const run = await ctx.runStaticReview({
+    repoDir: repo.path,
+    base: repo.commits[0] ?? '',
+    head: repo.commits[1] ?? '',
+    config: { ...BUILT_IN_DEFAULTS, synced: ['vendor/**'], generated: ['dist/**'] },
+  });
+
+  expect(run.result.special).toBe('sync');
+});
+
+test('it reports a missing version bump on a push that moves and renames the package', async () => {
+  const ctx = await setupTest();
+
+  const repo = await createFixtureRepo([
+    {
+      message: 'base',
+      files: {
+        'old/package.json':
+          '{\n  "name": "kit",\n  "version": "1.0.0",\n  "description": "Shared parts",\n  "license": "MIT"\n}\n',
+        'kit/src/a.ts': 'export const a = 1;\n',
+      },
+    },
+    {
+      message: 'head',
+      files: {
+        'old/package.json': null,
+        'kit/package.json':
+          '{\n  "name": "parts",\n  "version": "1.0.0",\n  "description": "Shared parts",\n  "license": "MIT"\n}\n',
+        'kit/src/a.ts': 'export const a = 2;\n',
+      },
+    },
+  ]);
+
+  const run = await ctx.runStaticReview({
+    repoDir: repo.path,
+    base: repo.commits[0] ?? '',
+    head: repo.commits[1] ?? '',
+    config: { ...BUILT_IN_DEFAULTS, versionBump: ['kit/src/**'] },
+  });
+
+  expect(run.result.findings.map((finding) => finding.title)).toStrictEqual([
+    'parts changes with no version bump',
+  ]);
 });

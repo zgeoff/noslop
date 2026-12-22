@@ -1,5 +1,6 @@
 import type { ReviewConfig } from '@noslop/contract';
 import type { AnalyzeContext } from './analyze-context';
+import { buildExportIndex } from './build-export-index';
 import { collectCallFacts } from './collect-call-facts';
 import { collectDeclarationFacts } from './collect-declaration-facts';
 import { collectFromAST } from './collect-from-ast';
@@ -21,6 +22,7 @@ export function collectSourceFacts(
     analysis: buildSourceAnalysis(parsed.path),
     functionIndex: new Map(),
     importSources: new Map(),
+    ...buildExportIndex(parsed.program),
   };
 
   // an import binds its name for the whole module wherever it sits, so the imports are read before

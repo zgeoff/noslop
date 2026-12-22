@@ -3,7 +3,7 @@ import { isGlobMatch } from '../is-glob-match';
 import type { FileKind } from '../types';
 
 const CODE_EXTENSION =
-  /\.(?:[cm]?[jt]sx?|py|go|rs|rb|java|kt|swift|c|cc|cpp|h|hpp|cs|php|scala|sh|bash|zsh|sql|lua|ex|exs|zig)$/u;
+  /\.(?:[cm]?[jt]sx?|py|go|rs|rb|java|kt|swift|c|cc|cpp|h|hpp|cs|php|scala|sh|bash|zsh|sql|lua|ex|exs|zig|vue|svelte)$/u;
 
 const TEST_PATH =
   /(?:\.(?:test|spec)\.[cm]?[jt]sx?$|(?:^|\/)(?:__tests__|e2e|evals)\/|_test\.(?:go|py)$)/u;

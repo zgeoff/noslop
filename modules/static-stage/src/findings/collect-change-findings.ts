@@ -1,10 +1,13 @@
 import { basename } from 'node:path';
-import type { DiffLine, Hunk, ModelFinding, ReviewConfig } from '@noslop/contract';
+import type { DiffLine, Hunk, ReviewConfig } from '@noslop/contract';
 import type { AnalyzedFile, PackageManifest } from '../analyzed-file';
 import { isGlobMatch } from '../is-glob-match';
+import { isInPackage } from '../is-in-package';
 import { isWorkflowFile } from '../is-workflow-file';
 import type { SourceLocation } from '../types';
+import type { StaticFinding } from './build-static-finding';
 import { buildStaticFinding } from './build-static-finding';
+import { findFirstChange } from './find-first-change';
 
 export interface ConsumerManifest {
   repo: string;
@@ -18,6 +21,12 @@ export interface ChangeFindingInputs {
   baseManifests: ReadonlyMap<string, PackageManifest>;
 
   baseTexts: ReadonlyMap<string, string>;
+
+  // The version of each package before the pull request, by the manifest's path at the head.
+  versionsBefore: ReadonlyMap<string, string | null>;
+
+  // The paths of the pull request that an earlier review read.
+  earlierPaths: readonly string[];
   consumerManifests: readonly ConsumerManifest[];
   config: ReviewConfig;
   linkedIssue: string | null;
@@ -26,7 +35,7 @@ export interface ChangeFindingInputs {
   isSyncAuthor: boolean;
 }
 
-export function collectChangeFindings(inputs: ChangeFindingInputs): ModelFinding[] {
+export function collectChangeFindings(inputs: ChangeFindingInputs): StaticFinding[] {
   return [
     ...collectRefusedBumps(inputs),
     ...collectBoundsOverLimit(inputs),
@@ -36,7 +45,7 @@ export function collectChangeFindings(inputs: ChangeFindingInputs): ModelFinding
   ];
 }
 
-function collectRefusedBumps(inputs: ChangeFindingInputs): ModelFinding[] {
+function collectRefusedBumps(inputs: ChangeFindingInputs): StaticFinding[] {
   return inputs.manifests.flatMap((manifest) => {
     const before = inputs.baseManifests.get(manifest.path);
 
@@ -89,7 +98,7 @@ function getVersionLocation(manifest: PackageManifest): SourceLocation {
   return { path: manifest.path, startLine: manifest.versionLine, endLine: manifest.versionLine };
 }
 
-function collectBoundsOverLimit(inputs: ChangeFindingInputs): ModelFinding[] {
+function collectBoundsOverLimit(inputs: ChangeFindingInputs): StaticFinding[] {
   return inputs.files.flatMap((entry) =>
     (entry.analysis?.schemaBounds ?? []).flatMap((bound) => {
       const limit = inputs.config.limits[bound.property];
@@ -116,27 +125,34 @@ function collectBoundsOverLimit(inputs: ChangeFindingInputs): ModelFinding[] {
   );
 }
 
-function collectSyncedEdits(inputs: ChangeFindingInputs): ModelFinding[] {
+function collectSyncedEdits(inputs: ChangeFindingInputs): StaticFinding[] {
   if (inputs.isSync || inputs.isSyncAuthor) {
     return [];
   }
 
-  return inputs.files
-    .filter(
-      (entry) =>
-        !entry.isContext &&
-        isGlobMatch(entry.file.path, inputs.config.synced) &&
-        !isWorkflowPinOnly(entry, inputs.baseTexts.get(entry.file.path) ?? null),
-    )
-    .map((entry) =>
+  return inputs.files.flatMap((entry) => {
+    const synced = [entry.file.path, entry.file.oldPath ?? entry.file.path].find((path) =>
+      isGlobMatch(path, inputs.config.synced),
+    );
+
+    if (
+      entry.isContext ||
+      synced === undefined ||
+      isWorkflowPinOnly(entry, inputs.baseTexts.get(entry.file.path) ?? null)
+    ) {
+      return [];
+    }
+
+    return [
       buildStaticFinding({
-        title: `Edit to the synced copy ${basename(entry.file.path)}`,
-        body: `${entry.file.path} is a synced copy, so the next sync from its source overwrites this edit.`,
+        title: `Edit to the synced copy ${basename(synced)}`,
+        body: `${synced} is a synced copy, so the next sync from its source overwrites this edit.`,
         anchor: findFirstChange(entry),
         criterion: 'intent-mismatch',
         fix: 'Make the change in the source repo, and let the sync bring it here.',
       }),
-    );
+    ];
+  });
 }
 
 function isWorkflowPinOnly(entry: AnalyzedFile, baseText: string | null): boolean {
@@ -234,17 +250,10 @@ function findWorkflowCall(text: string): string | null {
   return `${head}${quote}${path}@${quote}${match.groups['tail'] ?? ''}`;
 }
 
-function findFirstChange(entry: AnalyzedFile): SourceLocation {
-  const first = Math.min(...entry.lines.touched);
-  const line = Number.isFinite(first) ? first : 1;
-
-  return { path: entry.file.path, startLine: line, endLine: line };
-}
-
 // an issue that asks for a reformat rarely names each file the formatter rewrites
 const REFORMAT_SCOPE = /\bre-?format|\bformat(?:ting|ter|-only)\b/iu;
 
-function collectStrayFormatHunks(inputs: ChangeFindingInputs): ModelFinding[] {
+function collectStrayFormatHunks(inputs: ChangeFindingInputs): StaticFinding[] {
   const issue = inputs.linkedIssue;
 
   if (issue === null || REFORMAT_SCOPE.test(issue)) {
@@ -335,34 +344,29 @@ function normalizeSpace(text: string): string {
   );
 }
 
-function collectMissingBumps(inputs: ChangeFindingInputs): ModelFinding[] {
-  const needing = new Map<string, PackageManifest>();
+function collectMissingBumps(inputs: ChangeFindingInputs): StaticFinding[] {
+  const needing = new Map<string, { manifest: PackageManifest; entry: AnalyzedFile }>();
 
   for (const entry of inputs.files) {
-    if (entry.isContext || !isGlobMatch(entry.file.path, inputs.config.versionBump)) {
-      continue;
-    }
+    const owner = entry.isContext ? null : findReleasedPackage(entry.file.path, inputs);
 
-    const [owner] = inputs.manifests
-      .filter(
-        (manifest) =>
-          manifest.directory === '.' || entry.file.path.startsWith(`${manifest.directory}/`),
-      )
-      .toSorted((left, right) => right.directory.length - left.directory.length);
-
-    if (owner !== undefined && !owner.isPrivate) {
-      needing.set(owner.path, owner);
+    if (owner !== null && !needing.has(owner.path)) {
+      needing.set(owner.path, { manifest: owner, entry });
     }
   }
 
-  const changed = new Set(
-    inputs.files.filter((entry) => !entry.isContext).map((entry) => entry.file.path),
+  // the review of an earlier push that needed the same bump already reported it
+  const reported = new Set(
+    inputs.earlierPaths.map((path) => findReleasedPackage(path, inputs)?.path),
   );
 
-  return [...needing.values()].flatMap((manifest) => {
-    const before = changed.has(manifest.path) ? inputs.baseManifests.get(manifest.path) : manifest;
+  return [...needing.values()].flatMap((need) => {
+    const manifest = need.manifest;
 
-    if (before === undefined || before.version !== manifest.version) {
+    if (
+      reported.has(manifest.path) ||
+      inputs.versionsBefore.get(manifest.path) !== manifest.version
+    ) {
       return [];
     }
 
@@ -370,11 +374,24 @@ function collectMissingBumps(inputs: ChangeFindingInputs): ModelFinding[] {
       buildStaticFinding({
         title: `${manifest.name ?? manifest.path} changes with no version bump`,
         body: `The change edits files that the release rules tie to a version bump, and ${manifest.path} keeps version ${manifest.version ?? 'unset'}.`,
-        anchor: getVersionLocation(manifest),
+        anchor: findFirstChange(need.entry),
         criterion: 'wrong-behaviour-edge-path',
         missingChange: true,
+        isChangeWide: true,
         fix: `Bump the version in ${manifest.path}.`,
       }),
     ];
   });
+}
+
+function findReleasedPackage(path: string, inputs: ChangeFindingInputs): PackageManifest | null {
+  if (!isGlobMatch(path, inputs.config.versionBump)) {
+    return null;
+  }
+
+  const [owner] = inputs.manifests
+    .filter((manifest) => isInPackage(manifest, path))
+    .toSorted((left, right) => right.directory.length - left.directory.length);
+
+  return owner === undefined || owner.isPrivate ? null : owner;
 }

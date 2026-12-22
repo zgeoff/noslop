@@ -14,6 +14,7 @@ import {
   findingSchema,
   secondLocationSchema,
 } from '@noslop/contract';
+import type { ChangedLines } from '@noslop/static-stage';
 import { buildChangedLines, isGlobMatch } from '@noslop/static-stage';
 import { buildFindingID } from './build-finding-id';
 import { findRuleCitation } from './find-rule-citation';
@@ -39,7 +40,9 @@ export interface AssembledFindings {
 }
 
 export function buildFindings(input: AssembleInput): AssembledFindings {
-  const files = new Map(input.files.map((file) => [file.path, file]));
+  const files = new Map(
+    input.files.map((file) => [file.path, { file, lines: buildChangedLines(file) }]),
+  );
 
   const dropped: AssembledFindings['dropped'] = [];
   const kept: Finding[] = [];
@@ -54,23 +57,30 @@ export function buildFindings(input: AssembleInput): AssembledFindings {
     }
   }
 
-  return { findings: buildUniqueIDs(mergeDuplicates(kept, input.config.thresholds)), dropped };
+  const distinct = collectDistinctFindings(kept);
+
+  return { findings: buildUniqueIDs(mergeDuplicates(distinct, input.config.thresholds)), dropped };
+}
+
+interface HeadFile {
+  file: ChangedFile;
+  lines: ChangedLines;
 }
 
 function buildFinding(
   raw: RawFinding,
-  files: ReadonlyMap<string, ChangedFile>,
+  files: ReadonlyMap<string, HeadFile>,
   input: AssembleInput,
 ): Finding | DropReason {
   const model = raw.finding;
   const anchor = model.anchor;
-  const file = files.get(anchor.path);
+  const headFile = files.get(anchor.path);
 
-  if (file === undefined || !isInHunks(file, anchor.startLine, anchor.endLine)) {
+  if (headFile === undefined || !isInHunks(headFile.file, anchor.startLine, anchor.endLine)) {
     return 'anchor-outside-diff';
   }
 
-  const touched = isOnChangedLine(file, anchor.startLine, anchor.endLine, true);
+  const touched = isOnChangedLine(headFile, anchor.startLine, anchor.endLine, true);
   const location = secondLocationSchema.safeParse(model.secondLocation);
   const secondLocation = location.success ? location.data : undefined;
 
@@ -115,7 +125,7 @@ function buildFinding(
       : {}),
     writtenByChange:
       !isGlobMatch(anchor.path, input.config.synced) &&
-      isOnChangedLine(file, anchor.startLine, anchor.endLine, false),
+      isOnChangedLine(headFile, anchor.startLine, anchor.endLine, false),
     ...(riskClass === undefined ? {} : { riskClass }),
     ...(model.fix === null || model.fix === '' ? {} : { fix: model.fix }),
   });
@@ -123,21 +133,31 @@ function buildFinding(
   return parsed.success ? parsed.data : 'invalid';
 }
 
+// a deleted file and a patch with no text, such as a rename, have no line at the head, so line 1
+// stands for the file
 function isInHunks(file: ChangedFile, startLine: number, endLine: number): boolean {
-  return file.hunks.some(
-    (hunk) =>
-      startLine <= hunk.newStart + Math.max(hunk.newLines, 1) - 1 && endLine >= hunk.newStart,
-  );
+  if (file.hunks.length === 0) {
+    return startLine === 1 && endLine === 1;
+  }
+
+  return file.hunks.some((hunk) => {
+    const newStart = Math.max(hunk.newStart, 1);
+
+    return startLine <= newStart + Math.max(hunk.newLines, 1) - 1 && endLine >= newStart;
+  });
 }
 
 function isOnChangedLine(
-  file: ChangedFile,
+  headFile: HeadFile,
   startLine: number,
   endLine: number,
   withDeletions: boolean,
 ): boolean {
-  const lines = buildChangedLines(file);
-  const changed = withDeletions ? lines.touched : lines.added;
+  if (headFile.file.hunks.length === 0) {
+    return withDeletions;
+  }
+
+  const changed = withDeletions ? headFile.lines.touched : headFile.lines.added;
 
   for (let line = startLine; line <= endLine; line += 1) {
     if (changed.has(line)) {
@@ -146,6 +166,24 @@ function isOnChangedLine(
   }
 
   return false;
+}
+
+// one line can hold the same failing check twice, and the author needs one report of it
+function collectDistinctFindings(findings: readonly Finding[]): Finding[] {
+  const seen = new Set<string>();
+
+  return findings.filter((finding) => {
+    if (finding.lens !== 'static') {
+      return true;
+    }
+
+    const key = JSON.stringify([finding.id, finding.title, finding.body, finding.anchor]);
+    const isNew = !seen.has(key);
+
+    seen.add(key);
+
+    return isNew;
+  });
 }
 
 function buildUniqueIDs(findings: readonly Finding[]): Finding[] {
@@ -198,6 +236,11 @@ function isSameDefect(left: Finding, right: Finding, thresholds: Thresholds): bo
     left.anchor.path === right.anchor.path &&
     left.anchor.startLine <= right.anchor.endLine &&
     right.anchor.startLine <= left.anchor.endLine;
+
+  // each static check reports a place once, so 2 of them with one title are 2 defects
+  if (left.lens === 'static' && right.lens === 'static') {
+    return false;
+  }
 
   if (!overlaps || (left.lens === 'tests') !== (right.lens === 'tests')) {
     return false;

@@ -4,6 +4,7 @@ import type { ASTNode } from './ast-node';
 import { findEnclosingFunction } from './find-enclosing-function';
 import { findField } from './find-field';
 import { getFields } from './get-fields';
+import { getFunctionName } from './get-function-name';
 import { isFunctionNode } from './is-function-node';
 
 export function collectFunctionFacts(
@@ -26,10 +27,11 @@ export function collectFunctionFacts(
       params,
       startLine: ctx.parsed.getLine(node.start),
       endLine: ctx.parsed.getLine(node.end),
-      exported: ancestors.some(
-        (ancestor) =>
-          ancestor.type === 'ExportNamedDeclaration' ||
-          ancestor.type === 'ExportDefaultDeclaration',
+      exported: [...ancestors, node].some(
+        (item) =>
+          item.type === 'ExportNamedDeclaration' ||
+          item.type === 'ExportDefaultDeclaration' ||
+          ctx.exportedDeclarations.has(item),
       ),
       complexity: 1,
       calls: [],
@@ -74,31 +76,6 @@ function getParamName(param: ASTNode, ctx: AnalyzeContext): string {
   }
 
   return ctx.parsed.text.slice(param.start, param.end).replaceAll(/\s+/gu, ' ');
-}
-
-function getFunctionName(node: ASTNode, parent: ASTNode | null): string {
-  const id = findField(node, 'id');
-
-  if (typeof id?.['name'] === 'string') {
-    return id['name'];
-  }
-
-  if (parent === null) {
-    return '<anonymous>';
-  }
-
-  const key =
-    parent.type === 'VariableDeclarator' ? findField(parent, 'id') : findField(parent, 'key');
-
-  if (typeof key?.['name'] === 'string') {
-    return key['name'];
-  }
-
-  if (typeof key?.['value'] === 'string') {
-    return key['value'];
-  }
-
-  return '<anonymous>';
 }
 
 const BRANCH_TYPES = new Set([

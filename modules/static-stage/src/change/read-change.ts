@@ -26,9 +26,14 @@ export async function readChange(options: ReadChangeOptions): Promise<Change> {
   const diff = await runGit(options, [
     '-c',
     'core.quotePath=false',
+    '-c',
+    'diff.suppressBlankEmpty=false',
     'diff',
     '--no-color',
     '--no-ext-diff',
+    '--no-textconv',
+    '--submodule=short',
+    '--ignore-submodules=none',
     '--no-prefix',
     '--find-renames',
     '--unified=3',
@@ -82,7 +87,9 @@ export async function readChange(options: ReadChangeOptions): Promise<Change> {
     head,
     files,
     excluded,
-    ...(owned === null ? {} : { baseOnly, pullRequestPaths: [...owned] }),
+    ...(owned === null || options.mergeBase === undefined
+      ? {}
+      : { mergeBase: options.mergeBase, baseOnly, pullRequestPaths: [...owned] }),
   };
 }
 
@@ -124,6 +131,7 @@ async function readOwnedPaths(
     '--name-only',
     '-z',
     '--no-ext-diff',
+    '--ignore-submodules=none',
     '--no-renames',
     options.mergeBase,
     head,

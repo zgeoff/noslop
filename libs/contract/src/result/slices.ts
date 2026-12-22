@@ -31,6 +31,9 @@ export interface ChangedFile {
 export interface Change {
   base: string;
   head: string;
+
+  // Where the pull request starts, when a run reads less than the whole pull request.
+  mergeBase?: string;
   files: ChangedFile[];
   excluded: string[];
 

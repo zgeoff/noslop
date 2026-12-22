@@ -872,3 +872,142 @@ test('it gives one defect reported at 2 places of a file 2 different IDs', () =>
 
   expect(new Set(ids).size).toBe(2);
 });
+
+test.each([
+  [
+    'a deleted file',
+    buildMockChangedFile({
+      path: 'vendor/shared.ts',
+      status: 'deleted',
+      hunks: [
+        {
+          oldStart: 1,
+          oldLines: 1,
+          newStart: 0,
+          newLines: 0,
+          lines: [{ kind: 'deleted', text: 'export const a = 1;', oldLine: 1, newLine: null }],
+        },
+      ],
+    }),
+  ],
+  [
+    'a renamed file with no changed line',
+    buildMockChangedFile({ path: 'vendor/shared.ts', status: 'renamed', hunks: [] }),
+  ],
+])('it keeps a finding on line 1 of %s and drops one on another line', (_, file) => {
+  const finding = {
+    title: 'Edit to the synced copy shared.ts',
+    body: 'The next sync overwrites this edit.',
+    secondLocation: null,
+    severity: 'P2' as const,
+    criterion: 'intent-mismatch' as const,
+    rule: null,
+    ruleQuote: null,
+    verdict: 'CONFIRMED' as const,
+    unverifiedFact: null,
+    missingChange: false,
+    fix: null,
+  };
+
+  const result = buildFindings({
+    raw: [1, 2].map((line) => ({
+      lens: 'static' as const,
+      callID: null,
+      finding: {
+        ...finding,
+        anchor: { path: 'vendor/shared.ts', startLine: line, endLine: line },
+      },
+    })),
+    files: [file],
+    rules: [],
+    riskClasses: [],
+    config: BUILT_IN_DEFAULTS,
+  });
+
+  expect([
+    result.findings.map((item) => [item.anchor.startLine, item.writtenByChange]),
+    result.dropped.map((item) => [item.raw.finding.anchor.startLine, item.reason]),
+  ]).toStrictEqual([[[1, false]], [[2, 'anchor-outside-diff']]]);
+});
+
+test('it assembles the findings of the longest body over a large diff in under 2 seconds', () => {
+  const lines = Array.from({ length: 20_000 }, (_, index) => ({
+    kind: 'added' as const,
+    text: 'export {};',
+    oldLine: null,
+    newLine: index + 1,
+  }));
+
+  const raw = Array.from({ length: 5000 }, (_, index) => ({
+    lens: 'static' as const,
+    callID: null,
+    finding: {
+      title: `The pull request names ${index.toString(2).replaceAll('0', 'a').replaceAll('1', 'b')}`,
+      body: 'The change does not add the test.',
+      anchor: { path: 'src/a.ts', startLine: 1, endLine: 1 },
+      secondLocation: null,
+      severity: 'P2' as const,
+      criterion: 'intent-mismatch' as const,
+      rule: null,
+      ruleQuote: null,
+      verdict: 'CONFIRMED' as const,
+      unverifiedFact: null,
+      missingChange: true,
+      fix: null,
+    },
+  }));
+
+  const file = buildMockChangedFile({
+    path: 'src/a.ts',
+    hunks: [{ oldStart: 1, oldLines: 0, newStart: 1, newLines: lines.length, lines }],
+  });
+
+  const startedAtMs = performance.now();
+
+  const result = buildFindings({
+    raw,
+    files: [file],
+    rules: [],
+    riskClasses: [],
+    config: BUILT_IN_DEFAULTS,
+  });
+
+  expect(performance.now() - startedAtMs).toBeLessThan(2000);
+  expect(result.findings).toHaveLength(5000);
+});
+
+test('it keeps one of 2 static findings with one title, body and place, and each that differs', () => {
+  const finding = {
+    title: 'Type test checks key "width" that Panel lacks',
+    body: 'Panel declares height, so the type test cannot pass as written.',
+    anchor: { path: 'src/a.ts', startLine: 1, endLine: 1 },
+    secondLocation: null,
+    severity: 'P2' as const,
+    criterion: 'untested-change' as const,
+    rule: null,
+    ruleQuote: null,
+    verdict: 'CONFIRMED' as const,
+    unverifiedFact: null,
+    missingChange: false,
+    fix: null,
+  };
+
+  const other = {
+    ...finding,
+    body: 'Panel declares depth, so the type test cannot pass as written.',
+  };
+
+  const result = buildFindings({
+    raw: [finding, finding, other].map((item) => ({
+      lens: 'static' as const,
+      callID: null,
+      finding: item,
+    })),
+    files: [buildMockChangedFile({ path: 'src/a.ts' })],
+    rules: [],
+    riskClasses: [],
+    config: BUILT_IN_DEFAULTS,
+  });
+
+  expect(result.findings.map((item) => item.body)).toStrictEqual([finding.body, other.body]);
+});

@@ -1,31 +1,24 @@
 import { basename } from 'node:path';
-import type { ModelFinding } from '@noslop/contract';
 import type { AnalyzedFile } from '../analyzed-file';
 import type { SecurityEntry } from '../types';
+import type { StaticFinding } from './build-static-finding';
 import { buildStaticFinding } from './build-static-finding';
-
-export interface NamedTestClaims {
-  body: string;
-  pullRequestAndMergePaths: readonly string[];
-  headPaths: readonly string[];
-}
+import { formatShort } from './format-short';
 
 export function collectTestFindings(
   files: readonly AnalyzedFile[],
   security: readonly SecurityEntry[],
   baseChecks: ReadonlyMap<string, readonly string[]>,
-  claims: NamedTestClaims,
-): ModelFinding[] {
+): StaticFinding[] {
   return [
     ...collectUnassertedTests(files),
     ...collectDuplicateTests(files),
     ...collectMissingTypeKeys(files),
     ...collectUntabledChecks(files, security, baseChecks),
-    ...collectNamedMissingTests(files, claims),
   ];
 }
 
-function collectUnassertedTests(files: readonly AnalyzedFile[]): ModelFinding[] {
+function collectUnassertedTests(files: readonly AnalyzedFile[]): StaticFinding[] {
   return files.flatMap((entry) =>
     (entry.analysis?.tests ?? [])
       .filter(
@@ -43,14 +36,10 @@ function collectUnassertedTests(files: readonly AnalyzedFile[]): ModelFinding[] 
   );
 }
 
-function formatShort(text: string): string {
-  return text.length > 40 ? `${text.slice(0, 37)}...` : text;
-}
-
-function collectDuplicateTests(files: readonly AnalyzedFile[]): ModelFinding[] {
+function collectDuplicateTests(files: readonly AnalyzedFile[]): StaticFinding[] {
   const seen = new Map<string, { path: string; line: number; title: string }>();
 
-  const findings: ModelFinding[] = [];
+  const findings: StaticFinding[] = [];
 
   const ordered = files
     .flatMap((entry) =>
@@ -95,7 +84,7 @@ function collectDuplicateTests(files: readonly AnalyzedFile[]): ModelFinding[] {
   return findings;
 }
 
-function collectMissingTypeKeys(files: readonly AnalyzedFile[]): ModelFinding[] {
+function collectMissingTypeKeys(files: readonly AnalyzedFile[]): StaticFinding[] {
   const types = new Map(
     files.flatMap((entry) =>
       (entry.analysis?.types ?? []).map((declared) => [declared.name, declared]),
@@ -130,7 +119,7 @@ function collectUntabledChecks(
   files: readonly AnalyzedFile[],
   security: readonly SecurityEntry[],
   baseChecks: ReadonlyMap<string, readonly string[]>,
-): ModelFinding[] {
+): StaticFinding[] {
   const checks = security.filter(
     (item, index) =>
       item.part === 'allow-deny-check' &&
@@ -211,73 +200,4 @@ function isSameCheckPlace(left: SecurityEntry, right: SecurityEntry): boolean {
     left.location.startLine === right.location.startLine &&
     left.location.endLine === right.location.endLine
   );
-}
-
-// File-based routers name files with `$param`, `+page`, `@slot` and `(group)` parts, while Markdown
-// wraps a path in parentheses, so a parenthesis counts only as a whole segment
-const TEST_PATH_IN_TEXT =
-  /(?<![\w./*?{}\]$+@)-])(?:[\w./*?{}$+@-]|\([\w.$+@-]*\))+\.(?:test|spec)\.[cm]?[jt]sx?(?![\w-])/gu;
-
-const GLOB_CHARACTERS = /[*?{}]/u;
-
-const CLAIMED_EDIT =
-  /\b(?:add|adds|added|adding|create|creates|created|write|writes|wrote|written|extend|extends|extended|edit|edits|update|updates|change|changes|rewrite|rewrites|rewrote|rewritten|(?<!\b(?:the|an?)\s)(?:edited|updated|changed))\b/iu;
-
-const NON_PROSE = /`[^`]*`|"[^"]*"/gu;
-
-// Markdown wraps a sentence over several lines, so a line ends a sentence only before a blank line, a
-// list item, a heading, a quote, a table row or a code fence
-const SENTENCE_BREAK = /(?<=[.!?])\s+|\n(?=[ \t]*(?:\n|$|[-*+>#|]|\d+[.)]|```))/mu;
-
-function collectNamedMissingTests(
-  files: readonly AnalyzedFile[],
-  claims: NamedTestClaims,
-): ModelFinding[] {
-  const changed = new Set([
-    ...files.flatMap((entry) =>
-      entry.isContext ? [] : [entry.file.path, entry.file.oldPath ?? entry.file.path],
-    ),
-    ...claims.pullRequestAndMergePaths,
-  ]);
-
-  const named = [
-    ...new Set(
-      (claims.body.match(TEST_PATH_IN_TEXT) ?? [])
-        .filter((name) => !GLOB_CHARACTERS.test(name))
-        .map((name) => name.replace(/^(?:\.\.?\/)+/u, '')),
-    ),
-  ];
-
-  const anchorFile = files.find((entry) => !entry.isContext);
-
-  if (anchorFile === undefined) {
-    return [];
-  }
-
-  const sentences = claims.body.split(SENTENCE_BREAK);
-
-  return named
-    .filter((name) => !isPathListed(name, changed))
-    .filter(
-      (name) =>
-        !isPathListed(name, claims.headPaths) ||
-        sentences.some(
-          (sentence) =>
-            sentence.includes(name) &&
-            CLAIMED_EDIT.test(sentence.replaceAll(NON_PROSE, '').replaceAll(TEST_PATH_IN_TEXT, '')),
-        ),
-    )
-    .map((name) =>
-      buildStaticFinding({
-        title: `The pull request names ${formatShort(name)}, which the change does not add`,
-        body: `The pull request body names the test file ${name}, and the change neither adds nor edits it.`,
-        anchor: { path: anchorFile.file.path, startLine: 1, endLine: 1 },
-        criterion: 'intent-mismatch',
-        missingChange: true,
-      }),
-    );
-}
-
-function isPathListed(name: string, paths: Iterable<string>): boolean {
-  return [...paths].some((path) => path === name || path.endsWith(`/${name}`));
 }
