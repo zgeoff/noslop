@@ -2,10 +2,11 @@
 
 ## [0.4.38](https://github.com/zgeoff/noslop/compare/@noslop/cli@0.4.37...@noslop/cli@0.4.38) (2026-12-22)
 
-
 ### Bug Fixes
 
-* **static-stage:** report and route changes the checks missed ([#540](https://github.com/zgeoff/noslop/issues/540)) ([3668986](https://github.com/zgeoff/noslop/commit/366898689a7141eb0ceda46946a499ff4990e38c))
+- **static-stage:** report and route changes the checks missed
+  ([#540](https://github.com/zgeoff/noslop/issues/540))
+  ([3668986](https://github.com/zgeoff/noslop/commit/366898689a7141eb0ceda46946a499ff4990e38c))
 
 ## [0.4.37](https://github.com/zgeoff/noslop/compare/@noslop/cli@0.4.36...@noslop/cli@0.4.37) (2026-12-22)
 
