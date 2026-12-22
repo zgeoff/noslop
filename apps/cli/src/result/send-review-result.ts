@@ -11,11 +11,16 @@ export interface SendDependencies {
   logger: Logger;
 }
 
+export interface SentReview {
+  result: ReviewResult;
+  isSkipped: boolean;
+}
+
 export async function sendReviewResult(
   input: unknown,
   deps: SendDependencies,
   shouldVerify: boolean,
-): Promise<ReviewResult> {
+): Promise<SentReview> {
   const result = shouldVerify
     ? await verifyBeforeSend(input, deps.loadConnection)
     : reviewResultSchema.parse(input);
@@ -34,14 +39,25 @@ export async function sendReviewResult(
     );
   }
 
+  const skip: { unposted: number | null } = { unposted: null };
+
   const reporter = createGitHubReporter({
     loadConnection: deps.loadConnection,
     readDeferralPolicy: (pr) => readDeferralPolicy(deps.loadConnection, pr),
+    recordSkippedReview: (unposted) => {
+      skip.unposted = unposted;
+    },
   });
 
   await reporter.report(result, { logger: deps.logger, options: {} });
 
-  return result;
+  if (skip.unposted !== null && skip.unposted > 0) {
+    throw new Error(
+      `a later review of the pull request already posted, so noslop skipped this one and ${skip.unposted} of its findings are not on the pull request: review it again with --full and send that result`,
+    );
+  }
+
+  return { result, isSkipped: skip.unposted !== null };
 }
 
 async function verifyBeforeSend(

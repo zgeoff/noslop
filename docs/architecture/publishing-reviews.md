@@ -83,4 +83,5 @@ After any required [verification](./review-trust.md#verification-before-posting)
 finish posting findings from a saved result and refresh the check from GitHub. The CLI gives the
 GitHub reporter access to SQLite only when the review selects both reporters, because opening the
 store can create it. `noslop post` cannot recover findings from SQLite or save comment links and
-dispositions there.
+dispositions there. `noslop post` exits with an error when it skips a run that has findings missing
+from the pull request.

@@ -1484,6 +1484,44 @@ test('it keeps a later summary when an earlier review that failed at the summary
   expect(summaries[0]).toInclude('"failedCalls":1');
 });
 
+test('it warns that a skipped review has findings that are not on the pull request, and still resolves', async () => {
+  const ctx = setupTest();
+
+  await githubCollections.pullRequests.create({
+    owner: 'example',
+    repo: 'app',
+    number: 5,
+    headSha: 'b'.repeat(40),
+  });
+
+  await ctx.reporter.report(
+    buildMockReviewResult({
+      reviewID: 'review-later',
+      pullRequest: { owner: 'example', repo: 'app', number: 5 },
+      head: 'b'.repeat(40),
+      startedAt: '2026-10-17T10:05:00.000Z',
+      findings: [],
+      fixesOnly: true,
+    }),
+    { logger: ctx.logger, options: {} },
+  );
+
+  await ctx.reporter.report(
+    buildMockReviewResult({
+      reviewID: 'review-earlier',
+      pullRequest: { owner: 'example', repo: 'app', number: 5 },
+      head: 'b'.repeat(40),
+      startedAt: '2026-10-17T10:00:00.000Z',
+      findings: [buildMockFinding()],
+    }),
+    { logger: ctx.logger, options: {} },
+  );
+
+  expect(ctx.warnings).toStrictEqual([
+    'skipped the review of bbbbbbbbbbbb, because a later one already posted; 1 of its findings are not on the pull request',
+  ]);
+});
+
 test('it answers a free-text reply once with the accepted forms', async () => {
   const ctx = setupTest();
 

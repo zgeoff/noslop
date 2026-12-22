@@ -11,16 +11,22 @@ export interface PostValues {
 export async function runPostCommand(values: PostValues, ctx: CLIContext): Promise<number> {
   const input = await loadResultFile(ctx, values.file);
 
-  const result = await sendReviewResult(
+  const sent = await sendReviewResult(
     input,
     { loadConnection: ctx.loadGitHubConnection, logger: ctx.logger },
     values.verify,
   );
 
+  const result = sent.result;
   const pr = result.pullRequest;
   const target = pr === null ? result.repo : `${pr.owner}/${pr.repo}#${pr.number}`;
+  const review = `the review of ${result.head.slice(0, 12)}`;
 
-  ctx.writeStdout(`noslop post: posted the review of ${result.head.slice(0, 12)} to ${target}\n`);
+  const outcome = sent.isSkipped
+    ? `skipped ${review}, because a later review already posted to ${target}; no finding is missing`
+    : `posted ${review} to ${target}`;
+
+  ctx.writeStdout(`noslop post: ${outcome}\n`);
 
   return 0;
 }

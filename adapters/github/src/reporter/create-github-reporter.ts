@@ -31,6 +31,7 @@ import { readSummaryChange } from './read-summary-change';
 import type { PacedWrite, SummaryChange } from './types';
 import type { FindingThreadUpdate } from './update-finding-threads';
 import { updateFindingThreads } from './update-finding-threads';
+import { writeSkipWarning } from './write-skip-warning';
 
 export interface GitHubReporterOptions {
   loadConnection: () => Promise<GitHubConnection>;
@@ -44,6 +45,8 @@ export interface GitHubReporterOptions {
     pullRequest: PullRequestRef,
     dispositions: readonly Disposition[],
   ) => Promise<void>;
+
+  recordSkippedReview?: (unposted: number) => void;
 }
 
 export function createGitHubReporter(options: GitHubReporterOptions): Reporter {
@@ -133,6 +136,11 @@ async function runReviewPost(
 
   if (!plan.writesSummary) {
     await runCheck(options, connection, { pullRequest: pr, head: result.head }, ctx);
+
+    const unposted = result.findings.filter((finding) => !posted.has(finding.id)).length;
+
+    options.recordSkippedReview?.(unposted);
+    writeSkipWarning(ctx.logger, result.head, unposted);
 
     return;
   }
