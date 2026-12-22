@@ -24,7 +24,7 @@ test('it refuses a store migrated past the newest migration it knows and leaves 
     timestamp: '2026-10-18T09:00:00.000Z',
   });
 
-  expect(loadStore(ctx.path, { version: '0.4.6' })).rejects.toThrowWithMessage(
+  await expect(loadStore(ctx.path, { version: '0.4.6' })).rejects.toThrowWithMessage(
     Error,
     /^the store schema 9999-a-later-schema is newer than this noslop \(0\.4\.6\), whose newest migration is \d{4}-[a-z-]+; update the pin$/u,
   );

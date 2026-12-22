@@ -183,7 +183,7 @@ test('it labels the rules of an absolute rules path with the file name alone', a
   ]);
 });
 
-test('it fails the load when a rules file entry lists skip', () => {
+test('it fails the load when a rules file entry lists skip', async () => {
   const ctx = setupTest();
 
   ctx.files.write(
@@ -194,7 +194,7 @@ test('it fails the load when a rules file entry lists skip', () => {
   ctx.files.write(join(ctx.directory, 'a.md'), '## Naming\n\n1. Start with a verb.');
   ctx.files.write(join(ctx.directory, 'b.md'), '## Naming\n\n1. Start with a verb.');
 
-  expect(ctx.loadConfig({ repoDir: ctx.directory })).rejects.toThrowWithMessage(
+  await expect(ctx.loadConfig({ repoDir: ctx.directory })).rejects.toThrowWithMessage(
     Error,
     /rules\.1: Unrecognized key: "skip"/u,
   );
@@ -342,7 +342,7 @@ test('it drops the inherited synced globs when a file sets synced to null', asyn
   expect(loaded.config.synced).toStrictEqual([]);
 });
 
-test('it fails the load on an issue key pattern that is not a valid regex', () => {
+test('it fails the load on an issue key pattern that is not a valid regex', async () => {
   const ctx = setupTest();
 
   ctx.files.write(
@@ -350,7 +350,7 @@ test('it fails the load on an issue key pattern that is not a valid regex', () =
     JSON.stringify({ issueKeys: [String.raw`^TASK-(\d+$`] }),
   );
 
-  expect(ctx.loadConfig({ repoDir: ctx.directory })).rejects.toThrowWithMessage(
+  await expect(ctx.loadConfig({ repoDir: ctx.directory })).rejects.toThrowWithMessage(
     Error,
     /issueKeys\.0: .*not a valid regex/u,
   );
@@ -414,23 +414,23 @@ test('it reads a repo: rules path from the reviewed repo when a remote parent na
   ]);
 });
 
-test('it fails the load when a file of the rules list does not exist', () => {
+test('it fails the load when a file of the rules list does not exist', async () => {
   const ctx = setupTest();
 
   ctx.files.write(join(ctx.directory, 'review.json'), JSON.stringify({ rules: ['missing.md'] }));
 
-  expect(ctx.loadConfig({ repoDir: ctx.directory })).rejects.toThrowWithMessage(
+  await expect(ctx.loadConfig({ repoDir: ctx.directory })).rejects.toThrowWithMessage(
     MissingConfigFileError,
     /the rules file .*missing\.md does not exist/u,
   );
 });
 
-test('it gives the location of a missing file of the rules list on its error', () => {
+test('it gives the location of a missing file of the rules list on its error', async () => {
   const ctx = setupTest();
 
   ctx.files.write(join(ctx.directory, 'review.json'), JSON.stringify({ rules: ['missing.md'] }));
 
-  expect(ctx.loadConfig({ repoDir: ctx.directory })).rejects.toMatchObject({
+  await expect(ctx.loadConfig({ repoDir: ctx.directory })).rejects.toMatchObject({
     location: { kind: 'local', path: join(ctx.directory, 'missing.md') },
   });
 });
@@ -488,7 +488,7 @@ test('it reads no App slug from a config that removes the inherited one', async 
   expect(loaded.config.github).toStrictEqual({ app: null });
 });
 
-test('it refuses an App slug that holds the bot suffix', () => {
+test('it refuses an App slug that holds the bot suffix', async () => {
   const ctx = setupTest();
 
   ctx.files.write(
@@ -496,7 +496,7 @@ test('it refuses an App slug that holds the bot suffix', () => {
     JSON.stringify({ github: { app: 'example-reviewer[bot]' } }),
   );
 
-  expect(ctx.loadConfig({ repoDir: ctx.directory })).rejects.toThrowWithMessage(
+  await expect(ctx.loadConfig({ repoDir: ctx.directory })).rejects.toThrowWithMessage(
     Error,
     'the merged config is not valid:\ngithub.app: a slug holds lowercase letters, digits and hyphens, with no [bot]',
   );
@@ -519,19 +519,19 @@ test('it loads the rules file when the repo directory is a relative path', async
   ]);
 });
 
-test('it fails the load on a cycle in the extends chain', () => {
+test('it fails the load on a cycle in the extends chain', async () => {
   const ctx = setupTest();
 
   ctx.files.write(join(ctx.directory, 'review.json'), JSON.stringify({ extends: './a.json' }));
   ctx.files.write(join(ctx.directory, 'a.json'), JSON.stringify({ extends: './review.json' }));
 
-  expect(ctx.loadConfig({ repoDir: ctx.directory })).rejects.toThrowWithMessage(
+  await expect(ctx.loadConfig({ repoDir: ctx.directory })).rejects.toThrowWithMessage(
     Error,
     /the extends chain has a cycle/u,
   );
 });
 
-test('it fails the load when a parent does not exist', () => {
+test('it fails the load when a parent does not exist', async () => {
   const ctx = setupTest();
 
   ctx.files.write(
@@ -539,13 +539,13 @@ test('it fails the load when a parent does not exist', () => {
     JSON.stringify({ extends: './missing.json' }),
   );
 
-  expect(ctx.loadConfig({ repoDir: ctx.directory })).rejects.toThrowWithMessage(
+  await expect(ctx.loadConfig({ repoDir: ctx.directory })).rejects.toThrowWithMessage(
     MissingConfigFileError,
     /does not exist/u,
   );
 });
 
-test('it gives the location of a missing parent on its error', () => {
+test('it gives the location of a missing parent on its error', async () => {
   const ctx = setupTest();
 
   ctx.files.write(
@@ -553,12 +553,12 @@ test('it gives the location of a missing parent on its error', () => {
     JSON.stringify({ extends: './missing.json' }),
   );
 
-  expect(ctx.loadConfig({ repoDir: ctx.directory })).rejects.toMatchObject({
+  await expect(ctx.loadConfig({ repoDir: ctx.directory })).rejects.toMatchObject({
     location: { kind: 'local', path: join(ctx.directory, 'missing.json') },
   });
 });
 
-test('it fails the load when the merged config breaks the schema', () => {
+test('it fails the load when the merged config breaks the schema', async () => {
   const ctx = setupTest();
 
   ctx.files.write(
@@ -566,13 +566,13 @@ test('it fails the load when the merged config breaks the schema', () => {
     JSON.stringify({ lenses: { security: { effort: 'max' } } }),
   );
 
-  expect(ctx.loadConfig({ repoDir: ctx.directory })).rejects.toThrowWithMessage(
+  await expect(ctx.loadConfig({ repoDir: ctx.directory })).rejects.toThrowWithMessage(
     Error,
     /lenses\.security\.effort/u,
   );
 });
 
-test('it fails the load when a call takes the name of a lens it does not list', () => {
+test('it fails the load when a call takes the name of a lens it does not list', async () => {
   const ctx = setupTest();
 
   ctx.files.write(
@@ -580,7 +580,7 @@ test('it fails the load when a call takes the name of a lens it does not list', 
     JSON.stringify({ calls: { security: ['tests'], intent: ['intent'] } }),
   );
 
-  expect(ctx.loadConfig({ repoDir: ctx.directory })).rejects.toThrowWithMessage(
+  await expect(ctx.loadConfig({ repoDir: ctx.directory })).rejects.toThrowWithMessage(
     Error,
     'the merged config is not valid:\ncalls.security: the call security takes the name of the lens security but does not list it; list the lens in the call, or rename the call',
   );
@@ -753,7 +753,7 @@ test.each([
     'an absolute reference',
     { rules: [{ path: 'SKILL.md', references: { '/x/rules.md': ['**'] } }] },
   ],
-])('it fails the load on %s', (_label, config) => {
+])('it fails the load on %s', async (_label, config) => {
   const ctx = setupTest();
 
   ctx.files.write(join(ctx.directory, 'repo', 'review.json'), JSON.stringify(config));
@@ -761,7 +761,7 @@ test.each([
   ctx.files.write(join(ctx.directory, 'outside.md'), '## Outside\n\n1. Read me.');
   ctx.files.write(join(ctx.directory, 'x.md'), '## Outside\n\n1. Read me.');
 
-  expect(ctx.loadConfig({ repoDir: join(ctx.directory, 'repo') })).rejects.toThrowWithMessage(
+  await expect(ctx.loadConfig({ repoDir: join(ctx.directory, 'repo') })).rejects.toThrowWithMessage(
     Error,
     /leaves the folder it is relative to/u,
   );

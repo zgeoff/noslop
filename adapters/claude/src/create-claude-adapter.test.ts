@@ -105,7 +105,7 @@ test('it rejects a result that claude marks as an error', async () => {
 
   const adapter = createClaudeAdapter({ runner: ctx.runner, command: stub.path });
 
-  expect(
+  await expect(
     adapter.runCall(
       {
         callID: 'security',
@@ -259,7 +259,7 @@ test('it rejects structured output that breaks the schema', async () => {
 
   const adapter = createClaudeAdapter({ runner: ctx.runner, command: stub.path });
 
-  expect(
+  await expect(
     adapter.runCall(
       {
         callID: 'security',

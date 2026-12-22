@@ -860,7 +860,7 @@ test('it hands the comment links to the recorder before a moved base branch stop
     { logger: getLogger(['test']), options: {} },
   );
 
-  expect(post).rejects.toThrow('the base branch of the pull request moved');
+  await expect(post).rejects.toThrow('the base branch of the pull request moved');
 
   const [inline] = githubCollections.reviewComments.all();
 
@@ -1218,7 +1218,9 @@ test('it refuses to set its check when the pull request names another base branc
     findings: [],
   });
 
-  expect(reporter.report(result, { logger: ctx.logger, options: {} })).rejects.toThrowWithMessage(
+  await expect(
+    reporter.report(result, { logger: ctx.logger, options: {} }),
+  ).rejects.toThrowWithMessage(
     Error,
     'the base branch of the pull request moved from main to release while noslop read its config; run the check again',
   );
@@ -2177,10 +2179,10 @@ test('it answers once a comment of one line per finding that names findings of t
   expect(answers).toHaveLength(1);
 });
 
-test('it refuses a result that names no pull request', () => {
+test('it refuses a result that names no pull request', async () => {
   const ctx = setupTest();
 
-  expect(
+  await expect(
     ctx.reporter.report(buildMockReviewResult(), {
       logger: ctx.logger,
       options: {},
@@ -2773,7 +2775,7 @@ test('it refuses to post under a token, whose comments no later review trusts', 
     head: 'b'.repeat(40),
   });
 
-  expect(
+  await expect(
     reporter.report(result, { logger: getLogger(['test']), options: {} }),
   ).rejects.toThrowWithMessage(
     Error,
@@ -3201,7 +3203,7 @@ test('it fails the post and names the check run when GitHub answers 500 on every
     findings: [],
   });
 
-  expect(
+  await expect(
     ctx.reporter.report(result, { logger: ctx.logger, options: {} }),
   ).rejects.toThrowWithMessage(
     Error,

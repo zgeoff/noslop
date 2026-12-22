@@ -232,7 +232,7 @@ test('it rejects a finished review that names no thread', async () => {
     codexHome: join(ctx.directory, 'codex-home'),
   });
 
-  expect(
+  await expect(
     reviewer.reviewCase(
       {
         id: 'case-1',

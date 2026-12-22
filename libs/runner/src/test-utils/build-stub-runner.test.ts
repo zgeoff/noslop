@@ -27,10 +27,10 @@ test('it uses each answer once, in the order given', async () => {
   expect([first.exitCode, second.exitCode]).toStrictEqual([1, 0]);
 });
 
-test('it rejects a run that no answer matches', () => {
+test('it rejects a run that no answer matches', async () => {
   const stub = buildStubRunner([{ argv: ['git'], result: {} }]);
 
-  expect(stub.runner.run(['codex', 'exec'], { cwd: '/repo' })).rejects.toThrowWithMessage(
+  await expect(stub.runner.run(['codex', 'exec'], { cwd: '/repo' })).rejects.toThrowWithMessage(
     Error,
     /no stub answer for: codex exec/u,
   );

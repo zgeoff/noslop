@@ -170,7 +170,7 @@ test('it refuses to start when an MCP server has a name codex cannot turn off', 
     codexHome: join(ctx.directory, 'no-home'),
   });
 
-  expect(
+  await expect(
     adapter.runCall(
       {
         callID: 'correctness',
@@ -287,7 +287,7 @@ test('it rejects a call that codex fails', async () => {
     codexHome: join(ctx.directory, 'no-home'),
   });
 
-  expect(
+  await expect(
     adapter.runCall(
       {
         callID: 'security',
@@ -326,7 +326,7 @@ test('it rejects a call with the usage-limit line of a stderr that ends with oth
     codexHome: join(ctx.directory, 'no-home'),
   });
 
-  expect(
+  await expect(
     adapter.runCall(
       {
         callID: 'security',
@@ -370,7 +370,7 @@ test('it rejects a call with the error that codex prints as a JSON event', async
     codexHome: join(ctx.directory, 'no-home'),
   });
 
-  expect(
+  await expect(
     adapter.runCall(
       {
         callID: 'security',
@@ -549,7 +549,7 @@ test('it rejects a call that runs past its timeout', async () => {
     codexHome: join(ctx.directory, 'no-home'),
   });
 
-  expect(
+  await expect(
     adapter.runCall(
       {
         callID: 'security',

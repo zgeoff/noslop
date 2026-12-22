@@ -34,7 +34,7 @@ test('it names a file read through a link that leaves the repo when another rule
     target: '../outside',
   });
 
-  expect(ctx.load(commit)).rejects.toThrowWithMessage(
+  await expect(ctx.load(commit)).rejects.toThrowWithMessage(
     Error,
     /does not exist; the config at a{12} reads files through symlinks that leave the repo, which GitHub cannot serve: skills\/style\.md \(under skills, a link to \.\.\/outside\)$/u,
   );
@@ -68,7 +68,7 @@ test("it names a parent config's rules file read through a link that leaves the 
     target: '/opt/skills',
   });
 
-  expect(ctx.load(commit)).rejects.toThrowWithMessage(
+  await expect(ctx.load(commit)).rejects.toThrowWithMessage(
     Error,
     `the config at aaaaaaaaaaaa reads files through symlinks that leave the repo, which GitHub cannot serve: github:example/noslop-config/skills/style.md (under skills, a link to /opt/skills)`,
   );

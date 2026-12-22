@@ -33,12 +33,12 @@ test('it sends the result as JSON with the secret header from the environment', 
   ]);
 });
 
-test('it fails when the webhook answers with an error status', () => {
+test('it fails when the webhook answers with an error status', async () => {
   const receiver = startStubWebhookReceiver({ status: 503 });
 
   onTestFinished(() => receiver.stop());
 
-  expect(
+  await expect(
     createWebhookReporter({ env: {} }).report(buildMockReviewResult(), {
       logger: getLogger(['test']),
       options: { url: receiver.url },
@@ -46,8 +46,8 @@ test('it fails when the webhook answers with an error status', () => {
   ).rejects.toThrowWithMessage(Error, `the webhook at ${new URL(receiver.url).host} answered 503`);
 });
 
-test('it refuses to send when the secret variable is not set', () => {
-  expect(
+test('it refuses to send when the secret variable is not set', async () => {
+  await expect(
     createWebhookReporter({ env: {} }).report(buildMockReviewResult(), {
       logger: getLogger(['test']),
       options: {
@@ -62,8 +62,8 @@ test('it refuses to send when the secret variable is not set', () => {
   );
 });
 
-test('it refuses to send when the config names no URL', () => {
-  expect(
+test('it refuses to send when the config names no URL', async () => {
+  await expect(
     createWebhookReporter({ env: {} }).report(buildMockReviewResult(), {
       logger: getLogger(['test']),
       options: {},

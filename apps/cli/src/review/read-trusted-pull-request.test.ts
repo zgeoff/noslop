@@ -162,7 +162,7 @@ test('it gives up when the pull request is retargeted between the reads each tim
     ),
   );
 
-  expect(
+  await expect(
     readTrustedPullRequest(ctx.cli, repo.path, {
       owner: 'example',
       repo: 'app',
