@@ -168,7 +168,7 @@ test('it exits 0 and says a newer review replaced one of an older push whose fin
     code: 0,
     stdout: [
       'noslop post: posted the review of cccccccccccc to example/app#9\n',
-      'noslop post: skipped the review of bbbbbbbbbbbb, because a review of a newer push to example/app#9 replaced it\n',
+      'noslop post: skipped the review of bbbbbbbbbbbb, because a review of a newer push to example/app#9 replaced it; 1 of its findings were not posted\n',
     ],
   });
 });

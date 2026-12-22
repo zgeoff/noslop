@@ -143,6 +143,40 @@ test('it rejects a result it skips for a later review while its findings are not
   );
 });
 
+test('it returns a result of an older push that a review of a newer push replaced', async () => {
+  const ctx = setupTest();
+
+  await githubCollections.pullRequests.create({
+    owner: 'example',
+    repo: 'app',
+    number: 9,
+    baseSha: 'a'.repeat(40),
+    headSha: 'c'.repeat(40),
+  });
+
+  const newer = buildMockReviewResult({
+    reviewID: 'newer-push',
+    pullRequest: { owner: 'example', repo: 'app', number: 9 },
+    head: 'c'.repeat(40),
+    startedAt: '2026-10-17T10:05:00.000Z',
+    findings: [],
+  });
+
+  const older = buildMockReviewResult({
+    reviewID: 'older-push',
+    pullRequest: { owner: 'example', repo: 'app', number: 9 },
+    head: 'b'.repeat(40),
+    startedAt: '2026-10-17T10:00:00.000Z',
+    findings: [buildMockFinding()],
+  });
+
+  await sendResult(newer, { env: ctx.env, verify: false });
+
+  const sent = await sendResult(older, { env: ctx.env, verify: false });
+
+  expect(sent).toStrictEqual(older);
+});
+
 test('it returns a result it skips for a later review when its findings are already on the pull request', async () => {
   const ctx = setupTest();
 

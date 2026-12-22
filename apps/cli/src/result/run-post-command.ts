@@ -32,7 +32,8 @@ export async function runPostCommand(values: PostValues, ctx: CLIContext): Promi
     )
     .with(
       'replaced',
-      () => `skipped ${review}, because a review of a newer push to ${target} replaced it`,
+      () =>
+        `skipped ${review}, because a review of a newer push to ${target} replaced it; ${sent.unposted} of its findings were not posted`,
     )
     .exhaustive();
 
