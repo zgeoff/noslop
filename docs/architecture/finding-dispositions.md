@@ -38,8 +38,8 @@ its type.
 noslop accepts `not-a-defect` with a reason. A later review suppresses a report that matches a
 finding whose latest answer is `not-a-defect`. Matching code or nearby lines can preserve the
 dismissal for the same criterion and rule in the same file. A new P1 or `security-defect` report
-must match by ID, and so must a static finding. For an answer to an ID built from a static finding's
-title, matching code or nearby lines still count.
+must match by ID, and so must a static finding. When the answered ID was built from a static
+finding's title, matching code or nearby lines still preserve the dismissal of a P2 or P3.
 
 noslop requires GitHub repository admin permission for `accepted-risk`. For `deferred`, it checks
 that a GitHub issue other than the pull request itself exists or that an external key matches
