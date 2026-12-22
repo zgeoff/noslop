@@ -24,7 +24,7 @@
       "@octokit/core": "7.0.8",
       "@octokit/types": "19.0.0",
       "@zgeoff/std": "0.8.2",
-      "@zgeoff/testing": "0.5.8",
+      "@zgeoff/testing": "0.5.9",
       "gunshi": "1.0.0-rc.13",
       "kysely": "0.29.9",
       "msw": "3.0.10",
