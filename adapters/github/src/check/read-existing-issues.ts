@@ -74,15 +74,26 @@ async function probeIssue(
   pr: PullRequestRef,
 ): Promise<boolean> {
   try {
-    const response = await client.request('GET /repos/{owner}/{repo}/issues/{issue_number}', {
+    const route = 'GET /repos/{owner}/{repo}/issues/{issue_number}';
+
+    const answer = await client.request(route, {
       owner: issue.owner,
       repo: issue.repo,
       issue_number: issue.number,
     });
 
-    // the endpoint serves a pull request too, and follows a renamed repo, so the names in the answer
-    // can differ from the pull request's own
-    return response.data.pull_request === undefined || response.data.number !== pr.number;
+    if (answer.data.pull_request === undefined || answer.data.number !== pr.number) {
+      return true;
+    }
+
+    // the endpoint follows a renamed repo, so only the id tells whether 2 names give one pull request
+    const own = await client.request(route, {
+      owner: pr.owner,
+      repo: pr.repo,
+      issue_number: pr.number,
+    });
+
+    return answer.data.id !== own.data.id;
   } catch (error) {
     if (isMissing(error)) {
       return false;
