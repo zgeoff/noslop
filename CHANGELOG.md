@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.35](https://github.com/zgeoff/noslop/compare/@noslop/cli@0.4.34...@noslop/cli@0.4.35) (2026-12-22)
+
+
+### Bug Fixes
+
+* stop the check passing on work that no review read ([#542](https://github.com/zgeoff/noslop/issues/542)) ([5cf7000](https://github.com/zgeoff/noslop/commit/5cf7000b805dc80890d4d481b2197e4b30c2c526))
+
 ## [0.4.34](https://github.com/zgeoff/noslop/compare/@noslop/cli@0.4.33...@noslop/cli@0.4.34) (2026-12-22)
 
 ### Bug Fixes
