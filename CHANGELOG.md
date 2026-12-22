@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.34](https://github.com/zgeoff/noslop/compare/@noslop/cli@0.4.33...@noslop/cli@0.4.34) (2026-12-22)
+
+### Bug Fixes
+
+- **runner:** stop new tasks when a task throws synchronously
+  ([#536](https://github.com/zgeoff/noslop/issues/536))
+  ([a5602a1](https://github.com/zgeoff/noslop/commit/a5602a126ea34a87e28f8efbf031c201a6c68f0e))
+
 ## [0.4.33](https://github.com/zgeoff/noslop/compare/@noslop/cli@0.4.32...@noslop/cli@0.4.33) (2026-12-17)
 
 ### Bug Fixes
