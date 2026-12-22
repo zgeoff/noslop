@@ -33,6 +33,7 @@ test.each([
   ['Updated the parser, tests: ', ' is green.'],
   ['Added a link to the regression test ', '.'],
   ['Added a link to ', '.'],
+  ['We added the settings test, file `', '`.'],
   ['Added a guard for the test ', '.'],
   ['The change passes ', '.'],
   ['Updated the parser, verified with ', '.'],

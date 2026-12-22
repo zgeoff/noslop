@@ -21,7 +21,10 @@ export function buildExportIndex(program: ASTNode): ExportIndex {
       const name = findField(node, 'id')?.['name'];
 
       if (typeof name === 'string') {
-        declarations.set(name, [...(declarations.get(name) ?? []), node]);
+        const named = declarations.get(name) ?? [];
+
+        named.push(node);
+        declarations.set(name, named);
       }
     }
   }
@@ -30,7 +33,9 @@ export function buildExportIndex(program: ASTNode): ExportIndex {
 
   return {
     declarations,
-    exportedDeclarations: new Set(exportedNames.flatMap((name) => declarations.get(name) ?? [])),
+    exportedDeclarations: new Set(
+      [...new Set(exportedNames)].flatMap((name) => declarations.get(name) ?? []),
+    ),
   };
 }
 

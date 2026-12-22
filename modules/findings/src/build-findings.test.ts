@@ -929,3 +929,49 @@ test.each([
     result.dropped.map((item) => [item.raw.finding.anchor.startLine, item.reason]),
   ]).toStrictEqual([[[1, false]], [[2, 'anchor-outside-diff']]]);
 });
+
+test('it assembles the findings of the longest body over a large diff in under 2 seconds', () => {
+  const lines = Array.from({ length: 20_000 }, (_, index) => ({
+    kind: 'added' as const,
+    text: 'export {};',
+    oldLine: null,
+    newLine: index + 1,
+  }));
+
+  const raw = Array.from({ length: 5000 }, (_, index) => ({
+    lens: 'static' as const,
+    callID: null,
+    finding: {
+      title: `The pull request names ${index.toString(2).replaceAll('0', 'a').replaceAll('1', 'b')}`,
+      body: 'The change does not add the test.',
+      anchor: { path: 'src/a.ts', startLine: 1, endLine: 1 },
+      secondLocation: null,
+      severity: 'P2' as const,
+      criterion: 'intent-mismatch' as const,
+      rule: null,
+      ruleQuote: null,
+      verdict: 'CONFIRMED' as const,
+      unverifiedFact: null,
+      missingChange: true,
+      fix: null,
+    },
+  }));
+
+  const file = buildMockChangedFile({
+    path: 'src/a.ts',
+    hunks: [{ oldStart: 1, oldLines: 0, newStart: 1, newLines: lines.length, lines }],
+  });
+
+  const startedAtMs = performance.now();
+
+  const result = buildFindings({
+    raw,
+    files: [file],
+    rules: [],
+    riskClasses: [],
+    config: BUILT_IN_DEFAULTS,
+  });
+
+  expect(performance.now() - startedAtMs).toBeLessThan(2000);
+  expect(result.findings).toHaveLength(5000);
+});

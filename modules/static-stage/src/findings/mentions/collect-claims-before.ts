@@ -14,7 +14,6 @@ const RUN_WORDS = new Set(
 );
 
 const TEST_NOUNS = new Set('test tests case cases spec specs suite suites coverage'.split(' '));
-const FILE_NOUNS = new Set(['file', 'files']);
 const PREPOSITIONS = new Set('to of from in on with for by'.split(' '));
 const FILLERS = new Set('and the a an new existing missing file files both , & ( : * -'.split(' '));
 
@@ -65,7 +64,7 @@ export function collectClaimsBefore(
 
       isNamed =
         (isPhrase && token.isSpaced && TEST_NOUNS.has(text)) ||
-        (isNamed && (isMark || FILE_NOUNS.has(text) || /^[,:-]$/u.test(text)));
+        (isNamed && (isMark || isFileOfTest(tokens, index) || /^[,:-]$/u.test(text)));
 
       isDirect &&= isMark || FILLERS.has(text);
       isPhrase &&= !PREPOSITIONS.has(text) && !/^[,;:]$/u.test(text);
@@ -92,6 +91,13 @@ function getLeadEnd(tokens: readonly ProseToken[]): number {
   const close = tokens[end + 1]?.text === 'x' ? end + 2 : end + 1;
 
   return tokens[close]?.text === ']' ? close + 1 : end;
+}
+
+const FILE_NOUNS = new Set(['file', 'files']);
+
+// "the parser test file", while a comma before "file" starts another noun
+function isFileOfTest(tokens: readonly ProseToken[], index: number): boolean {
+  return FILE_NOUNS.has(tokens[index]?.text ?? '') && TEST_NOUNS.has(tokens[index - 1]?.text ?? '');
 }
 
 const PLACES = new Set('to in into inside under'.split(' '));

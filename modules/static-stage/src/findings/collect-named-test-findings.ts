@@ -48,6 +48,7 @@ export function collectNamedTestFindings(
     (mention) => mention.name.replace(/^(?:\.\.?\/)+/u, ''),
   );
 
+  const anchor = findFirstChange(entry);
   const changedNames = collectListedNames(named, changed);
   const headNames = collectListedNames(named, claims.headPaths);
 
@@ -62,7 +63,7 @@ export function collectNamedTestFindings(
       buildStaticFinding({
         title: `The pull request names ${formatShort(name)}, which the change does not add`,
         body: `The pull request body names the test file ${name}, and the change neither adds nor edits it.`,
-        anchor: findFirstChange(entry),
+        anchor,
         criterion: 'intent-mismatch',
         missingChange: true,
         isChangeWide: true,

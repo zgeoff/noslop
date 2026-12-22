@@ -9,7 +9,10 @@ function setupTest() {
     text: null,
     parsed: null,
     analysis: null,
-    lines: { added: new Set([1]), touched: new Set([1]) },
+    lines: {
+      added: new Set([1]),
+      touched: new Set(Array.from({ length: 20_000 }, (_, index) => index + 1)),
+    },
   };
 
   return {

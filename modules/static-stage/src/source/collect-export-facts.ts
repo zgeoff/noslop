@@ -66,7 +66,7 @@ function pushNamedExport(
   statement: ASTNode,
   ctx: AnalyzeContext,
 ): void {
-  for (const localName of collectReferencedNames(local)) {
+  for (const localName of new Set(collectReferencedNames(local))) {
     for (const declared of ctx.declarations.get(localName) ?? []) {
       pushExport(name, declared, ctx);
     }

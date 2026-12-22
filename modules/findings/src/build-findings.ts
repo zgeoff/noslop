@@ -14,6 +14,7 @@ import {
   findingSchema,
   secondLocationSchema,
 } from '@noslop/contract';
+import type { ChangedLines } from '@noslop/static-stage';
 import { buildChangedLines, isGlobMatch } from '@noslop/static-stage';
 import { buildFindingID } from './build-finding-id';
 import { findRuleCitation } from './find-rule-citation';
@@ -39,7 +40,9 @@ export interface AssembledFindings {
 }
 
 export function buildFindings(input: AssembleInput): AssembledFindings {
-  const files = new Map(input.files.map((file) => [file.path, file]));
+  const files = new Map(
+    input.files.map((file) => [file.path, { file, lines: buildChangedLines(file) }]),
+  );
 
   const dropped: AssembledFindings['dropped'] = [];
   const kept: Finding[] = [];
@@ -57,20 +60,25 @@ export function buildFindings(input: AssembleInput): AssembledFindings {
   return { findings: buildUniqueIDs(mergeDuplicates(kept, input.config.thresholds)), dropped };
 }
 
+interface HeadFile {
+  file: ChangedFile;
+  lines: ChangedLines;
+}
+
 function buildFinding(
   raw: RawFinding,
-  files: ReadonlyMap<string, ChangedFile>,
+  files: ReadonlyMap<string, HeadFile>,
   input: AssembleInput,
 ): Finding | DropReason {
   const model = raw.finding;
   const anchor = model.anchor;
-  const file = files.get(anchor.path);
+  const headFile = files.get(anchor.path);
 
-  if (file === undefined || !isInHunks(file, anchor.startLine, anchor.endLine)) {
+  if (headFile === undefined || !isInHunks(headFile.file, anchor.startLine, anchor.endLine)) {
     return 'anchor-outside-diff';
   }
 
-  const touched = isOnChangedLine(file, anchor.startLine, anchor.endLine, true);
+  const touched = isOnChangedLine(headFile, anchor.startLine, anchor.endLine, true);
   const location = secondLocationSchema.safeParse(model.secondLocation);
   const secondLocation = location.success ? location.data : undefined;
 
@@ -115,7 +123,7 @@ function buildFinding(
       : {}),
     writtenByChange:
       !isGlobMatch(anchor.path, input.config.synced) &&
-      isOnChangedLine(file, anchor.startLine, anchor.endLine, false),
+      isOnChangedLine(headFile, anchor.startLine, anchor.endLine, false),
     ...(riskClass === undefined ? {} : { riskClass }),
     ...(model.fix === null || model.fix === '' ? {} : { fix: model.fix }),
   });
@@ -138,17 +146,16 @@ function isInHunks(file: ChangedFile, startLine: number, endLine: number): boole
 }
 
 function isOnChangedLine(
-  file: ChangedFile,
+  headFile: HeadFile,
   startLine: number,
   endLine: number,
   withDeletions: boolean,
 ): boolean {
-  if (file.hunks.length === 0) {
+  if (headFile.file.hunks.length === 0) {
     return withDeletions;
   }
 
-  const lines = buildChangedLines(file);
-  const changed = withDeletions ? lines.touched : lines.added;
+  const changed = withDeletions ? headFile.lines.touched : headFile.lines.added;
 
   for (let line = startLine; line <= endLine; line += 1) {
     if (changed.has(line)) {
@@ -209,6 +216,11 @@ function isSameDefect(left: Finding, right: Finding, thresholds: Thresholds): bo
     left.anchor.path === right.anchor.path &&
     left.anchor.startLine <= right.anchor.endLine &&
     right.anchor.startLine <= left.anchor.endLine;
+
+  // each static check reports a place once, so 2 of them with one title are 2 defects
+  if (left.lens === 'static' && right.lens === 'static') {
+    return false;
+  }
 
   if (!overlaps || (left.lens === 'tests') !== (right.lens === 'tests')) {
     return false;
