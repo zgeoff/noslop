@@ -25,8 +25,13 @@ export async function runConcurrently<Item, Result>(
     }
 
     const [index, item] = next.value;
+    let outcome: PromiseSettledResult<Awaited<Result>>;
 
-    const outcome = await toSettledResult(task(item, index));
+    try {
+      outcome = await toSettledResult(task(item, index));
+    } catch (error) {
+      outcome = { status: 'rejected', reason: error };
+    }
 
     if (outcome.status === 'rejected') {
       if (!failure.failed) {

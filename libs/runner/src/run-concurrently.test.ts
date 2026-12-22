@@ -99,6 +99,24 @@ test('it starts no task after one rejects, and rejects once the running tasks se
   expect(settled).toStrictEqual([2]);
 });
 
+test('it starts no task after one throws before it returns a promise, and rejects with that error', async () => {
+  const started: number[] = [];
+
+  const run = runConcurrently([1, 2, 3, 4], 2, (item) => {
+    started.push(item);
+
+    if (item === 1) {
+      throw new Error('the first task threw');
+    }
+
+    return Promise.resolve(null);
+  });
+
+  await expect(run).rejects.toThrowWithMessage(Error, 'the first task threw');
+
+  expect(started).toStrictEqual([1]);
+});
+
 test('it rejects with the first error when 2 running tasks reject', async () => {
   const second = Promise.withResolvers<null>();
 
