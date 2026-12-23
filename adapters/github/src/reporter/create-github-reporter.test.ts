@@ -934,6 +934,12 @@ test('it keeps the check saying a reason was not accepted after a later review j
     { logger: ctx.logger, options: {} },
   );
 
+  const comment = github.issueComments
+    .list()
+    .findLast((item) => item.body.includes('<!-- noslop:summary'));
+
+  expect(comment?.body).toInclude(': `not-a-defect` not accepted\n');
+
   expect(github.checkRuns.list().at(-1)?.summary).toInclude(
     'a re-check did not accept the reason: post a new reason, or fix the code',
   );
