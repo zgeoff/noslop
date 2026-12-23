@@ -19,6 +19,27 @@ test.each([
     '```sh\n# build\n```\n\nBe small.',
   ],
   ['a heading with closing marks', '## Aim ##\nBe small.', 'Be small.'],
+  ['an underlined heading', 'Aim\n---\n\nBe small.', 'Be small.'],
+  [
+    'the section up to an underlined heading of its level',
+    '## Aim\n\nBe small.\n\nOther\n-----\nNo.',
+    'Be small.',
+  ],
+  [
+    'the section up to an underlined heading above its level',
+    '## Aim\nBe small.\n\nOther\n=====\nNo.',
+    'Be small.',
+  ],
+  [
+    'a deeper underlined heading as part of the section',
+    '# Aim\n\nOne\n---\nBe small.',
+    'One\n---\nBe small.',
+  ],
+  [
+    'a rule of dashes after a blank line or a list as part of the section',
+    '## Aim\n\n- Be small.\n---\n\n---\nStay small.',
+    '- Be small.\n---\n\n---\nStay small.',
+  ],
 ])('it returns %s', (_name, markdown, expected) => {
   expect(findMarkdownSection(markdown, 'Aim')).toBe(expected);
 });
