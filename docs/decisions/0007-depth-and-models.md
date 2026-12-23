@@ -23,9 +23,8 @@ can focus on changed patches.
 At any depth, when there is at least one model finding, noslop runs one filter pass unless the
 config disables it. The pass runs on the review's model at medium effort by default. It reads the
 findings with the change, the rules and the repo's vision, and drops a finding when acting on it
-costs more than the failure it prevents. It also keeps one finding per defect per file. The author
-can read each dropped finding and the reason for it. The first review of a pull request can run a
-design pass after the filter pass.
+costs more than the failure it prevents. It also keeps one finding per defect per file. The first
+review of a pull request can run a design pass after the filter pass.
 
 See [Review scope](../architecture/review-scope.md) for how noslop gathers static evidence and
 builds prompts.
