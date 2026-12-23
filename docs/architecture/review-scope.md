@@ -66,7 +66,7 @@ omissions.
 After a clean regular review, the GitHub summary records the lens head and a net-change key. If the
 pull request's merge base changed between the review and the post, the summary records no lens head,
 and the next regular review selects the whole change. When the key has per-file entries, each entry
-identifies the file's patch. A `--fixes-only` run checks reported fixes to earlier findings and can
+identifies the file's patch. A `--fixes-only` run checks the answers to earlier findings and can
 advance the summary's head and key without advancing the lens baseline. With no open finding, it
 takes the current head, and it doesn't count as a newer review than one that read an earlier head. A
 summary with failed calls disables incremental selection for the next regular run, even at the same
