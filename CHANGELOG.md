@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.41](https://github.com/zgeoff/noslop/compare/@noslop/cli@0.4.40...@noslop/cli@0.4.41) (2026-12-23)
+
+
+### Features
+
+* **review:** judge every answer and give reviews the repo vision ([#560](https://github.com/zgeoff/noslop/issues/560)) ([68d1642](https://github.com/zgeoff/noslop/commit/68d16423ec2c5bfd123bbb65eea9f647324eec79))
+
 ## [0.4.40](https://github.com/zgeoff/noslop/compare/@noslop/cli@0.4.39...@noslop/cli@0.4.40) (2026-12-22)
 
 ### Bug Fixes
