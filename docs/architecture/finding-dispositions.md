@@ -33,11 +33,12 @@ addresses the whole comment. The ID survives line shifts. The ID of a model find
 the lens, path, rule or criterion, or normalized title. The ID of a static finding can change with
 the path or the name of the code it reports on, such as a function or a test. For a static finding
 about the whole pull request, such as a missing version bump, the ID leaves out the path. noslop
-ignores an entire block if it cannot parse the answer on any line with a finding ID. When writing
-the check, noslop can reply with the accepted forms. A reply that noslop cannot parse leaves the
-previous disposition in effect. The latest parsed answer applies even when it fails the rules for
-its type. The finding comment and the reply that names the accepted forms offer `deferred` only when
-each finding of the comment can be deferred.
+ignores an entire block if it cannot parse the answer on any line of the list that opens the reply.
+Below the first line of evidence, only an ID followed by an answer starts another answer. When
+writing the check, noslop can reply with the accepted forms. A reply that noslop cannot parse leaves
+the previous disposition in effect. The latest parsed answer applies even when it fails the rules
+for its type. The finding comment and the reply that names the accepted forms offer `deferred` only
+when each finding of the comment can be deferred.
 
 The reason of `not-a-defect` or `accepted-risk` is the rest of the first line and every line below
 it, up to the next line that answers another finding by its ID. From a repository admin, either

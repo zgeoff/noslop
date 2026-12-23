@@ -32,6 +32,14 @@ test.each<[string, string, ReturnType<typeof collectAnswerLines>]>([
       },
     ],
   ],
+  [
+    'an answer below a blank line as another answer',
+    '1111111111111111 fixed\n\n2222222222222222 fixed 1a2b3c4',
+    [
+      { findingID: '1111111111111111', answer: 'fixed' },
+      { findingID: '2222222222222222', answer: 'fixed 1a2b3c4' },
+    ],
+  ],
   ['an id with no answer', '1111111111111111', [{ findingID: '1111111111111111', answer: null }]],
   [
     'a last line that holds an id with no answer',
