@@ -11,6 +11,7 @@ import { buildNetChangeKey } from '../markers/build-net-change-key';
 import { readNetChangeKey } from '../markers/read-net-change-key';
 import { readPullRequestState } from '../pull-request/read-pull-request-state';
 import { buildStubSleep } from '../test-utils/build-stub-sleep';
+import { createStubReopenRefusal } from '../test-utils/create-stub-reopen-refusal';
 import { GITHUB_API_URL, github, githubNetwork } from '../test-utils/github-network';
 import { STUB_APP_LOGIN, seedStubApp } from '../test-utils/seed-stub-app';
 import { seedStubPull } from '../test-utils/seed-stub-pull';
@@ -3946,20 +3947,13 @@ test('it reopens the thread of a restored comment on the next review when GitHub
     { logger: ctx.logger, options: {} },
   );
 
-  let isDown = true;
-
-  github.intercept(async (request, answer) => {
-    const body = await request.text();
-
-    return isDown && body.includes('unresolveReviewThread')
-      ? Response.json({
-          data: null,
-          errors: [
-            { type: 'INTERNAL', message: 'Something went wrong while executing your query.' },
-          ],
-        })
-      : answer();
-  });
+  githubNetwork.use(
+    createStubReopenRefusal({
+      type: 'INTERNAL',
+      message: 'Something went wrong while executing your query.',
+      once: true,
+    }),
+  );
 
   await ctx.reporter.report(
     buildMockReviewResult({
@@ -3971,7 +3965,8 @@ test('it reopens the thread of a restored comment on the next review when GitHub
     { logger: ctx.logger, options: {} },
   );
 
-  isDown = false;
+  const [refusedThread] = github.reviewThreads.list({ rootCommentID: thread?.id ?? -1 });
+  const isResolvedAfterRefusal = refusedThread?.isResolved;
 
   await ctx.reporter.report(
     buildMockReviewResult({
@@ -3985,7 +3980,7 @@ test('it reopens the thread of a restored comment on the next review when GitHub
 
   const [reviewThread] = github.reviewThreads.list({ rootCommentID: thread?.id ?? -1 });
 
-  expect(reviewThread?.isResolved).toBeFalse();
+  expect([isResolvedAfterRefusal, reviewThread?.isResolved]).toStrictEqual([true, false]);
 
   expect(github.checkRuns.list().map((run) => run.conclusion)).toStrictEqual([
     'failure',
@@ -4145,16 +4140,12 @@ test('it still resolves the thread of a confirmed fix after GitHub refuses to re
     body: `fixed ${'d'.repeat(7)}`,
   });
 
-  github.intercept(async (request, answer) => {
-    const body = await request.text();
-
-    return body.includes('unresolveReviewThread')
-      ? Response.json({
-          data: null,
-          errors: [{ type: 'FORBIDDEN', message: 'Resource not accessible by integration' }],
-        })
-      : answer();
-  });
+  githubNetwork.use(
+    createStubReopenRefusal({
+      type: 'FORBIDDEN',
+      message: 'Resource not accessible by integration',
+    }),
+  );
 
   await ctx.reporter.report(
     buildMockReviewResult({

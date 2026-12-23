@@ -6719,13 +6719,15 @@ test('it exits 1 and sets no check run when the pull request moves to another ba
 
   github.branches.seed({ repo: 'example/app', name: 'release' });
 
-  github.intercept((request, answer) => {
-    if (request.url.includes('/contents/')) {
-      github.pulls.update({ repo: 'example/app', number: 9 }, { base: 'release' });
-    }
-
-    return answer();
-  });
+  githubNetwork.use(
+    http.get(
+      `${GITHUB_API_URL}/repos/:owner/:repo/contents/*`,
+      () => {
+        github.pulls.update({ repo: 'example/app', number: 9 }, { base: 'release' });
+      },
+      { once: true },
+    ),
+  );
 
   const code = await runCLI(
     ['check', '--pr', '9', '--repo', 'example/app'],
