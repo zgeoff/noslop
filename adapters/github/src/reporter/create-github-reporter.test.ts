@@ -4293,12 +4293,6 @@ test('it posts the summary and the check beside an answer from an account that i
     body: 'not-a-defect the caller awaits it',
   });
 
-  githubNetwork.use(
-    http.get(`${GITHUB_API_URL}/repos/:owner/:repo/collaborators/:login/permission`, () =>
-      HttpResponse.json({ message: 'helper-bot is not a user', status: '404' }, { status: 404 }),
-    ),
-  );
-
   await ctx.reporter.report(
     buildMockReviewResult({
       pullRequest: { owner: 'example', repo: 'app', number: 5 },
