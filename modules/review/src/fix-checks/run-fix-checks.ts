@@ -23,7 +23,9 @@ import { collectFixGroups } from './collect-fix-groups';
 import { findHeadAnchor } from './find-head-anchor';
 import type { FixPart } from './format-fix-part';
 import { pickFixParts } from './pick-fix-parts';
+import { readGitText } from './read-git-text';
 import { readLaterHunks } from './read-later-hunks';
+import { readPullRequestEvidence } from './read-pull-request-evidence';
 import { runReasonCall } from './run-reason-call';
 import type { StaticRecheck, StaticRecheckOptions } from './run-static-recheck';
 import { runStaticRecheck } from './run-static-recheck';
@@ -148,16 +150,6 @@ export async function runFixChecks(options: FixChecksInput): Promise<FixChecksRu
 // static checks can tell whether a fix holds, and only a model can read a reason
 function isStaticRecheck(fix: AnsweredFix): boolean {
   return fix.lens === 'static' && fix.reason === undefined;
-}
-
-async function readGitText(input: FixChecksInput, args: readonly string[]): Promise<string> {
-  const result = await input.runner.run(['git', ...args], { cwd: input.repoDir });
-
-  if (result.exitCode !== 0) {
-    throw new Error(`git ${args.join(' ')} failed: ${result.stderr.trim()}`);
-  }
-
-  return result.stdout.trim();
 }
 
 interface FixCommit {
@@ -546,30 +538,6 @@ async function readHeadCode(input: FixChecksInput, fix: AnsweredFix): Promise<He
     .join('\n');
 
   return { text, isTraced: line !== null };
-}
-
-async function readPullRequestEvidence(
-  input: FixChecksInput,
-  fix: AnsweredFix,
-  netDiff: string,
-): Promise<FixEvidence | null> {
-  const isWholeDiff = netDiff.length <= input.maxFileChars;
-
-  const diff = isWholeDiff
-    ? netDiff
-    : await readGitText(input, [
-        '--literal-pathspecs',
-        'diff',
-        '--no-color',
-        '--no-ext-diff',
-        '--no-renames',
-        input.mergeBase,
-        input.head,
-        '--',
-        fix.path,
-      ]);
-
-  return diff.length > input.maxFileChars ? null : { kind: 'pull-request', diff, isWholeDiff };
 }
 
 interface FixCommitTarget {

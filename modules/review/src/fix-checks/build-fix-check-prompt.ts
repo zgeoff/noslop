@@ -4,7 +4,15 @@ import type { FixPart } from './format-fix-part';
 import { formatFixPart } from './format-fix-part';
 
 export type FixEvidence =
-  | { kind: 'pull-request'; diff: string; isWholeDiff: boolean }
+  | {
+      kind: 'pull-request';
+      diff: string;
+      isWholeDiff: boolean;
+
+      // what changed since the head that posted the finding, null when noslop cannot show it, and
+      // left out for a reason, which no fix backs
+      sinceDiff?: string | null;
+    }
   | { kind: 'fix-commit'; commit: string; parts: readonly FixPart[]; leftOut: readonly FixPart[] };
 
 interface RepeatedReport {
@@ -111,6 +119,7 @@ function formatEvidence(evidence: FixEvidence, path: string): string {
         '```diff',
         pullRequest.diff === '' ? formatEmptyDiff(pullRequest.isWholeDiff) : pullRequest.diff,
         '```',
+        ...(pullRequest.sinceDiff === undefined ? [] : formatSinceDiff(pullRequest.sinceDiff)),
       ].join('\n'),
     )
     .with({ kind: 'fix-commit' }, (fixCommit) =>
@@ -131,6 +140,33 @@ function formatEvidence(evidence: FixEvidence, path: string): string {
       ].join('\n'),
     )
     .exhaustive();
+}
+
+function formatSinceDiff(sinceDiff: string | null): string[] {
+  const heading = ['', '## What changed since the finding was posted', ''];
+
+  if (sinceDiff === null) {
+    return [
+      ...heading,
+      'noslop cannot show it, so a defect you cannot tie to the fix keeps no finding open.',
+    ];
+  }
+
+  if (sinceDiff === '') {
+    return [
+      ...heading,
+      'No line changed, so no fix added a line that could bring a defect of its own.',
+    ];
+  }
+
+  return [
+    ...heading,
+    'Of the lines below, only an added one is a line a fix added, so a defect on any other line keeps no finding open.',
+    '',
+    '```diff',
+    sinceDiff,
+    '```',
+  ];
 }
 
 function formatEmptyDiff(isWholeDiff: boolean): string {

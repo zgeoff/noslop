@@ -3283,6 +3283,61 @@ test('it rejects the fix of a format-only edit when a later push reformats the n
   expect(result.fixChecks?.map((check) => check.fixed)).toStrictEqual([false]);
 });
 
+test('it gives the call of a fix that names no commit the lines changed since the head that posted the finding', async () => {
+  const ctx = await setupTest();
+
+  const repo = await createFixtureRepo([
+    { message: 'base', files: { 'src/scan.ts': 'export const zero = 0;\n' } },
+    {
+      message: 'Scan the header line',
+      files: { 'src/scan.ts': 'export const zero = 0;\nexport const separator = "";\n' },
+    },
+    {
+      message: 'Reject an empty separator',
+      files: { 'src/scan.ts': 'export const zero = 0;\nexport const separator = ":";\n' },
+    },
+  ]);
+
+  const stub = buildStubAdapter({
+    'fix-1111111111111111': [{ fixed: true, reason: 'The separator is a colon now.' }],
+  });
+
+  await runFixesOnlyReview({
+    runner: ctx.runner,
+    clock: ctx.clock,
+    repoDir: repo.path,
+    repo: 'example/app',
+    pullRequest: { owner: 'example', repo: 'app', number: 9 },
+    head: repo.commits[2] ?? '',
+    mergeBase: repo.commits[0] ?? '',
+    title: 'Scan the header line',
+    body: '',
+    configHash: 'hash',
+    fixes: [
+      {
+        id: '1111111111111111',
+        title: 'Reject an empty separator',
+        lens: 'correctness',
+        path: 'src/scan.ts',
+        line: 2,
+        comment: 'An empty separator splits the line into single characters.',
+        postedHead: repo.commits[1] ?? '',
+        commit: null,
+      },
+    ],
+    maxFileChars: 10_000,
+    maxCallChars: 1_000_000,
+    adapter: stub.adapter,
+    tempDir: ctx.directory,
+    logger: ctx.logger,
+    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cache: null },
+  });
+
+  expect(stub.requests[0]?.prompt).toInclude(
+    '-export const separator = "";\n+export const separator = ":";\n```\n\n## The pull request\'s description now',
+  );
+});
+
 test('it judges a reason from a non-admin in a call that shows the reason and keeps its verdict', async () => {
   const ctx = await setupTest();
 

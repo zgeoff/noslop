@@ -40,12 +40,13 @@ its type. The finding comment and the reply that names the accepted forms offer 
 each finding of the comment can be deferred.
 
 The reason of `not-a-defect` or `accepted-risk` is the rest of the first line and every line below
-it. From a repository admin, either answer counts at once. From anyone else, it counts once a
-[reason check](#reason-checks) accepts it. A later review suppresses a report that matches a finding
-whose latest answer is `not-a-defect`. Matching code or nearby lines can preserve the dismissal for
-the same criterion and rule in the same file. A new P1 or `security-defect` report must match by ID,
-and so must a static finding. When the answered ID was built from a static finding's title, matching
-code or nearby lines still preserve the dismissal of a P2 or P3.
+it, up to the next line that answers another finding by its ID. From a repository admin, either
+answer counts at once. From anyone else, it counts once a [reason check](#reason-checks) accepts it.
+A later review suppresses a report that matches a finding whose latest answer is `not-a-defect`.
+Matching code or nearby lines can preserve the dismissal for the same criterion and rule in the same
+file. A new P1 or `security-defect` report must match by ID, and so must a static finding. When the
+answered ID was built from a static finding's title, matching code or nearby lines still preserve
+the dismissal of a P2 or P3.
 
 For `deferred`, noslop checks that a GitHub issue other than the pull request itself exists or that
 an external key matches `issueKeys` on the base branch. For an external key, the pattern match is
@@ -70,8 +71,10 @@ traces the original line to the head and can fall back to the whole file. When t
 includes the named commit and the merge base's history excludes it, noslop can use the commit to
 find a fix in another file. noslop can include the commit's patch and read each file it changed at
 the head. If a rebase or squash makes the commit reference unusable, noslop can judge the fix from
-the head and the diff from the merge base to the head. For a static finding, noslop reruns the
-static checks on that change and can use the original location to identify a repeat finding.
+the head and the diff from the merge base to the head. It then also shows the model what changed
+since the head that posted the finding, so an older defect doesn't count against the fix. For a
+static finding, noslop reruns the static checks on that change and can use the original location to
+identify a repeat finding.
 
 When noslop can use the named commit, it drops whole pieces of evidence to fit the call. Without a
 usable commit, noslop can use the diff for the file with the finding if the full diff exceeds the

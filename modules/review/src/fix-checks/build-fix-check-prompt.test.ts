@@ -149,6 +149,39 @@ test('it asks from the parts of the fix commit the author named, and names the p
   `);
 });
 
+test.each([
+  [
+    'the lines changed since the finding was posted',
+    '+export const limit = 0;',
+    '## What changed since the finding was posted\n\nOf the lines below, only an added one is a line a fix added, so a defect on any other line keeps no finding open.\n\n```diff\n+export const limit = 0;\n```',
+  ],
+  [
+    'that nothing changed since the finding was posted',
+    '',
+    '## What changed since the finding was posted\n\nNo line changed, so no fix added a line that could bring a defect of its own.',
+  ],
+  [
+    'that the changes since the finding was posted are not shown',
+    null,
+    '## What changed since the finding was posted\n\nnoslop cannot show it, so a defect you cannot tie to the fix keeps no finding open.',
+  ],
+])('it shows %s', (_, sinceDiff, section) => {
+  const prompt = buildFixCheckPrompt({
+    title: 'Reject an empty separator',
+    lens: 'correctness',
+    comment: '',
+    repeats: [],
+    path: 'src/scan.ts',
+    code: '1: export const separator = ":";',
+    isTraced: true,
+    evidence: { kind: 'pull-request', diff: '', isWholeDiff: true, sinceDiff },
+    pullRequestTitle: 'Scan the header line',
+    body: '',
+  });
+
+  expect(prompt).toInclude(section);
+});
+
 test('it names the whole file when the trace failed', () => {
   const prompt = buildFixCheckPrompt({
     title: 'Reject an empty separator',
