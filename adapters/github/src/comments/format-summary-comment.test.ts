@@ -231,7 +231,7 @@ test('it names the first 20 findings dropped as not worth fixing, cuts a long re
   );
 
   expect(body).toInclude('<summary>300 findings dropped as not worth fixing</summary>');
-  expect(body.match(/^- Test setting \d+ \(`src\/a\.ts:1`\): w{500}…$/gmu)).toHaveLength(20);
+  expect(body.match(/^- Test setting \d+ \(`src\/a\.ts:1`\): w{300}…$/gmu)).toHaveLength(20);
   expect(body).toInclude('\n- and 280 more\n</details>');
 });
 

@@ -22,6 +22,36 @@ async function setupTest() {
 
   const files = buildFakeReviewFiles();
 
+  const review = (
+    options: Pick<RunReviewOptions, 'adapter' | 'repoDir' | 'base' | 'head'> &
+      Partial<RunReviewOptions>,
+  ) =>
+    runReview({
+      runner: createTestRunner(),
+      files,
+      clock: createFakeClock({ startMs: Date.UTC(2026, 0, 2, 3, 4, 5) }),
+      logger: getLogger(['test']),
+      repo: 'example/queue',
+      config: BUILT_IN_DEFAULTS,
+      configHash: 'hash',
+      rules: null,
+      tempDir: directory,
+      cache: null,
+      title: 'Flush the queue',
+      body: '',
+      linkedIssue: null,
+      pullRequest: null,
+      isPush: false,
+      pastEscapes: [],
+      ...options,
+    });
+
+  return { directory, files, review };
+}
+
+test('it drops the only finding of a review and records why', async () => {
+  const ctx = await setupTest();
+
   const repo = await createFixtureRepo([
     {
       message: 'base',
@@ -45,37 +75,6 @@ async function setupTest() {
       },
     },
   ]);
-
-  // Reviews a change that adds a function which empties a queue and then writes it.
-  const runQueueReview = (options: Pick<RunReviewOptions, 'adapter'> & Partial<RunReviewOptions>) =>
-    runReview({
-      runner: createTestRunner(),
-      files,
-      clock: createFakeClock({ startMs: Date.UTC(2026, 0, 2, 3, 4, 5) }),
-      logger: getLogger(['test']),
-      repoDir: repo.path,
-      repo: 'example/queue',
-      base: repo.commits[0] ?? '',
-      head: repo.commits[1] ?? '',
-      config: BUILT_IN_DEFAULTS,
-      configHash: 'hash',
-      rules: null,
-      tempDir: directory,
-      cache: null,
-      title: 'Flush the queue',
-      body: '',
-      linkedIssue: null,
-      pullRequest: null,
-      isPush: false,
-      pastEscapes: [],
-      ...options,
-    });
-
-  return { directory, files, repo, runQueueReview };
-}
-
-test('it drops the only finding of a review and records why', async () => {
-  const ctx = await setupTest();
 
   const id = buildFindingID(
     'correctness',
@@ -107,7 +106,12 @@ test('it drops the only finding of a review and records why', async () => {
     ],
   });
 
-  const run = await ctx.runQueueReview({ adapter: stub.adapter });
+  const run = await ctx.review({
+    adapter: stub.adapter,
+    repoDir: repo.path,
+    base: repo.commits[0] ?? '',
+    head: repo.commits[1] ?? '',
+  });
 
   expect(run.result.findings).toStrictEqual([]);
 
@@ -135,6 +139,30 @@ test('it drops the only finding of a review and records why', async () => {
 
 test('it merges a duplicate into the finding with the higher severity', async () => {
   const ctx = await setupTest();
+
+  const repo = await createFixtureRepo([
+    {
+      message: 'base',
+      files: {
+        'package.json': '{\n  "name": "queue",\n  "version": "1.0.0"\n}\n',
+        'src/queue.ts': 'export const queue: string[] = [];\n',
+      },
+    },
+    {
+      message: 'head',
+      files: {
+        'src/queue.ts': [
+          'export const queue: string[] = [];',
+          '',
+          'export function flush(write: (items: string[]) => void): void {',
+          '  queue.length = 0;',
+          '  write(queue);',
+          '}',
+          '',
+        ].join('\n'),
+      },
+    },
+  ]);
 
   const lossID = buildFindingID(
     'correctness',
@@ -181,7 +209,12 @@ test('it merges a duplicate into the finding with the higher severity', async ()
     ],
   });
 
-  const run = await ctx.runQueueReview({ adapter: stub.adapter });
+  const run = await ctx.review({
+    adapter: stub.adapter,
+    repoDir: repo.path,
+    base: repo.commits[0] ?? '',
+    head: repo.commits[1] ?? '',
+  });
 
   expect({
     findings: run.result.findings.map((finding) => [finding.id, finding.severity]),
@@ -191,6 +224,30 @@ test('it merges a duplicate into the finding with the higher severity', async ()
 
 test('it keeps a duplicate of a dropped finding', async () => {
   const ctx = await setupTest();
+
+  const repo = await createFixtureRepo([
+    {
+      message: 'base',
+      files: {
+        'package.json': '{\n  "name": "queue",\n  "version": "1.0.0"\n}\n',
+        'src/queue.ts': 'export const queue: string[] = [];\n',
+      },
+    },
+    {
+      message: 'head',
+      files: {
+        'src/queue.ts': [
+          'export const queue: string[] = [];',
+          '',
+          'export function flush(write: (items: string[]) => void): void {',
+          '  queue.length = 0;',
+          '  write(queue);',
+          '}',
+          '',
+        ].join('\n'),
+      },
+    },
+  ]);
 
   const lossID = buildFindingID(
     'correctness',
@@ -237,7 +294,12 @@ test('it keeps a duplicate of a dropped finding', async () => {
     ],
   });
 
-  const run = await ctx.runQueueReview({ adapter: stub.adapter });
+  const run = await ctx.review({
+    adapter: stub.adapter,
+    repoDir: repo.path,
+    base: repo.commits[0] ?? '',
+    head: repo.commits[1] ?? '',
+  });
 
   expect({
     findings: run.result.findings.map((finding) => finding.id),
@@ -250,6 +312,30 @@ test('it keeps a duplicate of a dropped finding', async () => {
 
 test('it keeps a finding with no verdict and a finding dropped with an empty reason', async () => {
   const ctx = await setupTest();
+
+  const repo = await createFixtureRepo([
+    {
+      message: 'base',
+      files: {
+        'package.json': '{\n  "name": "queue",\n  "version": "1.0.0"\n}\n',
+        'src/queue.ts': 'export const queue: string[] = [];\n',
+      },
+    },
+    {
+      message: 'head',
+      files: {
+        'src/queue.ts': [
+          'export const queue: string[] = [];',
+          '',
+          'export function flush(write: (items: string[]) => void): void {',
+          '  queue.length = 0;',
+          '  write(queue);',
+          '}',
+          '',
+        ].join('\n'),
+      },
+    },
+  ]);
 
   const lossID = buildFindingID(
     'correctness',
@@ -289,7 +375,12 @@ test('it keeps a finding with no verdict and a finding dropped with an empty rea
     filter: [{ verdicts: [{ id: lossID, verdict: 'drop', of: null, why: '' }] }],
   });
 
-  const run = await ctx.runQueueReview({ adapter: stub.adapter });
+  const run = await ctx.review({
+    adapter: stub.adapter,
+    repoDir: repo.path,
+    base: repo.commits[0] ?? '',
+    head: repo.commits[1] ?? '',
+  });
 
   expect({
     findings: run.result.findings.map((finding) => finding.id),
@@ -299,6 +390,30 @@ test('it keeps a finding with no verdict and a finding dropped with an empty rea
 
 test('it keeps every finding and records the filter call as failed when the call fails', async () => {
   const ctx = await setupTest();
+
+  const repo = await createFixtureRepo([
+    {
+      message: 'base',
+      files: {
+        'package.json': '{\n  "name": "queue",\n  "version": "1.0.0"\n}\n',
+        'src/queue.ts': 'export const queue: string[] = [];\n',
+      },
+    },
+    {
+      message: 'head',
+      files: {
+        'src/queue.ts': [
+          'export const queue: string[] = [];',
+          '',
+          'export function flush(write: (items: string[]) => void): void {',
+          '  queue.length = 0;',
+          '  write(queue);',
+          '}',
+          '',
+        ].join('\n'),
+      },
+    },
+  ]);
 
   const stub = buildStubAdapter({
     light: [
@@ -324,7 +439,12 @@ test('it keeps every finding and records the filter call as failed when the call
     filter: [{ error: 'codex exited 1 on call filter' }],
   });
 
-  const run = await ctx.runQueueReview({ adapter: stub.adapter });
+  const run = await ctx.review({
+    adapter: stub.adapter,
+    repoDir: repo.path,
+    base: repo.commits[0] ?? '',
+    head: repo.commits[1] ?? '',
+  });
 
   expect({
     findings: run.result.findings.map((finding) => finding.title),
@@ -342,6 +462,30 @@ test('it keeps every finding and records the filter call as failed when the call
 
 test('it keeps a static finding and never sends it to the filter call', async () => {
   const ctx = await setupTest();
+
+  const repo = await createFixtureRepo([
+    {
+      message: 'base',
+      files: {
+        'package.json': '{\n  "name": "queue",\n  "version": "1.0.0"\n}\n',
+        'src/queue.ts': 'export const queue: string[] = [];\n',
+      },
+    },
+    {
+      message: 'head',
+      files: {
+        'src/queue.ts': [
+          'export const queue: string[] = [];',
+          '',
+          'export function flush(write: (items: string[]) => void): void {',
+          '  queue.length = 0;',
+          '  write(queue);',
+          '}',
+          '',
+        ].join('\n'),
+      },
+    },
+  ]);
 
   const id = buildFindingID(
     'correctness',
@@ -373,8 +517,11 @@ test('it keeps a static finding and never sends it to the filter call', async ()
     ],
   });
 
-  const run = await ctx.runQueueReview({
+  const run = await ctx.review({
     adapter: stub.adapter,
+    repoDir: repo.path,
+    base: repo.commits[0] ?? '',
+    head: repo.commits[1] ?? '',
     config: { ...BUILT_IN_DEFAULTS, versionBump: ['src/**'] },
   });
 
@@ -388,6 +535,30 @@ test('it keeps a static finding and never sends it to the filter call', async ()
 
 test('it makes no filter call when the config turns the pass off', async () => {
   const ctx = await setupTest();
+
+  const repo = await createFixtureRepo([
+    {
+      message: 'base',
+      files: {
+        'package.json': '{\n  "name": "queue",\n  "version": "1.0.0"\n}\n',
+        'src/queue.ts': 'export const queue: string[] = [];\n',
+      },
+    },
+    {
+      message: 'head',
+      files: {
+        'src/queue.ts': [
+          'export const queue: string[] = [];',
+          '',
+          'export function flush(write: (items: string[]) => void): void {',
+          '  queue.length = 0;',
+          '  write(queue);',
+          '}',
+          '',
+        ].join('\n'),
+      },
+    },
+  ]);
 
   const stub = buildStubAdapter({
     light: [
@@ -412,8 +583,11 @@ test('it makes no filter call when the config turns the pass off', async () => {
     ],
   });
 
-  const run = await ctx.runQueueReview({
+  const run = await ctx.review({
     adapter: stub.adapter,
+    repoDir: repo.path,
+    base: repo.commits[0] ?? '',
+    head: repo.commits[1] ?? '',
     config: { ...BUILT_IN_DEFAULTS, filterPass: { enabled: false, effort: 'medium' } },
   });
 
@@ -424,17 +598,70 @@ test('it makes no filter call when the config turns the pass off', async () => {
 test('it makes no filter call when no lens reports a finding', async () => {
   const ctx = await setupTest();
 
+  const repo = await createFixtureRepo([
+    {
+      message: 'base',
+      files: {
+        'package.json': '{\n  "name": "queue",\n  "version": "1.0.0"\n}\n',
+        'src/queue.ts': 'export const queue: string[] = [];\n',
+      },
+    },
+    {
+      message: 'head',
+      files: {
+        'src/queue.ts': [
+          'export const queue: string[] = [];',
+          '',
+          'export function flush(write: (items: string[]) => void): void {',
+          '  queue.length = 0;',
+          '  write(queue);',
+          '}',
+          '',
+        ].join('\n'),
+      },
+    },
+  ]);
+
   const stub = buildStubAdapter({
     light: [{ findings: { correctness: [], 'naming-shape-and-comments': [], tests: [] } }],
   });
 
-  await ctx.runQueueReview({ adapter: stub.adapter });
+  await ctx.review({
+    adapter: stub.adapter,
+    repoDir: repo.path,
+    base: repo.commits[0] ?? '',
+    head: repo.commits[1] ?? '',
+  });
 
   expect(stub.requests.map((request) => request.callID)).toStrictEqual(['light']);
 });
 
 test('it gives the filter call the finding with its rule quote, the change, the rules and the vision, in the head worktree', async () => {
   const ctx = await setupTest();
+
+  const repo = await createFixtureRepo([
+    {
+      message: 'base',
+      files: {
+        'package.json': '{\n  "name": "queue",\n  "version": "1.0.0"\n}\n',
+        'src/queue.ts': 'export const queue: string[] = [];\n',
+      },
+    },
+    {
+      message: 'head',
+      files: {
+        'src/queue.ts': [
+          'export const queue: string[] = [];',
+          '',
+          'export function flush(write: (items: string[]) => void): void {',
+          '  queue.length = 0;',
+          '  write(queue);',
+          '}',
+          '',
+        ].join('\n'),
+      },
+    },
+  ]);
 
   const stub = buildStubAdapter({
     light: [
@@ -459,8 +686,11 @@ test('it gives the filter call the finding with its rule quote, the change, the 
     filter: [{ verdicts: [] }],
   });
 
-  await ctx.runQueueReview({
+  await ctx.review({
     adapter: stub.adapter,
+    repoDir: repo.path,
+    base: repo.commits[0] ?? '',
+    head: repo.commits[1] ?? '',
     title: 'Flush the queue',
     body: 'Writes the queue once.',
     vision: 'A queue that never loses an item.',
@@ -487,6 +717,30 @@ test('it gives the filter call the finding with its rule quote, the change, the 
 
 test('it records the rule and the quote of a dropped finding that cites a rule', async () => {
   const ctx = await setupTest();
+
+  const repo = await createFixtureRepo([
+    {
+      message: 'base',
+      files: {
+        'package.json': '{\n  "name": "queue",\n  "version": "1.0.0"\n}\n',
+        'src/queue.ts': 'export const queue: string[] = [];\n',
+      },
+    },
+    {
+      message: 'head',
+      files: {
+        'src/queue.ts': [
+          'export const queue: string[] = [];',
+          '',
+          'export function flush(write: (items: string[]) => void): void {',
+          '  queue.length = 0;',
+          '  write(queue);',
+          '}',
+          '',
+        ].join('\n'),
+      },
+    },
+  ]);
 
   const stub = buildStubAdapter({
     light: [
@@ -525,8 +779,11 @@ test('it records the rule and the quote of a dropped finding that cites a rule',
     ],
   });
 
-  const run = await ctx.runQueueReview({
+  const run = await ctx.review({
     adapter: stub.adapter,
+    repoDir: repo.path,
+    base: repo.commits[0] ?? '',
+    head: repo.commits[1] ?? '',
     rules: [{ name: 'RULES.md', body: '1. Name a function for what it acts on.', paths: null }],
   });
 
@@ -537,6 +794,30 @@ test('it records the rule and the quote of a dropped finding that cites a rule',
 
 test('it gives the design pass only the findings the filter pass keeps', async () => {
   const ctx = await setupTest();
+
+  const repo = await createFixtureRepo([
+    {
+      message: 'base',
+      files: {
+        'package.json': '{\n  "name": "queue",\n  "version": "1.0.0"\n}\n',
+        'src/queue.ts': 'export const queue: string[] = [];\n',
+      },
+    },
+    {
+      message: 'head',
+      files: {
+        'src/queue.ts': [
+          'export const queue: string[] = [];',
+          '',
+          'export function flush(write: (items: string[]) => void): void {',
+          '  queue.length = 0;',
+          '  write(queue);',
+          '}',
+          '',
+        ].join('\n'),
+      },
+    },
+  ]);
 
   const lossID = buildFindingID(
     'correctness',
@@ -584,7 +865,13 @@ test('it gives the design pass only the findings the filter pass keeps', async (
     design: [{ findings: { design: [] } }],
   });
 
-  await ctx.runQueueReview({ adapter: stub.adapter, isFirstPullRequestReview: true });
+  await ctx.review({
+    adapter: stub.adapter,
+    repoDir: repo.path,
+    base: repo.commits[0] ?? '',
+    head: repo.commits[1] ?? '',
+    isFirstPullRequestReview: true,
+  });
 
   expect(stub.requests.map((request) => request.callID)).toStrictEqual([
     'light',
@@ -627,7 +914,7 @@ test('it moves the hunks to a file in the worktree when the filter prompt passes
     },
   ]);
 
-  await ctx.runQueueReview({
+  await ctx.review({
     adapter: stub.adapter,
     repoDir: repo.path,
     base: repo.commits[0] ?? '',
@@ -650,6 +937,30 @@ test('it moves the hunks to a file in the worktree when the filter prompt passes
 
 test('it judges a fixed answer whose finding a lens reports again and the filter pass drops', async () => {
   const ctx = await setupTest();
+
+  const repo = await createFixtureRepo([
+    {
+      message: 'base',
+      files: {
+        'package.json': '{\n  "name": "queue",\n  "version": "1.0.0"\n}\n',
+        'src/queue.ts': 'export const queue: string[] = [];\n',
+      },
+    },
+    {
+      message: 'head',
+      files: {
+        'src/queue.ts': [
+          'export const queue: string[] = [];',
+          '',
+          'export function flush(write: (items: string[]) => void): void {',
+          '  queue.length = 0;',
+          '  write(queue);',
+          '}',
+          '',
+        ].join('\n'),
+      },
+    },
+  ]);
 
   const id = buildFindingID(
     'correctness',
@@ -682,8 +993,11 @@ test('it judges a fixed answer whose finding a lens reports again and the filter
     [`fix-${id}`]: [{ fixed: true, reason: 'The write reads a copy now.' }],
   });
 
-  const run = await ctx.runQueueReview({
+  const run = await ctx.review({
     adapter: stub.adapter,
+    repoDir: repo.path,
+    base: repo.commits[0] ?? '',
+    head: repo.commits[1] ?? '',
     fixes: {
       answers: [
         {
@@ -693,11 +1007,11 @@ test('it judges a fixed answer whose finding a lens reports again and the filter
           path: 'src/queue.ts',
           line: 4,
           comment: 'The function empties the queue, then writes the empty list.',
-          postedHead: ctx.repo.commits[1] ?? '',
+          postedHead: repo.commits[1] ?? '',
           commit: null,
         },
       ],
-      pullRequestBase: ctx.repo.commits[0] ?? '',
+      pullRequestBase: repo.commits[0] ?? '',
     },
   });
 

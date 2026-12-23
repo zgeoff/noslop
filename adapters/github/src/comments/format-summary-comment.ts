@@ -201,7 +201,7 @@ function sortFindings(findings: readonly Finding[]): Finding[] {
 }
 
 const DROPPED_SHOWN = 20;
-const REASON_SHOWN = 500;
+const REASON_SHOWN = 300;
 
 function formatNotWorthFixing(dropped: readonly DroppedFinding[]): string {
   const count = dropped.length === 1 ? '1 finding' : `${dropped.length} findings`;
