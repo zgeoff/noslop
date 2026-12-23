@@ -141,7 +141,7 @@ Before you commit, grep the diff for `sk-ant`, `GOCSPX`, `AGE-SECRET-KEY`, `ops_
   `lint:full` runs in CI, never in a git hook.
 - `typecheck` runs `tsrs --fast` once over the whole repo, from the root `tsconfig.json`. In that
   one pass, a global that one package declares reaches every package. `lint:full` checks each file
-  under its package's `tsconfig.json`, so it catches a use of another package's global.
+  under the nearest `tsconfig.json`, so it catches a use of another package's global.
 - lefthook runs oxlint, oxfmt, format-codemod and gitleaks before a commit, and commitlint on the
   message. Before a push it runs boundaries, the docs checks and the package-types check, then the
   shared pre-push baseline: the format check and typecheck over the whole tree, and the type-aware

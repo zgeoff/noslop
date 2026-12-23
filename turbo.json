@@ -2,7 +2,6 @@
   "$schema": "./node_modules/turbo/schema.json",
   // turbo otherwise writes a guidance block into the generated AGENTS.md
   "agentGuidance": false,
-  "tasks": {},
   "boundaries": {
     "tags": {
       "app": {
