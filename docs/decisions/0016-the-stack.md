@@ -45,3 +45,8 @@ findings store.
 | TypeScript 6 for declarations  | Older bundlers use the TypeScript 6 JavaScript API. Declaration bundling would run one major version behind type checking. |
 
 Follow [a Git change through review](../architecture/overview.md).
+
+## Changes
+
+- 2026-12-23: Test GitHub calls against the fake GitHub of `@zgeoff/testing/github`, in place of
+  `@msw/data`, and drop `@octokit/types`, which only the old fake used.
