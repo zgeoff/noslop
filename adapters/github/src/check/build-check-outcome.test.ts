@@ -167,7 +167,7 @@ test('it lists each finding whose disposition is not valid, with the reason', ()
       '5 findings are open.',
       '- `1111111111111111` Await the write: the change wrote this code, so it takes fixed, not-a-defect or accepted-risk',
       '- `2222222222222222` Check the token: a P1, a security finding or a risk-class finding blocks the merge and cannot be deferred',
-      '- `3333333333333333` Keep the jobs: only a repo admin gives accepted-risk',
+      '- `3333333333333333` Keep the jobs: no re-check has accepted the reason yet',
       '- `4444444444444444` Lock the row: no fix check has confirmed the commit abc1234 yet',
       '- `5555555555555555` Close the file: no disposition',
     ].join('\n'),
@@ -176,24 +176,33 @@ test('it lists each finding whose disposition is not valid, with the reason', ()
         id: '1111111111111111',
         title: 'Await the write',
         reason: 'the change wrote this code, so it takes fixed, not-a-defect or accepted-risk',
+        answer: { kind: 'deferred', text: '#12' },
       },
       {
         id: '2222222222222222',
         title: 'Check the token',
         reason:
           'a P1, a security finding or a risk-class finding blocks the merge and cannot be deferred',
+        answer: { kind: 'deferred', text: '#12' },
       },
       {
         id: '3333333333333333',
         title: 'Keep the jobs',
-        reason: 'only a repo admin gives accepted-risk',
+        reason: 'no re-check has accepted the reason yet',
+        answer: { kind: 'accepted-risk', text: 'one tenant' },
       },
       {
         id: '4444444444444444',
         title: 'Lock the row',
         reason: 'no fix check has confirmed the commit abc1234 yet',
+        answer: { kind: 'fixed', text: 'abc1234' },
       },
-      { id: '5555555555555555', title: 'Close the file', reason: 'no disposition' },
+      {
+        id: '5555555555555555',
+        title: 'Close the file',
+        reason: 'no disposition',
+        answer: null,
+      },
     ],
   });
 });
@@ -354,6 +363,7 @@ test('it fails a fixed finding that the latest review reports but never read the
       id: '1111111111111111',
       title: 'Await the write',
       reason: 'no fix check has read the commit abc1234 yet',
+      answer: { kind: 'fixed', text: 'abc1234' },
     },
   ]);
 });
@@ -400,6 +410,7 @@ test('it fails a fixed finding that the latest review neither reports nor read t
       id: '1111111111111111',
       title: 'Await the write',
       reason: 'no fix check has read the commit abc1234 yet',
+      answer: { kind: 'fixed', text: 'abc1234' },
     },
   ]);
 });
@@ -482,6 +493,7 @@ test('it fails a bare fixed finding that no fix check confirmed and names the fi
       id: '1111111111111111',
       title: 'Await the write',
       reason: 'no fix check has confirmed the fix yet',
+      answer: { kind: 'fixed', text: '' },
     },
   ]);
 });
@@ -526,6 +538,7 @@ test('it fails a fixed finding whose answer a review confirmed only for another 
       id: '1111111111111111',
       title: 'Await the write',
       reason: 'no fix check has confirmed the commit abc1234 yet',
+      answer: { kind: 'fixed', text: 'abc1234' },
     },
   ]);
 });
@@ -581,7 +594,7 @@ test('it judges a finding by its latest disposition', () => {
         kind: 'not-a-defect',
         value: 'the caller awaits it',
         author: 'dev',
-        authorIsOwner: false,
+        authorIsOwner: true,
         source: 'github',
         at: '2026-10-17T11:00:00.000Z',
       },

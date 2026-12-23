@@ -1,10 +1,11 @@
 import type { PullRequestRef } from '@noslop/contract';
-import { DISPOSITION_FORMS } from '../comments/format-finding-comment';
+import { formatDispositionForms } from '../comments/format-disposition-forms';
 import type { GitHubConnection } from '../connection/create-github-connection';
 import { withWriteRetry } from '../connection/with-write-retry';
 import { findReplyDisposition } from '../dispositions/find-reply-disposition';
 import { formatMarker } from '../markers/format-marker';
 import type { FindingThread, Reply } from '../pull-request/read-pull-request-state';
+import { isDeferrable } from './is-deferrable';
 
 export async function createFormsReplies(
   connection: GitHubConnection,
@@ -22,7 +23,11 @@ export async function createFormsReplies(
     for (const reply of unanswered) {
       settled.add(toReplyKey(thread, reply));
 
-      const body = `${formatFormsAnswer(thread)}\n${formatMarker('forms', { replyID: reply.id })}`;
+      const comment = threads.filter(
+        (other) => other.source === thread.source && other.commentID === thread.commentID,
+      );
+
+      const body = `${formatFormsAnswer(thread, comment)}\n${formatMarker('forms', { replyID: reply.id })}`;
 
       await withWriteRetry('reply that names the disposition forms', 'once', connection.sleep, () =>
         thread.source === 'review'
@@ -69,11 +74,14 @@ function toReplyKey(thread: FindingThread, reply: Reply): string {
   return `${thread.source}:${reply.id}`;
 }
 
-function formatFormsAnswer(thread: FindingThread): string {
+// a reply answers each finding of its comment, so a deferral is offered only when all take one
+function formatFormsAnswer(thread: FindingThread, comment: readonly FindingThread[]): string {
+  const forms = formatDispositionForms(comment.every((item) => isDeferrable(item.marker)));
+
   const prefix =
     thread.source === 'issue'
       ? ` Start the comment with the finding's id, \`${thread.marker.id}\`.`
       : '';
 
-  return `That reply is not a disposition. ${DISPOSITION_FORMS}${prefix}`;
+  return `That reply is not a disposition. Reply with one of these as the first line: ${forms.slice(0, -1).join(', ')} or ${forms.at(-1)}.${prefix}`;
 }

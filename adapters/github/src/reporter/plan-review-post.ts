@@ -2,6 +2,7 @@ import type { Finding, ReviewResult } from '@noslop/contract';
 import type { SummaryMarker } from '../markers/summary-marker';
 import type { UnpostedInput } from './collect-unposted-findings';
 import { collectUnpostedFindings } from './collect-unposted-findings';
+import { isUnjudgingRun } from './is-unjudging-run';
 
 export interface PostPrior extends UnpostedInput {
   summary: SummaryMarker | null;
@@ -36,9 +37,17 @@ export function planReviewPost(prior: PostPrior, result: ReviewResult): PostPlan
 // the current head, so the head decides before the start time does.
 function isSuperseded(prior: PostPrior, result: ReviewResult): boolean {
   const isCurrent = result.head === prior.currentHead;
-  const isSummaryCurrent = prior.summary?.head === prior.currentHead;
+
+  // a lens review posts its findings over an idle summary, and a stale idle run has none to post
+  const isSummaryCurrent =
+    prior.summary?.head === prior.currentHead && (!isIdle(prior.summary) || isUnjudgingRun(result));
 
   return isCurrent === isSummaryCurrent ? isEarlier(result, prior.summary) : isSummaryCurrent;
+}
+
+// a run that found nothing to judge read no commit, so its head outranks no review
+function isIdle(summary: SummaryMarker): boolean {
+  return summary.startedAt === undefined && summary.checked?.length === 0;
 }
 
 function isEarlier(result: ReviewResult, summary: SummaryMarker | null): boolean {

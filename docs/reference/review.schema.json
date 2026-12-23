@@ -71,6 +71,31 @@
         }
       ]
     },
+    "vision": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The file in the reviewed repo that states its vision, relative to the repo root"
+            },
+            "heading": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The text of the `#` heading whose section is the vision, without the marks; an underlined heading is not read"
+            }
+          },
+          "required": ["path", "heading"],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Where the repo states its vision, read from the base branch; the lens calls and the re-check calls get the section as context, never as a rule"
+    },
     "adapter": {
       "anyOf": [
         {

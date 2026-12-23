@@ -186,6 +186,21 @@ export const rulesFileSchema = z.strictObject({
 
 export type RulesFile = z.infer<typeof rulesFileSchema>;
 
+export const visionSchema = z.strictObject({
+  path: z
+    .string()
+    .min(1)
+    .describe('The file in the reviewed repo that states its vision, relative to the repo root'),
+  heading: z
+    .string()
+    .min(1)
+    .describe(
+      'The text of the `#` heading whose section is the vision, without the marks; an underlined heading is not read',
+    ),
+});
+
+export type Vision = z.infer<typeof visionSchema>;
+
 export const reviewConfigSchema = z.strictObject({
   rules: z
     .array(rulesFileSchema)
@@ -193,6 +208,11 @@ export const reviewConfigSchema = z.strictObject({
     .nullable()
     .describe(
       'The rules files the taste lenses read, each one rule, whole; entries append across extends',
+    ),
+  vision: visionSchema
+    .nullable()
+    .describe(
+      'Where the repo states its vision, read from the base branch; the lens calls and the re-check calls get the section as context, never as a rule',
     ),
   adapter: z.string().min(1).nullable().describe('The model adapter: codex or claude'),
   adapters: z.record(z.string(), adapterOptionsSchema).describe('Options for each adapter, by id'),

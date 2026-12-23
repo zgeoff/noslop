@@ -35,6 +35,9 @@ would fix if told. Follow these rules for every finding:
    asks for a break of a rule, report it only with a quote from a rules file. Every other finding
    sets `rule` and `ruleQuote` to null.
 7. Do not report a behaviour the change makes on purpose, as its diff, title or linked issue states.
+8. The pull request body may name risks that it accepts. Report one of them only when the change
+   alters whom the failure reaches, or whether they would notice it, from what the body says, and
+   say in the finding's `body` what differs.
 
 Write each finding in this form:
 

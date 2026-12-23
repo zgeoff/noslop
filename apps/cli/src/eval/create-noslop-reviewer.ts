@@ -17,7 +17,7 @@ export interface NoslopReviewerOptions {
 
   tempDir: string;
 
-  loadCaseConfig: (caseRepo: string) => Promise<LoadedConfig>;
+  loadCaseConfig: (corpusCase: Case) => Promise<LoadedConfig>;
 }
 
 export function createNoslopReviewer(options: NoslopReviewerOptions): CaseReviewer {
@@ -32,10 +32,17 @@ export function createNoslopReviewer(options: NoslopReviewerOptions): CaseReview
 
       try {
         if (corpusCase.fixes !== undefined) {
-          return await runCaseFixChecks(options, { corpusCase, fixes: corpusCase.fixes, tempDir });
+          const fixConfig = await options.loadCaseConfig(corpusCase);
+
+          return await runCaseFixChecks(options, {
+            corpusCase,
+            fixes: corpusCase.fixes,
+            tempDir,
+            vision: fixConfig.vision,
+          });
         }
 
-        const caseConfig = await options.loadCaseConfig(corpusCase.repo);
+        const caseConfig = await options.loadCaseConfig(corpusCase);
 
         const run = await runReview({
           runner: options.ctx.runner,
@@ -51,6 +58,7 @@ export function createNoslopReviewer(options: NoslopReviewerOptions): CaseReview
           depth: options.depth,
           configHash: options.loaded.hash,
           rules: caseConfig.rules,
+          vision: caseConfig.vision,
           adapter: options.adapter,
           logger: options.ctx.logger,
           tempDir,
@@ -100,6 +108,7 @@ interface FixCase {
   corpusCase: Case;
   fixes: readonly CaseFix[];
   tempDir: string;
+  vision: string | null;
 }
 
 async function runCaseFixChecks(
@@ -125,7 +134,9 @@ async function runCaseFixChecks(
       comment: fix.comment,
       postedHead: fix.postedHead,
       commit: fix.commit,
+      ...(fix.reason === undefined ? {} : { reason: fix.reason }),
     })),
+    vision: target.vision,
     maxFileChars: config.thresholds.maxFileChars,
     maxCallChars: config.thresholds.maxCallChars,
     adapter: options.adapter,
@@ -146,7 +157,12 @@ async function runCaseFixChecks(
     calls: run.records.length,
     depth: null,
     fixChecks: [
-      ...run.checks,
+      // a recorded run holds the verdict alone, which is what its loader reads back
+      ...run.checks.map((check) => ({
+        findingID: check.findingID,
+        fixed: check.fixed,
+        reason: check.reason,
+      })),
       ...run.unjudged.map((item) => ({
         findingID: item.findingID,
         fixed: null,

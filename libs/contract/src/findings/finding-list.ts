@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { dispositionKindSchema } from './disposition';
 import { severitySchema } from './severity';
 
 export const findingStateSchema = z.enum([
@@ -11,12 +12,20 @@ export const findingStateSchema = z.enum([
 
 export type FindingState = z.infer<typeof findingStateSchema>;
 
+export const findingAnswerSchema = z.strictObject({
+  kind: dispositionKindSchema,
+  text: z.string(),
+});
+
+export type FindingAnswer = z.infer<typeof findingAnswerSchema>;
+
 export const listedFindingSchema = z.strictObject({
   id: z.string(),
   path: z.string(),
   severity: severitySchema,
   state: findingStateSchema,
   author: z.string().nullable(),
+  answer: findingAnswerSchema.nullable(),
   reason: z.string().nullable(),
   unjudged: z.boolean(),
 });

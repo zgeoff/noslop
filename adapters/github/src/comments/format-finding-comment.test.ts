@@ -24,7 +24,7 @@ test('it writes the heading, body, fact, fix, reply options, details and marker 
 
     <details><summary>Reply options</summary>
 
-    Start your reply with one of: \`fixed\`, \`fixed <sha>\`, \`not-a-defect <reason>\`, \`deferred <issue>\`, \`accepted-risk <reason>\`.
+    Start your reply with one of: \`fixed\`, \`fixed <sha>\`, \`not-a-defect <reason>\`, \`accepted-risk <reason>\`.
     </details>
     <details><summary>Details</summary>
 
@@ -68,4 +68,18 @@ test('it names the rule of a finding in its details', () => {
   ).toInclude(
     'Finding `0123456789abcdef` · lens correctness · criterion taste-rule · rule Name each retry',
   );
+});
+
+test('it offers a deferral for a finding on code from before the change', () => {
+  expect(
+    formatFindingComment(buildMockFinding({ writtenByChange: false }), 'b'.repeat(40)),
+  ).toInclude('`not-a-defect <reason>`, `deferred <issue>`, `accepted-risk <reason>`.');
+});
+
+test('it offers no deferral on a folded comment when one of its findings cannot take one', () => {
+  expect(
+    formatFindingComment(buildMockFinding({ writtenByChange: false }), 'b'.repeat(40), [
+      buildMockFinding({ id: '2222222222222222', writtenByChange: true }),
+    ]),
+  ).not.toInclude('deferred');
 });

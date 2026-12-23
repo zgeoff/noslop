@@ -1,5 +1,11 @@
 import { basename } from 'node:path';
-import type { Finding, NotReviewedFile, ReviewResult, Severity } from '@noslop/contract';
+import type {
+  DispositionKind,
+  Finding,
+  NotReviewedFile,
+  ReviewResult,
+  Severity,
+} from '@noslop/contract';
 import { formatPathCode } from '@noslop/contract';
 import { match } from 'ts-pattern';
 import { formatMarker } from '../markers/format-marker';
@@ -8,8 +14,13 @@ import type { SummaryMarker } from '../markers/summary-marker';
 export interface FixConfirmation {
   id: string;
   title: string;
+  kind: DispositionKind;
 
+  // the sha a `fixed` answer names, and empty for any other answer
   commit: string;
+
+  // names the answer in the summary marker
+  ref: string;
 
   status: 'fixed' | 'not-fixed' | 'unjudged';
 
@@ -53,12 +64,20 @@ export function formatSummaryComment(
     for (const item of confirmations) {
       const place = item.commit === '' ? 'at the head' : `in \`${item.commit.slice(0, 7)}\``;
       const reason = item.failure === undefined ? '' : ` (${item.failure})`;
+      const answer = `\`${item.kind}\``;
 
-      const line = match(item.status)
-        .with('fixed', () => `✅ ${item.title}: fixed ${place}`)
-        .with('not-fixed', () => `❌ ${item.title}: not fixed ${place}${reason}`)
-        .with('unjudged', () => `❔ ${item.title}: not judged ${place}${reason}`)
-        .exhaustive();
+      const line =
+        item.kind === 'fixed'
+          ? match(item.status)
+              .with('fixed', () => `✅ ${item.title}: fixed ${place}`)
+              .with('not-fixed', () => `❌ ${item.title}: not fixed ${place}${reason}`)
+              .with('unjudged', () => `❔ ${item.title}: not judged ${place}${reason}`)
+              .exhaustive()
+          : match(item.status)
+              .with('fixed', () => `✅ ${item.title}: ${answer} accepted`)
+              .with('not-fixed', () => `❌ ${item.title}: ${answer} not accepted${reason}`)
+              .with('unjudged', () => `❔ ${item.title}: ${answer} not judged${reason}`)
+              .exhaustive();
 
       lines.push(line);
     }
@@ -92,7 +111,9 @@ export function formatSummaryComment(
 const SEVERITIES: readonly Severity[] = ['P1', 'P2', 'P3'];
 
 function formatHeadline(findings: readonly Finding[], fixes: FixStatus): string {
-  const fixed = fixes.confirmations.filter((item) => item.status === 'fixed').length;
+  const fixed = fixes.confirmations.filter(
+    (item) => item.kind === 'fixed' && item.status === 'fixed',
+  ).length;
 
   if (findings.length === 0 && fixed > 0 && fixed === fixes.posted) {
     return fixed === 1 ? '1 finding fixed' : `all ${fixed} findings fixed`;

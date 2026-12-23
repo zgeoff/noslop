@@ -1,4 +1,4 @@
-import type { Disposition } from '@noslop/contract';
+import type { Disposition, FindingAnswer } from '@noslop/contract';
 import type { FindingMarker } from '../markers/finding-marker';
 import type { SummaryMarker } from '../markers/summary-marker';
 import { findAnswerRefusal } from './find-answer-refusal';
@@ -20,6 +20,9 @@ interface OpenFinding {
   id: string;
   title: string;
   reason: string;
+
+  // the latest answer, or null when there is none
+  answer: FindingAnswer | null;
 }
 
 export interface CheckOutcome {
@@ -35,17 +38,22 @@ export function buildCheckOutcome(input: CheckOutcomeInput): CheckOutcome {
   const evidence = {
     reported: input.summary?.reported ?? [],
     confirmed: input.summary?.confirmed ?? [],
+    rejected: input.summary?.rejected ?? [],
     unjudged: input.summary?.unjudged ?? [],
     existingIssues: input.existingIssues,
     unread: input.unread,
   };
 
   const open = input.findings.flatMap((finding) => {
-    const refusal = findAnswerRefusal(finding, latest.get(finding.id), evidence);
+    const disposition = latest.get(finding.id);
+    const refusal = findAnswerRefusal(finding, disposition, evidence);
+
+    const answer =
+      disposition === undefined ? null : { kind: disposition.kind, text: disposition.value };
 
     return refusal === null
       ? []
-      : [{ id: finding.id, title: finding.title, reason: refusal.reason }];
+      : [{ id: finding.id, title: finding.title, reason: refusal.reason, answer }];
   });
 
   const problems = [

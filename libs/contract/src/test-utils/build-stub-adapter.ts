@@ -6,6 +6,7 @@ export type StubCallAnswer =
   | CallOutput
   | { groups: string[][] }
   | { fixed: boolean; reason: string }
+  | { holds: boolean; reason: string }
   | (CallOutput & { sound: boolean; reason: string })
   | { error: string };
 

@@ -477,3 +477,54 @@ test('it never lets a placeholder reach the prompt', () => {
     ctx.buildCorrectnessPrompt(['correctness', 'deploy-and-config']),
   ]).toSatisfyAll((prompt: string) => !prompt.includes('{{'));
 });
+
+test('it leaves the prompt as it is with no vision, and adds the section when there is one', () => {
+  const input = {
+    lenses: ['correctness' as const],
+    reviewLenses: [],
+    files: [],
+    slices: {
+      functions: [],
+      reuse: [],
+      guards: [],
+      throws: [],
+      writes: [],
+      security: [],
+      edges: [],
+      config: [],
+      tests: [],
+      instructions: [],
+      prose: [],
+      typeClaims: [],
+      scripts: [],
+      comments: { commentLines: 0, codeLines: 0, perThousand: 0, target: 120 },
+      interfaces: [],
+      migrations: [],
+      events: [],
+    },
+    rules: null,
+    title: 'fix: change save',
+    body: '',
+    linkedIssue: null,
+    leftOut: [],
+    base: 'a'.repeat(40),
+    head: 'b'.repeat(40),
+    isIncremental: false,
+  };
+
+  const plain = buildCallPrompt(input);
+
+  expect(buildCallPrompt({ ...input, vision: null })).toBe(plain);
+
+  expect(buildCallPrompt({ ...input, vision: 'Stay small.' })).toInclude(
+    '```markdown\nStay small.\n```',
+  );
+});
+
+test('it tells a lens to raise an accepted risk again only when its reach or its notice changes', () => {
+  const ctx = setupTest();
+
+  expect(ctx.buildCorrectnessPrompt([])).toInclude(
+    'name risks that it accepts. Report one of them only when the change',
+  );
+});

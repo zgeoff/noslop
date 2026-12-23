@@ -2,6 +2,7 @@ import type { Logger } from '@logtape/logtape';
 import type {
   CallLens,
   CallRecord,
+  Criterion,
   FailedCall,
   FindingLens,
   FixCheck,
@@ -9,19 +10,31 @@ import type {
   ReviewAdapter,
   UnjudgedFix,
 } from '@noslop/contract';
-import { isSameTitle } from '@noslop/findings';
+import { isAdminOnlyRisk } from '@noslop/contract';
 import type { Runner } from '@noslop/runner';
 import { buildLimitedRunner } from '@noslop/runner';
 import { z } from 'zod';
 import type { FixCheckPromptInput, FixEvidence } from './build-fix-check-prompt';
 import { buildFixCheckPrompt } from './build-fix-check-prompt';
+import { buildReasonCheckPrompt } from './build-reason-check-prompt';
 import { checkStaticFix } from './check-static-fix';
+import type { FixGroup } from './collect-fix-groups';
+import { collectFixGroups } from './collect-fix-groups';
 import { findHeadAnchor } from './find-head-anchor';
 import type { FixPart } from './format-fix-part';
 import { pickFixParts } from './pick-fix-parts';
+import { readGitText } from './read-git-text';
 import { readLaterHunks } from './read-later-hunks';
+import { readPullRequestEvidence } from './read-pull-request-evidence';
+import { runReasonCall } from './run-reason-call';
 import type { StaticRecheck, StaticRecheckOptions } from './run-static-recheck';
 import { runStaticRecheck } from './run-static-recheck';
+import { toJudgedAnswer } from './to-judged-answer';
+
+export interface AnsweredReason {
+  kind: 'not-a-defect' | 'accepted-risk';
+  text: string;
+}
 
 export interface AnsweredFix {
   id: string;
@@ -36,6 +49,11 @@ export interface AnsweredFix {
   postedHead: string | null;
 
   commit: string | null;
+
+  // set for an answer that gives a reason in place of a fix
+  reason?: AnsweredReason;
+
+  criterion?: Criterion | null;
 }
 
 export interface FixChecksInput {
@@ -54,6 +72,8 @@ export interface FixChecksInput {
   logger: Logger;
 
   staticCheck: StaticRecheckOptions;
+
+  vision?: string | null;
 }
 
 export interface FixChecksRun {
@@ -72,21 +92,13 @@ const PROCESSES_AT_ONCE = 8;
 
 export async function runFixChecks(options: FixChecksInput): Promise<FixChecksRun> {
   const input = { ...options, runner: buildLimitedRunner(options.runner, PROCESSES_AT_ONCE) };
-  const hasStaticFix = input.fixes.some((fix) => fix.lens === 'static');
+  const hasStaticFix = input.fixes.some((fix) => isStaticRecheck(fix));
 
   const recheck = hasStaticFix
-    ? await runStaticRecheck({
-        ...input.staticCheck,
-        runner: input.runner,
-        repoDir: input.repoDir,
-        mergeBase: input.mergeBase,
-        head: input.head,
-        title: input.title,
-        body: input.body,
-      })
+    ? await runFixRecheck(input, input.head)
     : { findings: [], changeWide: [] };
 
-  const diff = input.fixes.some((fix) => fix.lens !== 'static')
+  const diff = input.fixes.some((fix) => !isStaticRecheck(fix))
     ? await readGitText(input, [
         'diff',
         '--no-color',
@@ -127,14 +139,21 @@ export async function runFixChecks(options: FixChecksInput): Promise<FixChecksRu
   };
 }
 
-async function readGitText(input: FixChecksInput, args: readonly string[]): Promise<string> {
-  const result = await input.runner.run(['git', ...args], { cwd: input.repoDir });
+// static checks can tell whether a fix holds, and only a model can read a reason
+function isStaticRecheck(fix: AnsweredFix): boolean {
+  return fix.lens === 'static' && fix.reason === undefined;
+}
 
-  if (result.exitCode !== 0) {
-    throw new Error(`git ${args.join(' ')} failed: ${result.stderr.trim()}`);
-  }
-
-  return result.stdout.trim();
+function runFixRecheck(input: FixChecksInput, head: string): Promise<StaticRecheck> {
+  return runStaticRecheck({
+    ...input.staticCheck,
+    runner: input.runner,
+    repoDir: input.repoDir,
+    mergeBase: input.mergeBase,
+    head,
+    title: input.title,
+    body: input.body,
+  });
 }
 
 interface FixCommit {
@@ -268,63 +287,6 @@ async function readHeadFile(input: FixChecksInput, file: TouchedFile): Promise<F
   return { kind: 'head-file', path: file.path, text: head.stdout.replace(/\n$/u, '') };
 }
 
-interface FixGroup {
-  fix: AnsweredFix;
-
-  repeats: AnsweredFix[];
-}
-
-interface FixGrouping {
-  minSharedWords: number;
-
-  commitShas: ReadonlyMap<string, string>;
-
-  locations: ReadonlyMap<string, string>;
-}
-
-function collectFixGroups(fixes: readonly AnsweredFix[], grouping: FixGrouping): FixGroup[] {
-  const groups: FixGroup[] = [];
-
-  for (const fix of fixes) {
-    // the repeat test is not transitive, so an answer joins a group only as a repeat of each member
-    const group = groups.find((other) =>
-      [other.fix, ...other.repeats].every((member) => isRepeatedFix(member, fix, grouping)),
-    );
-
-    if (group === undefined) {
-      groups.push({ fix, repeats: [] });
-    } else {
-      group.repeats.push(fix);
-    }
-  }
-
-  return groups;
-}
-
-// two model calls on one defect can give two verdicts, so the answers to a finding that a later
-// review posted again under a new title share one call; one review's Assemble already kept apart
-// the findings it posted, and a shared verdict on 2 places would confirm a fix at one of them
-function isRepeatedFix(first: AnsweredFix, later: AnsweredFix, grouping: FixGrouping): boolean {
-  const location = grouping.locations.get(first.id);
-
-  return (
-    first.lens !== 'static' &&
-    first.lens === later.lens &&
-    first.path === later.path &&
-    first.postedHead !== null &&
-    later.postedHead !== null &&
-    first.postedHead !== later.postedHead &&
-    location !== undefined &&
-    location === grouping.locations.get(later.id) &&
-    toCommitKey(first.commit, grouping) === toCommitKey(later.commit, grouping) &&
-    isSameTitle(first.title, later.title, grouping.minSharedWords)
-  );
-}
-
-function toCommitKey(commit: string | null, grouping: FixGrouping): string | null {
-  return commit === null ? null : (grouping.commitShas.get(commit) ?? commit);
-}
-
 // an author names one commit by a short sha in one reply and the full sha in another
 async function readCommitShas(input: FixChecksInput): Promise<Map<string, string>> {
   const names = new Set(
@@ -405,7 +367,7 @@ interface FixTarget extends FixGroup {
 async function runFixCheck(input: FixChecksInput, target: FixTarget): Promise<FixCheckOutcome> {
   const fix = target.fix;
 
-  if (fix.lens === 'static') {
+  if (fix.lens === 'static' && fix.reason === undefined) {
     const check = await checkStaticFix({
       runner: input.runner,
       repoDir: input.repoDir,
@@ -416,12 +378,28 @@ async function runFixCheck(input: FixChecksInput, target: FixTarget): Promise<Fi
       line: fix.line,
       postedHead: fix.postedHead,
       recheck: target.recheck,
+      readPostedRecheck: (postedHead) => runFixRecheck(input, postedHead),
     });
 
-    return { checks: [check] };
+    return { checks: [{ ...check, answer: toJudgedAnswer(fix) }] };
   }
 
-  const ids = [fix.id, ...target.repeats.map((repeat) => repeat.id)];
+  const members = [fix, ...target.repeats];
+
+  if (
+    members.some((member) => member.reason?.kind === 'accepted-risk' && isAdminOnlyRisk(member))
+  ) {
+    const reason = 'only a repo admin accepts the risk of a security defect or a data loss';
+
+    return {
+      checks: members.map((member) => ({
+        findingID: member.id,
+        fixed: false,
+        reason,
+        answer: toJudgedAnswer(member),
+      })),
+    };
+  }
 
   const code = await readHeadCode(input, fix);
 
@@ -437,6 +415,7 @@ async function runFixCheck(input: FixChecksInput, target: FixTarget): Promise<Fi
     isTraced: code.isTraced,
     pullRequestTitle: input.title,
     body: input.body,
+    vision: input.vision ?? null,
   };
 
   const evidence =
@@ -444,7 +423,9 @@ async function runFixCheck(input: FixChecksInput, target: FixTarget): Promise<Fi
       ? await readPullRequestEvidence(input, fix, target.diff)
       : pickFixCommitEvidence(input, { fix, fixCommit, netDiff: target.diff, promptInput });
 
-  if (code.text.length > input.maxFileChars || evidence === null) {
+  const reasonLength = fix.reason?.text.length ?? 0;
+
+  if (Math.max(code.text.length, reasonLength) > input.maxFileChars || evidence === null) {
     input.logger.warn(
       'the fix of {id} passes the file limit, so no call reads it cut and it stays unjudged',
       {
@@ -452,9 +433,23 @@ async function runFixCheck(input: FixChecksInput, target: FixTarget): Promise<Fi
       },
     );
 
-    const reason = 'its code or diff passes the file limit, so no call read it whole';
+    const subject = fix.reason === undefined ? 'its code or diff' : 'its code, diff or answer';
+    const reason = `${subject} passes the file limit, so no call read it whole`;
 
-    return { tooLargePath: fix.path, unjudged: ids.map((findingID) => ({ findingID, reason })) };
+    return { tooLargePath: fix.path, unjudged: buildUnjudged(members, reason) };
+  }
+
+  const reasonPrompt =
+    fix.reason === undefined
+      ? null
+      : buildReasonCheckPrompt({ ...promptInput, evidence, reason: fix.reason });
+
+  if (reasonPrompt !== null && reasonPrompt.length > input.maxCallChars) {
+    input.logger.warn('the reason check of {id} passes the call limit, so it stays unjudged', {
+      id: fix.id,
+    });
+
+    return { unjudged: buildUnjudged(members, 'its reason check passes the call limit') };
   }
 
   const lens: CallLens = fix.lens;
@@ -474,28 +469,39 @@ async function runFixCheck(input: FixChecksInput, target: FixTarget): Promise<Fi
     durationMs: 0,
   };
 
-  const prompt = buildFixCheckPrompt({ ...promptInput, evidence });
+  const request = {
+    callID,
+    lenses: [lens],
+    effort: 'low' as const,
+    model: null,
+    cwd: input.tempDir,
+    timeoutMs: null,
+  };
+
+  const context = { tempDir: input.tempDir, logger: input.logger };
 
   try {
-    const result = await input.adapter.runCall(
-      {
-        callID,
-        lenses: [lens],
-        prompt,
-        outputSchema: fixCheckOutputSchema,
-        effort: 'low',
-        model: null,
-        cwd: input.tempDir,
-        timeoutMs: null,
-      },
-      { tempDir: input.tempDir, logger: input.logger },
-    );
+    const result =
+      reasonPrompt === null
+        ? await input.adapter.runCall(
+            {
+              ...request,
+              prompt: buildFixCheckPrompt({ ...promptInput, evidence }),
+              outputSchema: fixCheckOutputSchema,
+            },
+            context,
+          )
+        : await runReasonCall(input.adapter, context, {
+            ...request,
+            prompt: reasonPrompt,
+          });
 
     return {
-      checks: ids.map((findingID) => ({
-        findingID,
+      checks: members.map((member) => ({
+        findingID: member.id,
         fixed: result.output.fixed,
         reason: result.output.reason,
+        answer: toJudgedAnswer(member),
       })),
       record: {
         ...record,
@@ -515,7 +521,7 @@ async function runFixCheck(input: FixChecksInput, target: FixTarget): Promise<Fi
     return {
       record: { ...record, status: 'failed', durationMs: Math.round(performance.now() - started) },
       failedCall: { id: callID, lenses: [lens], reason },
-      unjudged: ids.map((findingID) => ({ findingID, reason: 'its fix call failed' })),
+      unjudged: buildUnjudged(members, 'its fix call failed'),
     };
   }
 }
@@ -552,30 +558,6 @@ async function readHeadCode(input: FixChecksInput, fix: AnsweredFix): Promise<He
   return { text, isTraced: line !== null };
 }
 
-async function readPullRequestEvidence(
-  input: FixChecksInput,
-  fix: AnsweredFix,
-  netDiff: string,
-): Promise<FixEvidence | null> {
-  const isWholeDiff = netDiff.length <= input.maxFileChars;
-
-  const diff = isWholeDiff
-    ? netDiff
-    : await readGitText(input, [
-        '--literal-pathspecs',
-        'diff',
-        '--no-color',
-        '--no-ext-diff',
-        '--no-renames',
-        input.mergeBase,
-        input.head,
-        '--',
-        fix.path,
-      ]);
-
-  return diff.length > input.maxFileChars ? null : { kind: 'pull-request', diff, isWholeDiff };
-}
-
 interface FixCommitTarget {
   fix: AnsweredFix;
   fixCommit: FixCommit;
@@ -604,4 +586,12 @@ function pickFixCommitEvidence(input: FixChecksInput, target: FixCommitTarget): 
   return picked === null
     ? null
     : { kind: 'fix-commit', commit: target.fixCommit.commit, ...picked };
+}
+
+function buildUnjudged(members: readonly AnsweredFix[], reason: string): UnjudgedFix[] {
+  return members.map((member) => ({
+    findingID: member.id,
+    reason,
+    answer: toJudgedAnswer(member),
+  }));
 }

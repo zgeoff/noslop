@@ -811,6 +811,140 @@ test('it hands the answers a fixes-only run reads to the disposition recorder', 
   );
 });
 
+test("it reads an author's permission once before the post and once for the check on a fixes-only run that judged nothing", async () => {
+  const ctx = setupTest();
+
+  seedStubPull({
+    number: 5,
+    commits: [
+      { sha: 'b'.repeat(40), files: { 'src/a.ts': 'export const a = 1;\n' } },
+      { sha: 'c'.repeat(40) },
+    ],
+  });
+
+  github.collaborators.seed({ repo: 'example/app', login: 'maintainer', permission: 'admin' });
+
+  await ctx.reporter.report(
+    buildMockReviewResult({
+      pullRequest: { owner: 'example', repo: 'app', number: 5 },
+      head: 'b'.repeat(40),
+      findings: [buildMockFinding({ id: '1111111111111111' })],
+    }),
+    { logger: ctx.logger, options: {} },
+  );
+
+  const [thread] = github.reviewComments.list();
+
+  github.reviewComments.seed({
+    repo: 'example/app',
+    number: 5,
+    author: 'maintainer',
+    inReplyTo: thread?.id ?? null,
+    body: 'not-a-defect the total already skips voided items',
+    createdAt: '2026-03-02T10:00:00Z',
+  });
+
+  const reads: string[] = [];
+
+  watchGitHubRequests((request) => {
+    if (request.url.endsWith('/permission')) {
+      reads.push(request.url.slice(GITHUB_API_URL.length));
+    }
+  });
+
+  await ctx.reporter.report(
+    buildMockReviewResult({
+      pullRequest: { owner: 'example', repo: 'app', number: 5 },
+      base: 'b'.repeat(40),
+      head: 'c'.repeat(40),
+      lenses: [],
+      findings: [],
+      fixesOnly: true,
+      fixChecks: [],
+    }),
+    { logger: ctx.logger, options: {} },
+  );
+
+  expect(reads).toStrictEqual([
+    '/repos/example/app/collaborators/maintainer/permission',
+    '/repos/example/app/collaborators/maintainer/permission',
+  ]);
+});
+
+test('it keeps the check saying a reason was not accepted after a later review judged nothing', async () => {
+  const ctx = setupTest();
+
+  seedStubPull({
+    number: 5,
+    commits: [
+      { sha: 'b'.repeat(40), files: { 'src/a.ts': 'export const a = 1;\n' } },
+      { sha: 'c'.repeat(40) },
+    ],
+  });
+
+  await ctx.reporter.report(
+    buildMockReviewResult({
+      pullRequest: { owner: 'example', repo: 'app', number: 5 },
+      head: 'b'.repeat(40),
+      findings: [buildMockFinding({ id: '1111111111111111' })],
+    }),
+    { logger: ctx.logger, options: {} },
+  );
+
+  const [thread] = github.reviewComments.list();
+
+  github.reviewComments.seed({
+    repo: 'example/app',
+    number: 5,
+    author: 'dev',
+    inReplyTo: thread?.id ?? null,
+    body: 'not-a-defect the total already skips voided items',
+    createdAt: '2026-03-02T10:00:00Z',
+  });
+
+  await ctx.reporter.report(
+    buildMockReviewResult({
+      reviewID: 'review-b',
+      pullRequest: { owner: 'example', repo: 'app', number: 5 },
+      base: 'b'.repeat(40),
+      head: 'c'.repeat(40),
+      lenses: [],
+      findings: [],
+      fixesOnly: true,
+      fixChecks: [
+        {
+          findingID: '1111111111111111',
+          fixed: false,
+          reason: 'The reason names no code.',
+          answer: { kind: 'not-a-defect', value: 'the total already skips voided items' },
+        },
+      ],
+    }),
+    { logger: ctx.logger, options: {} },
+  );
+
+  await ctx.reporter.report(
+    buildMockReviewResult({
+      reviewID: 'review-c',
+      pullRequest: { owner: 'example', repo: 'app', number: 5 },
+      base: 'b'.repeat(40),
+      head: 'c'.repeat(40),
+      findings: [],
+    }),
+    { logger: ctx.logger, options: {} },
+  );
+
+  const comment = github.issueComments
+    .list()
+    .findLast((item) => item.body.includes('<!-- noslop:summary'));
+
+  expect(comment?.body).toInclude(': `not-a-defect` not accepted\n');
+
+  expect(github.checkRuns.list().at(-1)?.summary).toInclude(
+    'a re-check did not accept the reason: post a new reason, or fix the code',
+  );
+});
+
 test('it fails the check when the re-review still finds a fixed finding, and posts it once', async () => {
   const ctx = setupTest();
 
@@ -1009,6 +1143,8 @@ test('it sets the check from the current answers when an earlier review is retri
   await ctx.reporter.report(second, { logger: ctx.logger, options: {} });
 
   const [thread] = github.reviewComments.list();
+
+  github.collaborators.seed({ repo: 'example/app', login: 'dev', permission: 'admin' });
 
   github.reviewComments.seed({
     repo: 'example/app',
@@ -1379,6 +1515,11 @@ test('it answers a free-text reply once with the accepted forms', async () => {
     );
 
   expect(answers).toHaveLength(1);
+
+  // the change wrote the code of this finding, so no deferral is offered
+  expect(answers[0]?.body).toInclude(
+    'Reply with one of these as the first line: `fixed`, `fixed <sha>`, `not-a-defect <reason>` or `accepted-risk <reason>`.',
+  );
 });
 
 test('it fails the check on a finding comment of the App whose marker it cannot read', async () => {
@@ -1600,7 +1741,7 @@ test('it gives a fix whose call failed no file-limit reason when another call le
   expect(summary?.body).not.toInclude('❌');
 });
 
-test('it keeps the head and key of the summary before a fixes-only run that judged no fix, and passes the check with no open finding', async () => {
+test('it moves the summary of a fixes-only run with no open finding to the current head, keeps the lens head, and passes the check with no open finding', async () => {
   const ctx = setupTest();
 
   seedStubPull({
@@ -1644,8 +1785,9 @@ test('it keeps the head and key of the summary before a fixes-only run that judg
     .list()
     .findLast((comment) => comment.body.includes('<!-- noslop:summary'));
 
-  expect(summary?.body).toInclude(`<!-- noslop:summary {"head":"${'b'.repeat(40)}",`);
-  expect(summary?.body).toInclude(`"key":${JSON.stringify(key)}} -->`);
+  expect(summary?.body).toInclude(
+    `<!-- noslop:summary {"head":"${'c'.repeat(40)}","checked":[],"lensHead":"${'b'.repeat(40)}","lensKey":${JSON.stringify(key)},`,
+  );
 
   expect(github.checkRuns.list().at(-1)).toMatchObject({
     conclusion: 'success',
@@ -1789,7 +1931,7 @@ test('it updates the one summary of a fixes-only run before any lens review on a
   expect(summaries[0]?.body).toInclude('"reviewIDs":["review-a","review-b"]');
 });
 
-test('it vouches for the merge base alone after a fixes-only run that judged no fix on a pull request no review covered', async () => {
+test('it names the current head with no lens head for a fixes-only run with no open finding on a pull request no review covered', async () => {
   const ctx = setupTest();
 
   seedStubPull({ number: 5, commits: [{ sha: 'c'.repeat(40) }] });
@@ -1811,7 +1953,7 @@ test('it vouches for the merge base alone after a fixes-only run that judged no 
     .list()
     .findLast((comment) => comment.body.includes('<!-- noslop:summary'));
 
-  expect(summary?.body).toInclude(`<!-- noslop:summary {"head":"${'a'.repeat(40)}","checked":[]`);
+  expect(summary?.body).toInclude(`<!-- noslop:summary {"head":"${'c'.repeat(40)}","checked":[]`);
 });
 
 test('it answers a free-text comment on a finding outside the diff once', async () => {
@@ -2278,6 +2420,8 @@ test('it passes the check with no open finding after a rebase and a late commit 
   );
 
   const [thread] = github.reviewComments.list();
+
+  github.collaborators.seed({ repo: 'example/app', login: 'dev', permission: 'admin' });
 
   github.reviewComments.seed({
     repo: 'example/app',
@@ -3074,6 +3218,8 @@ test('it takes one reply to a folded comment as the answer to each finding it ho
 
   const [thread] = github.reviewComments.list();
 
+  github.collaborators.seed({ repo: 'example/app', login: 'dev', permission: 'admin' });
+
   github.reviewComments.seed({
     repo: 'example/app',
     number: 5,
@@ -3125,6 +3271,8 @@ test('it leaves open only the folded findings that a reply of one line per findi
   );
 
   const [thread] = github.reviewComments.list();
+
+  github.collaborators.seed({ repo: 'example/app', login: 'dev', permission: 'admin' });
 
   github.reviewComments.seed({
     repo: 'example/app',
@@ -4368,5 +4516,5 @@ test('it posts the summary and the check beside an answer from an account that i
   );
 
   expect(github.issueComments.list()).toHaveLength(1);
-  expect(github.checkRuns.list()).toMatchObject([{ conclusion: 'success' }]);
+  expect(github.checkRuns.list()).toMatchObject([{ conclusion: 'failure' }]);
 });

@@ -7,6 +7,7 @@ export * from './findings/dropped-finding';
 export * from './config/effort';
 export * from './findings/finding';
 export * from './findings/finding-list';
+export * from './findings/is-admin-only-risk';
 export * from './format-path-code';
 export * from './config/lens-id';
 export * from './result/merge-tokens';

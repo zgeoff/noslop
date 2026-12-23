@@ -1,7 +1,7 @@
 # 0009: The merge loop
 
 - Date: 2026-10-17
-- Updated: 2026-11-07
+- Updated: 2026-12-23
 - Decided by: the owner
 - Status: decided
 
@@ -15,9 +15,10 @@ The repository's relay applies its merge policy, which can require passing CI ch
 the latest commit. Without a relay, the repository can require the check in its branch rules.
 
 Authors can report a fix, explain why a finding is wrong, defer it, or give a reason to accept the
-risk. noslop verifies fixes at the pull request's latest commit. Only repository admins can accept
-risk. A deferral cites an existing issue or a tracker key that matches a configured pattern. The
-repository handles follow-up issues.
+risk. noslop verifies fixes at the pull request's latest commit. A repository admin's reason counts
+at once. Anyone else's reason counts once a re-check accepts it, and only an admin can accept a
+security defect or a data loss. A deferral cites an existing issue or a tracker key that matches a
+configured pattern. The repository handles follow-up issues.
 
 Authors can defer findings only on code written outside the pull request. This covers defects the
 pull request exposes, cases where a consumer or fix is in another repository, and code marked as
@@ -42,3 +43,7 @@ incorrect. See [Finding dispositions](../architecture/finding-dispositions.md).
 | Require answers only for P1 and P2     | P3 findings go unanswered.                        |
 | Allow deferral by severity             | Authors can defer every finding below the cutoff. |
 | Put a summary in the pull request body | Authors can claim the review found nothing.       |
+
+## Changes
+
+- 2026-12-23: let authors who aren't admins close a finding with a reason that a re-check accepts.

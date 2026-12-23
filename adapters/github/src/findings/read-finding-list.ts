@@ -26,6 +26,7 @@ export async function readFindingList(
     dispositions,
     reported: state.summary?.marker.reported ?? [],
     confirmed: state.summary?.marker.confirmed ?? [],
+    rejected: state.summary?.marker.rejected ?? [],
     unjudged: state.summary?.marker.unjudged ?? [],
     existingIssues,
     unread,

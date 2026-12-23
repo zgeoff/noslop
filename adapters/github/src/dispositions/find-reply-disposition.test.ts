@@ -5,7 +5,7 @@ test.each<[string, string, ReturnType<typeof findReplyDisposition>]>([
   [
     'a one-answer reply for every finding',
     'not-a-defect the guard runs first\n\nThe guard sits in the caller.',
-    { kind: 'not-a-defect', value: 'the guard runs first' },
+    { kind: 'not-a-defect', value: 'the guard runs first\n\nThe guard sits in the caller.' },
   ],
   [
     'the line that names the finding',
@@ -21,6 +21,14 @@ test.each<[string, string, ReturnType<typeof findReplyDisposition>]>([
     'lines with an explanation after them',
     '1111111111111111 fixed 1a2b3c4\n\nThe loop starts at the first item.',
     { kind: 'fixed', value: '1a2b3c4' },
+  ],
+  [
+    'the line that names the finding with the evidence below it',
+    '1111111111111111 accepted-risk only the operator is affected\nThey see the error and rerun.\n2222222222222222 fixed 1a2b3c4',
+    {
+      kind: 'accepted-risk',
+      value: 'only the operator is affected\nThey see the error and rerun.',
+    },
   ],
   ['lines that leave the finding out', '2222222222222222 fixed 1a2b3c4', null],
   [

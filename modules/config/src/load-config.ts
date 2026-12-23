@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
 import { basename, dirname, isAbsolute, join, normalize, relative, resolve } from 'node:path';
-import type { ReviewConfig, Rule, RulesFile } from '@noslop/contract';
+import type { ReviewConfig, Rule, RulesFile, Vision } from '@noslop/contract';
 import { reviewConfigSchema } from '@noslop/contract';
 import { BUILT_IN_DEFAULTS } from './built-in-defaults';
+import { findMarkdownSection } from './find-markdown-section';
 import { formatConfigLocation } from './format-config-location';
 import type { ConfigLayer } from './merge-config-layers';
 import { mergeConfigLayers } from './merge-config-layers';
@@ -23,6 +24,9 @@ export interface LoadConfigOptions {
   readLocalFile: ReadLocalFile;
 
   rulesRepoDir?: string;
+
+  // reads the vision file when it comes from another revision than the other local files
+  readVisionFile?: ReadLocalFile;
 }
 
 export interface LoadedConfig {
@@ -30,6 +34,9 @@ export interface LoadedConfig {
   sources: Record<string, string>;
   chain: string[];
   rules: Rule[] | null;
+
+  // the text of the repo's vision section, or null when the config names none or it is not there
+  vision: string | null;
 
   missingRules: string[];
 
@@ -91,9 +98,15 @@ export async function loadConfig(options: LoadConfigOptions): Promise<LoadedConf
   const config = parsed.data;
   const rules = config.rules === null ? null : await readRulesSources(config.rules, options);
 
+  const vision = await readVision(config.vision, options);
+
   const hash = createHash('sha256').update(
     JSON.stringify(buildHashedConfig(config, options.repoDir)),
   );
+
+  if (vision !== null) {
+    hash.update(`\nvision\n${vision}`);
+  }
 
   for (const source of rules ?? []) {
     hash.update(`\n${source.label}\n${source.text === null ? 'missing' : `text\n${source.text}`}`);
@@ -104,6 +117,7 @@ export async function loadConfig(options: LoadConfigOptions): Promise<LoadedConf
     sources,
     chain: files.map((file) => formatConfigLocation(file.location)),
     rules: rules === null ? null : rules.flatMap((source) => buildRules(source)),
+    vision,
     missingRules: [
       ...new Set(
         (rules ?? []).flatMap((source) =>
@@ -358,7 +372,7 @@ async function readRulesSources(
     return [
       { location, label, paths: null, required: !file.path.startsWith(REPO_PREFIX), name: null },
       ...Object.entries(file.references ?? {}).map(([reference, paths]) => {
-        const name = requireInnerPath(reference, 'reference');
+        const name = requireInnerPath(reference, 'rules reference');
 
         return {
           location: parseConfigLocation(name, location, CONFIG_FILE),
@@ -408,7 +422,7 @@ async function readRulesSources(
 
 function resolveRulesLocation(path: string, options: LoadConfigOptions): ConfigLocation {
   if (path.startsWith(REPO_PREFIX)) {
-    const inner = requireInnerPath(path.slice(REPO_PREFIX.length), 'repo: path');
+    const inner = requireInnerPath(path.slice(REPO_PREFIX.length), 'rules repo: path');
 
     return { kind: 'local', path: join(options.rulesRepoDir ?? options.repoDir, inner) };
   }
@@ -424,10 +438,27 @@ function requireInnerPath(path: string, kind: string): string {
   const inner = normalize(path);
 
   if (isAbsolute(inner) || inner === '..' || inner.startsWith('../')) {
-    throw new Error(`the rules ${kind} ${path} leaves the folder it is relative to`);
+    throw new Error(`the ${kind} ${path} leaves the folder it is relative to`);
   }
 
   return inner;
+}
+
+async function readVision(
+  vision: Vision | null,
+  options: LoadConfigOptions,
+): Promise<string | null> {
+  if (vision === null) {
+    return null;
+  }
+
+  const inner = requireInnerPath(vision.path, 'vision path');
+  const path = join(options.rulesRepoDir ?? options.repoDir, inner);
+  const read = options.readVisionFile ?? options.readLocalFile;
+
+  const text = await read(path);
+
+  return text === null ? null : findMarkdownSection(text, vision.heading);
 }
 
 function buildHashedConfig(config: ReviewConfig, repoDir: string): ReviewConfig {

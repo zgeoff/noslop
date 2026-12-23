@@ -1,12 +1,13 @@
 import { z } from 'zod';
 import { effortSchema } from '../config/effort';
 import { callLensSchema, lensIDSchema } from '../config/lens-id';
+import { dispositionKindSchema } from '../findings/disposition';
 import { droppedFindingSchema } from '../findings/dropped-finding';
 import { findingSchema } from '../findings/finding';
 import { depthSchema } from './depth';
 import { tokensSchema } from './tokens';
 
-export const REVIEW_OUTPUT_VERSION = 7;
+export const REVIEW_OUTPUT_VERSION = 8;
 const commitSchema = z.string().regex(/^[0-9a-f]{40}$/u);
 
 export const callRecordSchema = z.strictObject({
@@ -58,10 +59,18 @@ export const pullRequestRefSchema = z.strictObject({
 
 export type PullRequestRef = z.infer<typeof pullRequestRefSchema>;
 
+// the answer a verdict or a refusal read, so a post never puts it on one that changed during the
+// review; one that names no answer read a `fixed` answer
+const judgedAnswerSchema = z.strictObject({ kind: dispositionKindSchema, value: z.string() });
+
 export const fixCheckSchema = z.strictObject({
   findingID: z.string().regex(/^[0-9a-f]{16}$/u),
+
+  // whether the answer holds: the fix closes the defect, or the reason is accepted
   fixed: z.boolean(),
   reason: z.string().min(1),
+
+  answer: judgedAnswerSchema.optional(),
 });
 
 export type FixCheck = z.infer<typeof fixCheckSchema>;
@@ -69,6 +78,7 @@ export type FixCheck = z.infer<typeof fixCheckSchema>;
 export const unjudgedFixSchema = z.strictObject({
   findingID: z.string().regex(/^[0-9a-f]{16}$/u),
   reason: z.string().min(1),
+  answer: judgedAnswerSchema.optional(),
 });
 
 export type UnjudgedFix = z.infer<typeof unjudgedFixSchema>;

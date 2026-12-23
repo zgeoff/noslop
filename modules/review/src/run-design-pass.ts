@@ -20,6 +20,7 @@ import type { ReviewFiles } from './types';
 export interface DesignPassInput {
   title: string;
   body: string;
+  vision?: string | null;
   findings: readonly Finding[];
 
   files: readonly ChangedFile[];

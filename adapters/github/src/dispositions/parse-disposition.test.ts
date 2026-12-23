@@ -35,8 +35,9 @@ test.each<[string, ReturnType<typeof parseDisposition>]>([
   ['deferred #123', { kind: 'deferred', value: '#123' }],
   [
     'accepted-risk single-tenant deploy; no shared rows\n\nMore context.',
-    { kind: 'accepted-risk', value: 'single-tenant deploy; no shared rows' },
+    { kind: 'accepted-risk', value: 'single-tenant deploy; no shared rows\n\nMore context.' },
   ],
+  ['deferred #12\n\nFiled with the other parser work.', { kind: 'deferred', value: '#12' }],
 ])('it parses %p as a disposition', (reply, expected) => {
   expect(parseDisposition(reply)).toStrictEqual(expected);
 });

@@ -20,6 +20,7 @@ export const lensIDSchema = z.enum(LENS_IDS);
 
 export type LensID = z.infer<typeof lensIDSchema>;
 
-export const callLensSchema = z.union([lensIDSchema, z.literal('design')]);
+// `static` names the one call a static finding gets: the re-check of a reason against it
+export const callLensSchema = z.union([lensIDSchema, z.literal('design'), z.literal('static')]);
 
 export type CallLens = z.infer<typeof callLensSchema>;

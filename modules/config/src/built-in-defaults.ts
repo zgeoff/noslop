@@ -3,6 +3,7 @@ import type { ReviewConfig } from '@noslop/contract';
 export const BUILT_IN_DEFAULTS: ReviewConfig = {
   rules: null,
   adapter: null,
+  vision: null,
   adapters: { codex: { mergeModel: 'gpt-6-luna' }, claude: { mergeModel: 'haiku' } },
   mergePass: { enabled: true, effort: 'low' },
   designPass: { enabled: true, effort: 'medium' },

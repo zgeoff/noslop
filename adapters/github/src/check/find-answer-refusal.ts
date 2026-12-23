@@ -1,5 +1,9 @@
 import type { Disposition } from '@noslop/contract';
+import { isAdminOnlyRisk } from '@noslop/contract';
+import { buildAnswerRef } from '../dispositions/build-answer-ref';
+import { findJudgedReason } from '../dispositions/find-judged-reason';
 import type { FindingMarker } from '../markers/finding-marker';
+import { isDeferrable } from './is-deferrable';
 
 interface UnjudgedAnswer {
   id: string;
@@ -11,6 +15,8 @@ export interface AnswerEvidence {
   reported: readonly string[];
 
   confirmed: readonly string[];
+
+  rejected: readonly string[];
 
   unjudged: readonly UnjudgedAnswer[];
 
@@ -42,11 +48,7 @@ export function findAnswerRefusal(
     return findDeferredRefusal(finding, disposition.value, evidence);
   }
 
-  if (disposition.kind === 'accepted-risk' && !disposition.authorIsOwner) {
-    return buildRefusal('only a repo admin gives accepted-risk');
-  }
-
-  return null;
+  return findReasonRefusal(finding, disposition, evidence);
 }
 
 function buildRefusal(reason: string): AnswerRefusal {
@@ -91,7 +93,7 @@ function findDeferredRefusal(
     );
   }
 
-  if (finding.severity === 'P1' || finding.lens === 'security' || finding.riskClass !== null) {
+  if (!isDeferrable(finding)) {
     return buildRefusal(
       'a P1, a security finding or a risk-class finding blocks the merge and cannot be deferred',
     );
@@ -100,4 +102,39 @@ function findDeferredRefusal(
   return evidence.existingIssues.has(issue)
     ? null
     : buildRefusal(`the issue ${issue} does not exist or is this pull request`);
+}
+
+// a report of the same finding says nothing about an accepted reason, since no lens reads replies
+function findReasonRefusal(
+  finding: FindingMarker,
+  disposition: Disposition,
+  evidence: AnswerEvidence,
+): AnswerRefusal | null {
+  if (findJudgedReason(disposition) === null) {
+    return null;
+  }
+
+  if (disposition.kind === 'accepted-risk' && isAdminOnlyRisk(finding)) {
+    return buildRefusal('only a repo admin accepts the risk of a security defect or a data loss');
+  }
+
+  const ref = buildAnswerRef(disposition);
+
+  if (evidence.confirmed.includes(`${finding.id}:${ref}`)) {
+    return null;
+  }
+
+  const unjudged = evidence.unjudged.find((item) => item.id === finding.id && item.commit === ref);
+
+  if (unjudged !== undefined) {
+    return {
+      reason: `the re-check could not judge the reason: ${unjudged.reason}`,
+      isUnjudged: true,
+    };
+  }
+
+  // a rerun judges a refused reason again, so the check never sends its reader to one
+  return evidence.rejected.includes(`${finding.id}:${ref}`)
+    ? buildRefusal('a re-check did not accept the reason: post a new reason, or fix the code')
+    : buildRefusal('no re-check has accepted the reason yet');
 }

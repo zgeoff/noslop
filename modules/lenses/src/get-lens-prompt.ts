@@ -17,7 +17,9 @@ import tests from './prompts/tests.md' with { type: 'text' };
 
 // The bundled CLI ships without the prompt files, so the pages are imported as text for the bundler
 // to inline.
-const PAGES: Record<CallLens | 'shared-header', string> = {
+type PageID = Exclude<CallLens, 'static'> | 'shared-header';
+
+const PAGES: Record<PageID, string> = {
   'architecture-and-boundaries': architectureAndBoundaries,
   'concurrency-and-data-integrity': concurrencyAndDataIntegrity,
   correctness,
@@ -35,7 +37,7 @@ const PAGES: Record<CallLens | 'shared-header', string> = {
   tests,
 };
 
-export function getLensPrompt(id: CallLens | 'shared-header'): string {
+export function getLensPrompt(id: PageID): string {
   const page = PAGES[id];
   const start = page.indexOf('\n## Prompt\n');
 

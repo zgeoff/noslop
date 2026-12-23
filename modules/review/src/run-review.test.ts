@@ -2369,7 +2369,12 @@ test('it judges a fixed answer whose finding the review no longer reports with a
   });
 
   expect(run.result.fixChecks).toStrictEqual([
-    { findingID: '1111111111111111', fixed: true, reason: 'The separator is a colon now.' },
+    {
+      findingID: '1111111111111111',
+      answer: { kind: 'fixed', value: '' },
+      fixed: true,
+      reason: 'The separator is a colon now.',
+    },
   ]);
 
   expect(run.result.calls.map((call) => call.id)).toStrictEqual(['light', 'fix-1111111111111111']);
@@ -2960,4 +2965,96 @@ test('it posts each of 2 missing named tests', async () => {
     'The pull request names src/value-1.test.ts, which the change does not add',
     'The pull request names src/value-2.test.ts, which the change does not add',
   ]);
+});
+
+test('it judges a reason in a review that reports the finding again', async () => {
+  const ctx = await setupTest();
+
+  const repo = await createFixtureRepo([
+    { message: 'base', files: { 'src/scan.ts': 'export const zero = 0;\n' } },
+    {
+      message: 'Add the separator',
+      files: { 'src/scan.ts': 'export const zero = 0;\nexport const separator = "";\n' },
+    },
+  ]);
+
+  const report = {
+    findings: {
+      correctness: [
+        {
+          title: 'Reject an empty separator',
+          body: 'An empty separator splits the line into single characters.',
+          anchor: { path: 'src/scan.ts', startLine: 2, endLine: 2 },
+          secondLocation: null,
+          severity: 'P2' as const,
+          criterion: 'wrong-behaviour-edge-path' as const,
+          verdict: 'CONFIRMED' as const,
+          unverifiedFact: null,
+          fix: null,
+          rule: null,
+          ruleQuote: null,
+          missingChange: false,
+        },
+      ],
+    },
+  };
+
+  await Bun.write(join(ctx.directory, 'temp', '.keep'), '');
+
+  const options = {
+    runner: ctx.runner,
+    files: ctx.files,
+    clock: ctx.clock,
+    repoDir: repo.path,
+    repo: 'example/scan',
+    base: repo.commits[0] ?? '',
+    head: repo.commits[1] ?? '',
+    config: BUILT_IN_DEFAULTS,
+    configHash: 'hash',
+    rules: null,
+    logger: ctx.logger,
+    tempDir: join(ctx.directory, 'temp'),
+    cache: null,
+    title: 'Scan the header line',
+    body: '',
+    linkedIssue: null,
+    pullRequest: { owner: 'example', repo: 'scan', number: 4 },
+    isPush: false,
+    pastEscapes: [],
+  };
+
+  const first = await runReview({
+    ...options,
+    adapter: buildStubAdapter({ light: [report] }).adapter,
+  });
+
+  const id = first.result.findings[0]?.id ?? '';
+
+  const stub = buildStubAdapter({
+    light: [report],
+    [`fix-${id}`]: [{ holds: true, reason: 'The separator is set by a checked config.' }],
+  });
+
+  const run = await runReview({
+    ...options,
+    adapter: stub.adapter,
+    fixes: {
+      answers: [
+        {
+          id,
+          title: 'Reject an empty separator',
+          lens: 'correctness',
+          path: 'src/scan.ts',
+          line: 2,
+          comment: 'An empty separator splits the line into single characters.',
+          postedHead: repo.commits[1] ?? '',
+          commit: null,
+          reason: { kind: 'not-a-defect', text: 'the config check refuses an empty one' },
+        },
+      ],
+      pullRequestBase: repo.commits[0] ?? '',
+    },
+  });
+
+  expect(run.result.fixChecks?.map((check) => check.findingID)).toStrictEqual([id]);
 });

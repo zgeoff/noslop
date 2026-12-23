@@ -68,6 +68,21 @@ in a review.
    token you use can read the shared repo, then rerun the config check. See
    [how noslop passes credentials to subprocesses](../architecture/review-trust.md).
 
+## Give the review your repo's vision
+
+Pick the section of a file in your repo where you say what the repo is for. Add `vision` to
+`review.json` with the file's path from the repo root and the text of the section's `#` heading.
+
+```json
+{
+  "vision": { "path": "AGENTS.md", "heading": "Vision" }
+}
+```
+
+The lenses and the re-checks read the section from the base branch and use it to judge whether a
+finding, or a reason against one, is worth acting on. noslop never reports a finding for breaking
+it. With no `vision` field, no such file or no such heading, the review runs without one.
+
 ## Check the rules and use them in a review
 
 1. Run `noslop config` from inside the reviewed repo. Check `chain:` for the shared config, if you
