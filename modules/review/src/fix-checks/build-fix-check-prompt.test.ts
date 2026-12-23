@@ -153,7 +153,7 @@ test.each([
   [
     'the lines changed since the finding was posted',
     '+export const limit = 0;',
-    '## What changed since the finding was posted\n\nOf the lines below, only an added one is a line a fix added, so a defect on any other line keeps no finding open.\n\n```diff\n+export const limit = 0;\n```',
+    '## What changed since the finding was posted\n\nA fix can have added only a line this diff adds, and later work can have added others. A defect on any line the diff does not add was there when the finding was posted, so it keeps no finding open.\n\n```diff\n+export const limit = 0;\n```',
   ],
   [
     'that nothing changed since the finding was posted',
