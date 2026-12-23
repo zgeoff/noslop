@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.5.0](https://github.com/zgeoff/noslop/compare/@noslop/cli@0.4.41...@noslop/cli@0.5.0) (2026-12-23)
+
+### ⚠ BREAKING CHANGES
+
+- **review:** weigh each finding before a review posts it
+  ([#562](https://github.com/zgeoff/noslop/issues/562))
+
+### Features
+
+- **review:** weigh each finding before a review posts it
+  ([#562](https://github.com/zgeoff/noslop/issues/562))
+  ([b38e652](https://github.com/zgeoff/noslop/commit/b38e6526543d7e08a957ad9e4ee608aab6018a14))
+
 ## [0.4.41](https://github.com/zgeoff/noslop/compare/@noslop/cli@0.4.40...@noslop/cli@0.4.41) (2026-12-23)
 
 ### Features
