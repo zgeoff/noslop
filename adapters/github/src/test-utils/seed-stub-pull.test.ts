@@ -11,6 +11,10 @@ test('it seeds a pull request with one empty commit on its base by default', () 
     baseSHA: 'a'.repeat(40),
     headSHA: 'b'.repeat(40),
   });
+
+  const head = github.commits.read({ repo: 'example/app', sha: pull.headSHA });
+
+  expect(head?.parents).toStrictEqual(['a'.repeat(40)]);
 });
 
 test('it chains the commits from the base, with the last as the head', () => {
@@ -23,7 +27,10 @@ test('it chains the commits from the base, with the last as the head', () => {
     ],
   });
 
+  const first = github.commits.read({ repo: 'example/app', sha: 'c'.repeat(40) });
   const head = github.commits.read({ repo: 'example/app', sha: pull.headSHA });
+
+  expect(first?.parents).toStrictEqual(['a'.repeat(40)]);
 
   expect(head).toMatchObject({
     sha: 'd'.repeat(40),
