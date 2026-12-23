@@ -39,8 +39,9 @@ builds prompts.
 - Lenses need context to judge changes.
 - A lens told to find problems reports them whether or not they are worth fixing. In nine reviews of
   one ten-line change, every review asked for a permanent test of a one-line setting, even when the
-  lens prompt asked for proportion. A separate call that read the same findings dropped that one
-  every time (2026-12).
+  lens prompt asked for proportion. The filter's prompt dropped that request in ten of ten runs. In
+  two runs over 114 past findings, it kept all 21 that were serious, silent or irreversible
+  (2026-12).
 - Weighing a finding takes judgement and a look at the code, so the filter pass runs on the review's
   model.
 

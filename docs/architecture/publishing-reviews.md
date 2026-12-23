@@ -52,10 +52,10 @@ does not, the one that does wins. Otherwise, an unlisted run leaves them untouch
 records a start time and the run started earlier.
 
 In a folded section, the summary lists findings the [filter pass](./review-scope.md#the-filter-pass)
-dropped, each with its reason. When the whole list would pass the length GitHub allows a comment, it
-ends with a count of those left out. A dropped finding gets no comment of its own and never affects
-the check. When an earlier review already posted the finding, its thread stays open until it has an
-[answer](./finding-dispositions.md).
+dropped, each with its reason. When the list would push the summary past the length GitHub allows a
+comment, the summary leaves the section out, and SQLite still holds each reason. A dropped finding
+gets no comment of its own and never affects the check. When an earlier review already posted the
+finding, its thread stays open until it has an [answer](./finding-dispositions.md).
 
 The reporter writes the summary only after writing the findings. Even an older retry can refresh the
 check using GitHub state and the head read for that check. If the pull request's base branch differs

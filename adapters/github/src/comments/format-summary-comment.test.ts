@@ -232,10 +232,9 @@ test('it gives each finding dropped as not worth fixing with its whole reason', 
 
   expect(body).toInclude('<summary>21 findings dropped as not worth fixing</summary>');
   expect(body.match(/^- Test setting \d+ \(`src\/a\.ts:1`\): w{900}$/gmu)).toHaveLength(21);
-  expect(body).not.toInclude('left out');
 });
 
-test('it leaves out and counts the dropped findings that would pass the body limit GitHub sets', () => {
+test('it leaves the dropped findings out when they would push the body past the limit GitHub sets', () => {
   const result = buildMockReviewResult({
     findings: Array.from({ length: 200 }, (_, index) =>
       buildMockFinding({
@@ -263,15 +262,7 @@ test('it leaves out and counts the dropped findings that would pass the body lim
     new Map(),
   );
 
-  const listed = body.match(/^- Test setting \d+ \(`src\/a\.ts:1`\): (?:&lt;){900}$/gmu) ?? [];
-
-  expect(listed).not.toBeEmpty();
-  expect(body).toInclude('<summary>100 findings dropped as not worth fixing</summary>');
-
-  expect(body).toInclude(
-    `\n- ${100 - listed.length} left out, because GitHub limits the length of a comment\n</details>`,
-  );
-
+  expect(body).not.toInclude('dropped as not worth fixing');
   expect(body.length).toBeLessThanOrEqual(65_536);
   expect(body).toEndWith('-->');
 });

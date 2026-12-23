@@ -109,14 +109,16 @@ export function formatSummaryComment(
   ending.push('</details>', formatMarker('summary', marker));
 
   const notWorthFixing = result.dropped.filter((item) => item.reason === 'not-worth-fixing');
+  const body = [...lines, ...ending].join('\n');
 
-  if (notWorthFixing.length > 0) {
-    const room = COMMENT_MAX_CHARS - [...lines, ...ending].join('\n').length;
-
-    lines.push('', formatNotWorthFixing(notWorthFixing, room));
+  if (notWorthFixing.length === 0) {
+    return body;
   }
 
-  return [...lines, ...ending].join('\n');
+  const listed = [...lines, '', formatNotWorthFixing(notWorthFixing), ...ending].join('\n');
+
+  // GitHub refuses a body past its limit, and the store keeps every drop with its reason
+  return listed.length > COMMENT_MAX_CHARS ? body : listed;
 }
 
 const SEVERITIES: readonly Severity[] = ['P1', 'P2', 'P3'];
@@ -217,9 +219,7 @@ function formatDetails(result: ReviewResult): string {
   return parts.join(' · ');
 }
 
-// a drop is posted nowhere else on the pull request, so only the room left in the comment limits
-// how many the summary lists
-function formatNotWorthFixing(dropped: readonly DroppedFinding[], maxChars: number): string {
+function formatNotWorthFixing(dropped: readonly DroppedFinding[]): string {
   const count = dropped.length === 1 ? '1 finding' : `${dropped.length} findings`;
 
   const lines = dropped.map((item) => {
@@ -229,29 +229,10 @@ function formatNotWorthFixing(dropped: readonly DroppedFinding[], maxChars: numb
     return `- ${formatInertText(item.title)} (${place}): ${why}`;
   });
 
-  const shown = lines.slice(0, countFittingLines(lines, maxChars));
-  const rest = lines.length - shown.length;
-
-  if (rest > 0) {
-    shown.push(`- ${rest} left out, because GitHub limits the length of a comment`);
-  }
-
   return [
     `<details><summary>${count} dropped as not worth fixing</summary>`,
     '',
-    ...shown,
+    ...lines,
     '</details>',
   ].join('\n');
-}
-
-function countFittingLines(lines: readonly string[], maxChars: number): number {
-  let length = 0;
-
-  const overflow = lines.findIndex((line) => {
-    length += line.length + 1;
-
-    return length > maxChars;
-  });
-
-  return overflow === -1 ? lines.length : overflow;
 }
