@@ -82,6 +82,7 @@ export interface DroppedFindingRow {
   reason: string;
   rule: string | null;
   rule_quote: string | null;
+  why: string | null;
 }
 
 export interface DispositionRow {

@@ -51,6 +51,11 @@ summary untouched. If either the summary or an unlisted run names the current he
 does not, the one that does wins. Otherwise, an unlisted run leaves them untouched if the summary
 records a start time and the run started earlier.
 
+In a folded section, the summary lists findings the [filter pass](./review-scope.md#the-filter-pass)
+dropped, each with its reason. A dropped finding gets no comment of its own and never fails the
+check. When an earlier review already posted the finding, its thread stays open, and fails the
+check, until it has an [answer](./finding-dispositions.md).
+
 The reporter writes the summary only after writing the findings. Even an older retry can refresh the
 check using GitHub state and the head read for that check. If the pull request's base branch differs
 from the one in the policy the reporter read, the reporter refuses to set the check. The reporter

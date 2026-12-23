@@ -128,7 +128,6 @@ export async function runReviewCommand(values: ReviewValues, ctx: CLIContext): P
       const run = await runReview({
         runner: ctx.runner,
         files: ctx.files,
-        mergeModel: loaded.config.adapters[adapterID]?.mergeModel ?? null,
         repoDir,
         repo: change.repo,
         base: change.base,
@@ -161,7 +160,9 @@ export async function runReviewCommand(values: ReviewValues, ctx: CLIContext): P
       });
 
       for (const item of run.result.dropped) {
-        ctx.logger.info('dropped a {lens} finding, {reason}: {title}', item);
+        const why = item.why === undefined ? '' : ', because {why}';
+
+        ctx.logger.info(`dropped a {lens} finding, {reason}: {title}${why}`, item);
       }
 
       for (const check of run.result.fixChecks ?? []) {

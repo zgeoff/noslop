@@ -221,4 +221,10 @@ export const STORE_MIGRATIONS: Record<string, Migration> = {
       await db.schema.alterTable('findings').addColumn('anchor_commit', 'text').execute();
     },
   },
+
+  '0010-dropped-findings-with-reasons': {
+    up: async (db) => {
+      await db.schema.alterTable('dropped_findings').addColumn('why', 'text').execute();
+    },
+  },
 };

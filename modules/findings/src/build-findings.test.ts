@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { BUILT_IN_DEFAULTS } from '@noslop/config';
 import { buildMockChangedFile } from '@noslop/contract/test-utils/build-mock-changed-file';
+import { buildMockModelFinding } from '@noslop/contract/test-utils/build-mock-model-finding';
 import { buildFindings } from './build-findings';
 import { buildFindingID } from './ids/build-finding-id';
 import { splitDismissedFindings } from './split-dismissed-findings';
@@ -55,7 +56,42 @@ test('it keeps a finding on a changed line with its ID, severity and change mark
       },
     ],
     dropped: [],
+    ruleQuotes: new Map(),
+    staticIDs: new Set(),
   });
+});
+
+test('it gives the quoted rule of each finding that cites one by the ID of the finding', () => {
+  const result = buildFindings({
+    raw: [
+      {
+        lens: 'naming-shape-and-comments',
+        callID: 'architecture',
+        finding: {
+          title: 'Rename the helper',
+          body: 'The name does not say what it returns.',
+          anchor: { path: 'src/a.ts', startLine: 1, endLine: 1 },
+          secondLocation: null,
+          severity: 'P2',
+          criterion: 'taste-rule',
+          rule: 'RULES.md',
+          ruleQuote: 'Name a helper for what it returns.',
+          verdict: 'CONFIRMED',
+          unverifiedFact: null,
+          missingChange: false,
+          fix: null,
+        },
+      },
+    ],
+    files: [buildMockChangedFile()],
+    rules: [{ name: 'RULES.md', body: '1. Name a helper for what it returns.' }],
+    riskClasses: [],
+    config: BUILT_IN_DEFAULTS,
+  });
+
+  expect([...result.ruleQuotes]).toStrictEqual([
+    [result.findings[0]?.id ?? '', 'Name a helper for what it returns.'],
+  ]);
 });
 
 test('it drops findings that break the finding rules, each with its reason', () => {
@@ -376,6 +412,47 @@ test('it merges 2 findings of one defect into the one with the higher severity',
 
   expect(result.findings.map((finding) => [finding.lens, finding.severity])).toStrictEqual([
     ['correctness', 'P1'],
+  ]);
+});
+
+test('it names the finding that stands for a static one, also when a model finding took its place', () => {
+  const result = buildFindings({
+    raw: [
+      {
+        lens: 'static',
+        callID: null,
+        identity: 'src/a.ts\nwrite',
+        finding: buildMockModelFinding({ title: 'Catch the failed write' }),
+      },
+      {
+        lens: 'correctness',
+        callID: 'correctness',
+        finding: buildMockModelFinding({
+          title: 'Catch the failed write!',
+          criterion: 'data-loss',
+        }),
+      },
+      {
+        lens: 'correctness',
+        callID: 'correctness',
+        finding: buildMockModelFinding({ title: 'Return the total of every item' }),
+      },
+    ],
+    files: [buildMockChangedFile()],
+    rules: [],
+    riskClasses: [],
+    config: BUILT_IN_DEFAULTS,
+  });
+
+  expect(
+    result.findings.map((finding) => [
+      finding.lens,
+      finding.title,
+      result.staticIDs.has(finding.id),
+    ]),
+  ).toStrictEqual([
+    ['correctness', 'Catch the failed write!', true],
+    ['correctness', 'Return the total of every item', false],
   ]);
 });
 

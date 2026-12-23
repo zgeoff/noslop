@@ -208,6 +208,65 @@ test('it names the first 20 files the review did not read and counts the rest', 
   expect(body.length).toBeLessThan(10_000);
 });
 
+test('it gives each finding dropped as not worth fixing with its whole reason', () => {
+  const result = buildMockReviewResult({
+    dropped: Array.from({ length: 21 }, (_, index) => ({
+      lens: 'tests' as const,
+      callID: 'light',
+      title: `Test setting ${index}`,
+      anchor: { path: 'src/a.ts', startLine: 1, endLine: 1 },
+      criterion: 'taste-rule' as const,
+      reason: 'not-worth-fixing' as const,
+      rule: null,
+      ruleQuote: null,
+      why: 'w'.repeat(900),
+    })),
+  });
+
+  const body = formatSummaryComment(
+    result,
+    { head: 'b'.repeat(40), reported: [], failedCalls: 0, confirmed: [] },
+    { confirmations: [], posted: 0 },
+    new Map(),
+  );
+
+  expect(body).toInclude('<summary>21 findings dropped as not worth fixing</summary>');
+  expect(body.match(/^- Test setting \d+ \(`src\/a\.ts:1`\): w{900}$/gmu)).toHaveLength(21);
+});
+
+test('it leaves the dropped findings out when they would push the body past the limit GitHub sets', () => {
+  const result = buildMockReviewResult({
+    findings: Array.from({ length: 200 }, (_, index) =>
+      buildMockFinding({
+        id: (index + 1).toString(16).padStart(16, '0'),
+        title: 't'.repeat(200),
+      }),
+    ),
+    dropped: Array.from({ length: 100 }, (_, index) => ({
+      lens: 'tests' as const,
+      callID: 'light',
+      title: `Test setting ${index}`,
+      anchor: { path: 'src/a.ts', startLine: 1, endLine: 1 },
+      criterion: 'taste-rule' as const,
+      reason: 'not-worth-fixing' as const,
+      rule: null,
+      ruleQuote: null,
+      why: '<'.repeat(900),
+    })),
+  });
+
+  const body = formatSummaryComment(
+    result,
+    { head: 'b'.repeat(40), reported: [], failedCalls: 0, confirmed: [] },
+    { confirmations: [], posted: 0 },
+    new Map(),
+  );
+
+  expect(body).not.toInclude('dropped as not worth fixing');
+  expect(body.length).toBeLessThanOrEqual(65_536);
+  expect(body).toEndWith('-->');
+});
+
 test('it names each file the review did not read beneath the headline', () => {
   const result = buildMockReviewResult({
     notReviewed: [

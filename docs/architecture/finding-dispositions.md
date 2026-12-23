@@ -57,10 +57,12 @@ written outside the pull request.
 ## Fix checks
 
 In a normal review, noslop checks pending `fixed` answers unless it reports the same finding ID
-again. A fresh report keeps the finding open. `noslop review --pr <number> --fixes-only` checks
-pending answers of every kind without running the lenses for new findings. It can record verdicts
-without advancing the baseline used for [review scope](./review-scope.md). With no open finding, it
-calls no model, posts its summary for the current head and passes the check.
+again. A fresh report keeps the finding open. A finding that the
+[filter pass](./review-scope.md#the-filter-pass) drops counts as not reported, so its `fixed` answer
+still gets a check. `noslop review --pr <number> --fixes-only` checks pending answers of every kind
+without running the lenses for new findings. It can record verdicts without advancing the baseline
+used for [review scope](./review-scope.md). With no open finding, it calls no model, posts its
+summary for the current head and passes the check.
 
 A fix check judges the defect the finding states. The finding's `Fix:` line is one way to close it,
 so another change that closes the stated defect counts as fixed. When the lines a fix added bring a

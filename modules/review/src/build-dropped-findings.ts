@@ -1,12 +1,17 @@
 import type { DroppedFinding } from '@noslop/contract';
 import type { AssembledFindings, DismissedFindingsSplit } from '@noslop/findings';
+import type { FilteredFinding } from './filter/split-filtered-findings';
 
-export function buildDroppedFindings(
-  assembled: AssembledFindings['dropped'],
-  dismissed: DismissedFindingsSplit['dismissed'],
-): DroppedFinding[] {
+export interface DroppedFindingsInput {
+  assembled: AssembledFindings['dropped'];
+  filtered: readonly FilteredFinding[];
+  ruleQuotes: ReadonlyMap<string, string>;
+  dismissed: DismissedFindingsSplit['dismissed'];
+}
+
+export function buildDroppedFindings(input: DroppedFindingsInput): DroppedFinding[] {
   return [
-    ...assembled.map((item): DroppedFinding => ({
+    ...input.assembled.map((item): DroppedFinding => ({
       lens: item.raw.lens,
       callID: item.raw.callID,
       title: item.raw.finding.title,
@@ -16,7 +21,18 @@ export function buildDroppedFindings(
       rule: item.raw.finding.rule,
       ruleQuote: item.raw.finding.ruleQuote,
     })),
-    ...dismissed.map((item): DroppedFinding => ({
+    ...input.filtered.map((item): DroppedFinding => ({
+      lens: item.finding.lens,
+      callID: item.finding.callID,
+      title: item.finding.title,
+      anchor: item.finding.anchor,
+      criterion: item.finding.criterion,
+      reason: 'not-worth-fixing',
+      rule: item.finding.rule ?? null,
+      ruleQuote: input.ruleQuotes.get(item.finding.id) ?? null,
+      why: item.why,
+    })),
+    ...input.dismissed.map((item): DroppedFinding => ({
       lens: item.finding.lens,
       callID: item.finding.callID,
       title: item.finding.title,

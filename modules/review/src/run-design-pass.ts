@@ -1,4 +1,3 @@
-import { join, relative } from 'node:path';
 import type { Logger } from '@logtape/logtape';
 import type {
   CallRecord,
@@ -14,8 +13,9 @@ import type {
 import { buildCallOutputSchema } from '@noslop/contract';
 import type { AssembledFindings } from '@noslop/findings';
 import { buildFindings } from '@noslop/findings';
-import { buildDesignPrompt, renderHunks } from '@noslop/lenses';
+import { buildDesignPrompt } from '@noslop/lenses';
 import type { ReviewFiles } from './types';
+import { writeChangePrompt } from './write-change-prompt';
 
 export interface DesignPassInput {
   title: string;
@@ -51,10 +51,20 @@ const ATTEMPTS = 2;
 export async function runDesignPass(input: DesignPassInput): Promise<DesignPass> {
   const started = performance.now();
 
+  const prompt = await writeChangePrompt({
+    files: input.files,
+    data: input.config.data,
+    maxCallChars: input.config.thresholds.maxCallChars,
+    disk: input.disk,
+    worktree: input.worktree,
+    folderPrefix: '.noslop-design-',
+    buildPrompt: (change) => buildDesignPrompt({ ...input, ...change }),
+  });
+
   const request: CallRequest = {
     callID: input.callID,
     lenses: ['design'],
-    prompt: await writeDesignPrompt(input),
+    prompt,
     outputSchema: buildCallOutputSchema(['design']),
     effort: input.config.designPass.effort,
     model: null,
@@ -128,36 +138,6 @@ export async function runDesignPass(input: DesignPassInput): Promise<DesignPass>
     },
     failed: { id: input.callID, lenses: ['design'], reason },
   };
-}
-
-async function writeDesignPrompt(input: DesignPassInput): Promise<string> {
-  const globs = input.config.data.map((glob) => new Bun.Glob(glob));
-  const isData = (file: ChangedFile) => globs.some((glob) => glob.match(file.path));
-  const files = input.files.filter((file) => !isData(file));
-
-  const shared = {
-    ...input,
-    files,
-    leftOut: input.files
-      .filter((file) => isData(file))
-      .map((file) => ({ path: file.path, reason: 'data' as const })),
-  };
-
-  const inline = buildDesignPrompt({ ...shared, hunksFile: null });
-
-  if (inline.length <= input.config.thresholds.maxCallChars) {
-    return inline;
-  }
-
-  // mkdtemp adds a random suffix, so the folder's name matches no checked-out path and the hunks
-  // file never replaces a file of the repo
-  const directory = await input.disk.makeTempDir(input.worktree, '.noslop-design-');
-
-  const hunksFile = join(relative(input.worktree, directory), 'hunks.md');
-
-  await input.disk.writeText(join(input.worktree, hunksFile), `${renderHunks(files)}\n`);
-
-  return buildDesignPrompt({ ...shared, hunksFile });
 }
 
 async function tryRunCall(

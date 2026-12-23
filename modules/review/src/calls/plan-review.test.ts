@@ -16,7 +16,7 @@ async function setupTest() {
   return { directory, runner: createTestRunner() };
 }
 
-test('it counts no merge pass in the most calls when the config turns it off', async () => {
+test('it counts no filter pass in the most calls when the config turns it off', async () => {
   const ctx = await setupTest();
 
   const files = Object.fromEntries(
@@ -36,7 +36,7 @@ test('it counts no merge pass in the most calls when the config turns it off', a
     repoDir: repo.path,
     base: repo.commits[0] ?? '',
     head: repo.commits[1] ?? '',
-    config: { ...BUILT_IN_DEFAULTS, mergePass: { enabled: false, effort: 'low' } },
+    config: { ...BUILT_IN_DEFAULTS, filterPass: { enabled: false, effort: 'low' } },
     cache: null,
     title: 'Rename the auth constants',
     body: '',

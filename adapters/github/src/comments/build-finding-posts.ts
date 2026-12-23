@@ -1,5 +1,6 @@
 import { basename } from 'node:path';
 import type { Finding } from '@noslop/contract';
+import { COMMENT_MAX_CHARS } from './constants';
 import { formatFindingComment } from './format-finding-comment';
 
 export interface FindingPost {
@@ -58,10 +59,6 @@ function buildClassKey(finding: Finding): string {
     finding.title.replaceAll(name, '\0'),
   ].join('\n');
 }
-
-// GitHub refuses a comment body over 65536 characters; the margin leaves room for the line that
-// an unanchored comment puts first
-const COMMENT_MAX_CHARS = 60_000;
 
 function splitToFit(post: FindingPost, head: string): FindingPost[] {
   const half = Math.floor(post.folded.length / 2);

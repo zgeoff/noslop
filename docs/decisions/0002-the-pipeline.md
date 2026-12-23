@@ -1,7 +1,7 @@
 # 0002: The pipeline
 
 - Date: 2026-10-17
-- Updated: 2026-10-22
+- Updated: 2026-12-23
 - Decided by: the owner
 - Status: decided
 
@@ -12,8 +12,9 @@ analysis stage on every change, including changes with no code. Noslop uses the 
 review routes and decide which lenses to run. It reports static analysis findings without calling a
 model. Each lens uses the results it needs and judges only what static analysis cannot decide.
 
-After the selected lenses run, noslop [merges their findings](0007-depth-and-models.md). Noslop runs
-[the design lens](0005-the-lens-set.md) only on the first review of a pull request, after the merge
+After the selected lenses run, noslop [weighs their findings](0007-depth-and-models.md) in one
+filter pass, which drops those not worth fixing and merges duplicates. Noslop runs
+[the design lens](0005-the-lens-set.md) only on the first review of a pull request, after the filter
 pass.
 
 ## Why
@@ -29,3 +30,7 @@ pass.
 | Run lint inside noslop.            | Noslop would repeat the repository's checks and depend on its lint setup.                                       |
 | Parse separately for each lens.    | Noslop would pay to parse the same input for each lens, and lenses could get different results.                 |
 | Send the whole diff to every lens. | Noslop would pay to process the whole diff on each call, and each lens would read code unrelated to its review. |
+
+## Changes
+
+- 2026-12-23: replace the merge pass with a filter pass that weighs each model finding.

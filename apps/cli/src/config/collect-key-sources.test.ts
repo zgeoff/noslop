@@ -22,17 +22,17 @@ test.each<{
   {
     name: 'each layer that sets one of its nested keys, in chain order',
     sources: {
-      'mergePass.effort': 'repo/review.json',
-      'mergePass.enabled': 'built-in',
+      'filterPass.effort': 'repo/review.json',
+      'filterPass.enabled': 'built-in',
       'designPass.effort': 'shared/review.json',
     },
-    key: 'mergePass',
+    key: 'filterPass',
     expected: ['built-in', 'repo/review.json'],
   },
   {
     name: 'no source of another key that starts with its name',
-    sources: { mergePassLimit: 'repo/review.json', 'mergePass.effort': 'built-in' },
-    key: 'mergePass',
+    sources: { filterPassLimit: 'repo/review.json', 'filterPass.effort': 'built-in' },
+    key: 'filterPass',
     expected: ['built-in'],
   },
   {

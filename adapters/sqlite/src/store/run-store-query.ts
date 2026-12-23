@@ -173,6 +173,7 @@ const QUERIES: Record<
       reviews.head AS head,
       dropped_findings.lens AS lens,
       dropped_findings.reason AS reason,
+      dropped_findings.why AS why,
       dropped_findings.title AS title,
       dropped_findings.path AS path,
       dropped_findings.start_line AS "startLine",

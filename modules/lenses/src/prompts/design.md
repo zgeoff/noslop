@@ -1,6 +1,6 @@
 # Design
 
-- Trigger: the first review of a pull request, once the other lenses and the merge pass have run
+- Trigger: the first review of a pull request, once the other lenses and the filter pass have run
 - Input: the pull request title and body, the findings of this review, and the hunks of the whole
   pull request; never the linked issue
 - Call: one design pass, on the lens model

@@ -42,8 +42,8 @@ prevents it from reading policy and pull request state for the same target.
 ## Access to the proposed code
 
 Noslop reads the patch and file contents from Git. Lens calls look for specific kinds of defect.
-They run in a temporary detached worktree at the reviewed head, as does the design pass, so the
-model can read surrounding code at the same revision as the patch. Before those calls, noslop
+They run in a temporary detached worktree at the reviewed head, as do the filter and design passes,
+so the model can read surrounding code at the same revision as the patch. Before those calls, noslop
 removes a path from the worktree if `git ls-files` lists it and `riskClasses.secrets.paths` matches
 it. Noslop creates the worktree with Git hooks turned off, so the head can't supply a hook that runs
 during the checkout. Git objects and evidence that noslop has already read from Git for the prompt
@@ -55,8 +55,8 @@ entries. The Codex adapter lists `.codex` and `.agents`, and tells the model to 
 from Git. The Claude adapter lists none, because its flags keep Claude Code from loading repository
 settings.
 
-Merge and fix confirmation calls start from the review's temporary directory with their evidence in
-the prompt.
+Fix confirmation calls start from the review's temporary directory with their evidence in the
+prompt.
 
 Both adapters tell the model to treat repository instructions as material under review. Codex runs
 in its read-only sandbox. Codex can run a command outside the sandbox when a command rule allows it,

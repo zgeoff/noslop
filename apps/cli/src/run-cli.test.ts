@@ -6,6 +6,7 @@ import { configureSync, getLogger, resetSync } from '@logtape/logtape';
 import type { ReviewAdapter } from '@noslop/contract';
 import { findingListSchema, reviewResultSchema } from '@noslop/contract';
 import { buildMockFinding } from '@noslop/contract/test-utils/build-mock-finding';
+import { buildMockModelFinding } from '@noslop/contract/test-utils/build-mock-model-finding';
 import { buildMockReviewResult } from '@noslop/contract/test-utils/build-mock-review-result';
 import { buildStubAdapter } from '@noslop/contract/test-utils/build-stub-adapter';
 import { createFileSystem } from '@noslop/filesystem';
@@ -115,6 +116,7 @@ test('it reviews the change between 2 commits and prints the result as JSON', as
   ]);
 
   const stub = buildStubAdapter({
+    filter: [{ verdicts: [] }],
     light: [
       {
         findings: {
@@ -167,6 +169,65 @@ test('it reviews the change between 2 commits and prints the result as JSON', as
   );
 
   expect(left).toStrictEqual([]);
+});
+
+test('it logs a finding the filter pass drops with its reason and prints it under dropped', async () => {
+  const ctx = await setupTest();
+
+  const logged: string[] = [];
+
+  configureSync({
+    sinks: {
+      buffer: (record) => {
+        logged.push(record.message.join(''));
+      },
+    },
+    loggers: [
+      { category: ['logtape', 'meta'], lowestLevel: 'error', sinks: [] },
+      { category: ['test'], lowestLevel: 'info', sinks: ['buffer'] },
+    ],
+  });
+
+  onTestFinished(() => {
+    resetSync();
+  });
+
+  const repo = await createFixtureRepo([
+    { message: 'base', files: { 'src/a.ts': 'export const a = 1;\n' } },
+    { message: 'Change a', files: { 'src/a.ts': 'export const a = 2;\n' } },
+  ]);
+
+  const stub = buildStubAdapter({
+    light: [{ findings: { correctness: [buildMockModelFinding({ title: 'Test the constant' })] } }],
+    filter: [
+      {
+        verdicts: [
+          {
+            id: '4992c00d5ab3a4e3',
+            verdict: 'drop',
+            of: null,
+            why: 'A test would repeat the constant.',
+          },
+        ],
+      },
+    ],
+  });
+
+  await runCLI(
+    ['review', '--base', repo.commits[0] ?? '', '--head', repo.commits[1] ?? '', '--json'],
+    ctx.buildContext(repo.path, stub.adapter),
+  );
+
+  const result = reviewResultSchema.parse(JSON.parse(ctx.stdout.join('')));
+
+  expect(logged).toStrictEqual([
+    'dropped a correctness finding, not-worth-fixing: Test the constant, because A test would repeat the constant.',
+  ]);
+
+  expect([result.findings, result.dropped.map((item) => item.why)]).toStrictEqual([
+    [],
+    ['A test would repeat the constant.'],
+  ]);
 });
 
 test('it titles the review with the head subject and gives the calls every commit message', async () => {
@@ -455,6 +516,7 @@ test('it records the review in the store and answers a store query', async () =>
   ]);
 
   const stub = buildStubAdapter({
+    filter: [{ verdicts: [] }],
     light: [
       {
         findings: {
@@ -511,6 +573,7 @@ test('it prints a store query as a count line and a key=value line per row witho
   ]);
 
   const stub = buildStubAdapter({
+    filter: [{ verdicts: [] }],
     light: [
       {
         findings: {
@@ -618,7 +681,7 @@ test('it prints every source of a top-level key whose nested keys come from seve
   const ctx = await setupTest();
 
   const repo = await createFixtureRepo([
-    { message: 'base', files: { 'review.json': '{ "mergePass": { "effort": "high" } }\n' } },
+    { message: 'base', files: { 'review.json': '{ "filterPass": { "effort": "high" } }\n' } },
   ]);
 
   const code = await runCLI(['config'], ctx.buildContext(repo.path, buildStubAdapter({}).adapter));
@@ -626,7 +689,7 @@ test('it prints every source of a top-level key whose nested keys come from seve
   expect({ code, lines: ctx.stdout.join('').split('\n') }).toStrictEqual({
     code: 0,
     lines: expect.arrayContaining([
-      `mergePass (built-in, ${join(repo.path, 'review.json')}): {"enabled":true,"effort":"high"}`,
+      `filterPass (built-in, ${join(repo.path, 'review.json')}): {"enabled":true,"effort":"high"}`,
     ]),
   });
 });
@@ -928,6 +991,7 @@ test('it reviews a pull request from GitHub and posts its findings and the check
   });
 
   const stub = buildStubAdapter({
+    filter: [{ verdicts: [] }],
     light: [
       {
         findings: {
@@ -984,7 +1048,7 @@ test('it passes a finding in a synced file the change added that is deferred to 
     synced: ['vendor/**'],
     syncAuthors: ['mirror-bot[bot]'],
     issueKeys: [String.raw`^ABC-\d+$`],
-    mergePass: { enabled: false },
+    filterPass: { enabled: false },
     designPass: { enabled: false },
   });
 
@@ -1120,6 +1184,7 @@ test('it keeps the link to each posted finding comment in the store the config n
   });
 
   const stub = buildStubAdapter({
+    filter: [{ verdicts: [] }],
     light: [
       {
         findings: {
@@ -1204,6 +1269,7 @@ test('it lists a finding whose review failed its post as open after a later revi
   });
 
   const stub = buildStubAdapter({
+    filter: [{ verdicts: [] }],
     light: [
       {
         findings: {
@@ -1338,6 +1404,7 @@ test.each([
     github.collaborators.seed({ repo: 'example/app', login: 'dev', permission: 'admin' });
 
     const stub = buildStubAdapter({
+      filter: [{ verdicts: [] }],
       light: [
         {
           findings: {
@@ -1462,6 +1529,7 @@ test('it lists a fixed answer to a finding whose review failed its post as fixed
   });
 
   const stub = buildStubAdapter({
+    filter: [{ verdicts: [] }],
     light: [
       {
         findings: {
@@ -1580,6 +1648,7 @@ test('it creates no store when a review posts to GitHub with no sqlite reporter'
   });
 
   const stub = buildStubAdapter({
+    filter: [{ verdicts: [] }],
     light: [
       {
         findings: {
@@ -2169,6 +2238,7 @@ test('it drops a finding answered not-a-defect in a thread of the App the config
   });
 
   const stub = buildStubAdapter({
+    filter: [{ verdicts: [] }],
     light: [
       {
         findings: {
@@ -2643,6 +2713,7 @@ test('it raises no finding again on a new head that matches a finding answered n
   github.collaborators.seed({ repo: 'example/app', login: 'dev', permission: 'admin' });
 
   const stub = buildStubAdapter({
+    filter: [{ verdicts: [] }],
     light: [
       {
         findings: {
@@ -2758,6 +2829,7 @@ test('it confirms no fix of a finding answered not-a-defect when the review that
   });
 
   const stub = buildStubAdapter({
+    filter: [{ verdicts: [] }],
     light: [
       {
         findings: {
@@ -3173,6 +3245,7 @@ test('it runs the design pass on the first review over its findings, the whole d
   });
 
   const stub = buildStubAdapter({
+    filter: [{ verdicts: [] }],
     light: [
       {
         findings: {
@@ -3210,7 +3283,12 @@ test('it runs the design pass on the first review over its findings, the whole d
     throw new Error('the review made no design call');
   }
 
-  expect(stub.requests.map((request) => request.callID)).toStrictEqual(['light', 'design']);
+  expect(stub.requests.map((request) => request.callID)).toStrictEqual([
+    'light',
+    'filter',
+    'design',
+  ]);
+
   expect(stub.requests[0]?.prompt).toInclude('Text that only the issue holds.');
   expect(design.prompt).toInclude('Title: Parse the header line\n\nParses the header line.');
   expect(design.prompt).toInclude('"title": "Accept a space before the header value"');
@@ -3461,6 +3539,7 @@ test('it keeps a description finding when it reviews the whole pull request', as
   });
 
   const stub = buildStubAdapter({
+    filter: [{ verdicts: [] }],
     light: [
       {
         findings: {
@@ -8204,6 +8283,7 @@ test('it posts a verified review result to its pull request as the App', async (
   });
 
   const stub = buildStubAdapter({
+    filter: [{ verdicts: [] }],
     light: [
       {
         findings: {
@@ -8958,6 +9038,7 @@ test("it reads the repo: rules of an eval case from the case's repo and records 
   );
 
   const stub = buildStubAdapter({
+    filter: [{ verdicts: [] }],
     light: [
       {
         findings: {
@@ -9829,6 +9910,7 @@ test('it compares the 2 recorded runs that --noise-floor names, over the cases o
     ctx.buildContext(
       ctx.directory,
       buildStubAdapter({
+        filter: [{ verdicts: [] }, { verdicts: [] }],
         light: [{ findings: { correctness: [keepA] } }, { findings: { correctness: [keepA] } }],
       }).adapter,
     ),
@@ -9839,6 +9921,7 @@ test('it compares the 2 recorded runs that --noise-floor names, over the cases o
     ctx.buildContext(
       ctx.directory,
       buildStubAdapter({
+        filter: [{ verdicts: [] }, { verdicts: [] }],
         light: [
           { findings: { correctness: [keepA, testA] } },
           { findings: { correctness: [keepA, testA] } },
@@ -10020,6 +10103,7 @@ test('it carries a review from a developer machine through the relay and passes 
   });
 
   const stub = buildStubAdapter({
+    filter: [{ verdicts: [] }],
     light: [
       {
         findings: {

@@ -27,10 +27,10 @@ import { buildDroppedFindings } from './build-dropped-findings';
 import { planReview } from './calls/plan-review';
 import type { CallBatch } from './calls/run-planned-calls';
 import { runPlannedCalls } from './calls/run-planned-calls';
+import type { FilterPass } from './filter/run-filter-pass';
+import { runFilterPass } from './filter/run-filter-pass';
 import type { AnsweredFix, FixChecksRun } from './fix-checks/run-fix-checks';
 import { runFixChecks } from './fix-checks/run-fix-checks';
-import type { MergePass } from './merge/run-merge-pass';
-import { runMergePass } from './merge/run-merge-pass';
 import { readDismissedFindings } from './read-dismissed-findings';
 import type { DesignPass } from './run-design-pass';
 import { runDesignPass } from './run-design-pass';
@@ -73,8 +73,6 @@ export interface RunReviewOptions {
   author?: string;
   clock: Clock;
 
-  mergeModel?: string | null;
-
   depth?: Depth | null;
 
   isFirstPullRequestReview?: boolean;
@@ -83,7 +81,7 @@ export interface RunReviewOptions {
 
   fixes?: FixCallOptions;
 
-  // the repo's vision section, which every lens call and re-check call reads as context
+  // the repo's vision section, which every call reads as context
   vision?: string | null;
 }
 
@@ -124,16 +122,16 @@ export async function runReview(options: RunReviewOptions): Promise<ReviewRun> {
 
   const batches = passes.batches;
   const assembled = passes.assembled;
-  const merged = passes.merged;
+  const filtered = passes.filtered;
   const design = passes.design;
   const records = batches.flatMap((batch) => batch.records);
-  const passRecords = [merged.record, design?.record ?? null].filter((record) => record !== null);
+  const passRecords = [filtered.record, design?.record ?? null].filter((record) => record !== null);
 
   const answered = await readDismissedFindings({
     runner: options.runner,
     repoDir: options.repoDir,
     head: change.head,
-    findings: [...merged.findings, ...(design?.findings ?? [])],
+    findings: [...filtered.kept, ...(design?.findings ?? [])],
     dismissed: options.dismissedFindings ?? [],
     maxLines: options.config.thresholds.dismissedMaxLines,
   });
@@ -156,10 +154,12 @@ export async function runReview(options: RunReviewOptions): Promise<ReviewRun> {
       calls: [...records, ...passRecords, ...(fixChecks?.records ?? [])],
       findings: answered.kept,
 
-      dropped: buildDroppedFindings(
-        [...assembled.dropped, ...(design?.dropped ?? [])],
-        answered.dismissed,
-      ),
+      dropped: buildDroppedFindings({
+        assembled: [...assembled.dropped, ...(design?.dropped ?? [])],
+        filtered: filtered.dropped,
+        ruleQuotes: assembled.ruleQuotes,
+        dismissed: answered.dismissed,
+      }),
       failedCalls: [
         ...batches.flatMap((batch) => batch.failed),
         ...(design === null || design.failed === null ? [] : [design.failed]),
@@ -197,7 +197,7 @@ function collectChangeRules(rules: readonly Rule[] | null, change: Change): Rule
 interface Passes {
   batches: CallBatch[];
   assembled: AssembledFindings;
-  merged: MergePass;
+  filtered: FilterPass;
   design: DesignPass | null;
 }
 
@@ -231,7 +231,7 @@ async function runPasses(ctx: PassContext): Promise<Passes> {
   }
 }
 
-const MERGE_CALL = 'merge';
+const FILTER_CALL = 'filter';
 const DESIGN_CALL = 'design';
 
 async function runFindingPasses(
@@ -242,27 +242,37 @@ async function runFindingPasses(
   const options = ctx.options;
   const assembled = buildAssembled(ctx, batches);
 
-  const merged = await runMergePass({
+  const filtered = await runFilterPass({
     findings: assembled.findings,
+    ruleQuotes: assembled.ruleQuotes,
+    staticIDs: assembled.staticIDs,
+    title: options.title,
+    body: options.body,
+    files: ctx.change.files,
+    base: ctx.change.base,
+    head: ctx.change.head,
+    rules: ctx.rules,
+    vision: options.vision ?? null,
     config: options.config,
     adapter: options.adapter,
-    model: options.mergeModel ?? null,
-    callID: pickPassID(ctx, MERGE_CALL),
+    disk: options.files,
+    callID: pickPassID(ctx, FILTER_CALL),
     depth: ctx.route.depth,
     lenses: ctx.route.lenses,
+    worktree: ctx.worktree,
     tempDir: options.tempDir,
     logger: options.logger,
   });
 
   if (!isDesignDue) {
-    return { batches, assembled, merged, design: null };
+    return { batches, assembled, filtered, design: null };
   }
 
   const design = await runDesignPass({
     title: options.title,
     body: options.body,
     vision: options.vision ?? null,
-    findings: merged.findings,
+    findings: filtered.kept,
     files: ctx.change.files,
     base: ctx.change.base,
     head: ctx.change.head,
@@ -277,7 +287,7 @@ async function runFindingPasses(
     logger: options.logger,
   });
 
-  return { batches, assembled, merged, design };
+  return { batches, assembled, filtered, design };
 }
 
 function buildAssembled(ctx: PassContext, batches: readonly CallBatch[]): AssembledFindings {

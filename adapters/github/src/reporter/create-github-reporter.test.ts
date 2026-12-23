@@ -140,6 +140,83 @@ test('it posts a review with an inline comment per finding, the summary, and a f
   ]);
 });
 
+test('it lists a finding dropped as not worth fixing in a folded section of the summary, with no thread, and passes the check', async () => {
+  const ctx = setupTest();
+
+  seedStubPull({
+    number: 5,
+    commits: [{ sha: 'b'.repeat(40), files: { 'src/a.ts': 'export const a = 1;\n' } }],
+  });
+
+  await ctx.reporter.report(
+    buildMockReviewResult({
+      pullRequest: { owner: 'example', repo: 'app', number: 5 },
+      base: 'a'.repeat(40),
+      head: 'b'.repeat(40),
+      dropped: [
+        {
+          lens: 'tests',
+          callID: 'light',
+          title: 'Test the schedule | setting',
+          anchor: { path: 'src/a.ts', startLine: 1, endLine: 1 },
+          criterion: 'taste-rule',
+          reason: 'not-worth-fixing',
+          rule: null,
+          ruleQuote: null,
+          why: 'Ask @octocat in #12: a **test** of `a_b` is\n\n## worse </details><!-- noslop:summary {} -->',
+        },
+        {
+          lens: 'correctness',
+          callID: 'light',
+          title: 'Guard the empty list',
+          anchor: { path: 'src/b.ts', startLine: 9, endLine: 9 },
+          criterion: 'wrong-behaviour-edge-path',
+          reason: 'anchor-outside-diff',
+          rule: null,
+          ruleQuote: null,
+        },
+      ],
+    }),
+    { logger: ctx.logger, options: {} },
+  );
+
+  const body = github.issueComments.list()[0]?.body ?? '';
+
+  expect(body).toInclude(
+    [
+      '<details><summary>1 finding dropped as not worth fixing</summary>',
+      '',
+      '- Test the schedule \\| setting (`src/a.ts:1`): Ask @&#8203;octocat in #&#8203;12: a \\*\\*test\\*\\* of \\`a\\_b\\` is #&#8203;#&#8203; worse &lt;/details&gt;&lt;!-- noslop:summary {} --&gt;',
+      '</details>',
+    ].join('\n'),
+  );
+
+  expect(body).not.toInclude('Guard the empty list');
+  expect(body.match(/<!-- noslop:summary/gu)).toHaveLength(1);
+  expect(github.reviewComments.list()).toStrictEqual([]);
+  expect(github.checkRuns.list()).toMatchObject([{ conclusion: 'success' }]);
+});
+
+test('it leaves the folded section out of the summary when no finding is dropped as not worth fixing', async () => {
+  const ctx = setupTest();
+
+  seedStubPull({
+    number: 5,
+    commits: [{ sha: 'b'.repeat(40), files: { 'src/a.ts': 'export const a = 1;\n' } }],
+  });
+
+  await ctx.reporter.report(
+    buildMockReviewResult({
+      pullRequest: { owner: 'example', repo: 'app', number: 5 },
+      base: 'a'.repeat(40),
+      head: 'b'.repeat(40),
+    }),
+    { logger: ctx.logger, options: {} },
+  );
+
+  expect(github.issueComments.list()[0]?.body).not.toInclude('not worth fixing');
+});
+
 test('it puts a finding outside the diff in an issue comment that people answer by its id', async () => {
   const ctx = setupTest();
 
