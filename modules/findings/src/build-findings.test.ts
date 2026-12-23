@@ -55,7 +55,41 @@ test('it keeps a finding on a changed line with its ID, severity and change mark
       },
     ],
     dropped: [],
+    ruleQuotes: new Map(),
   });
+});
+
+test('it gives the quoted rule of each finding that cites one by the ID of the finding', () => {
+  const result = buildFindings({
+    raw: [
+      {
+        lens: 'naming-shape-and-comments',
+        callID: 'architecture',
+        finding: {
+          title: 'Rename the helper',
+          body: 'The name does not say what it returns.',
+          anchor: { path: 'src/a.ts', startLine: 1, endLine: 1 },
+          secondLocation: null,
+          severity: 'P2',
+          criterion: 'taste-rule',
+          rule: 'RULES.md',
+          ruleQuote: 'Name a helper for what it returns.',
+          verdict: 'CONFIRMED',
+          unverifiedFact: null,
+          missingChange: false,
+          fix: null,
+        },
+      },
+    ],
+    files: [buildMockChangedFile()],
+    rules: [{ name: 'RULES.md', body: '1. Name a helper for what it returns.' }],
+    riskClasses: [],
+    config: BUILT_IN_DEFAULTS,
+  });
+
+  expect([...result.ruleQuotes]).toStrictEqual([
+    [result.findings[0]?.id ?? '', 'Name a helper for what it returns.'],
+  ]);
 });
 
 test('it drops findings that break the finding rules, each with its reason', () => {

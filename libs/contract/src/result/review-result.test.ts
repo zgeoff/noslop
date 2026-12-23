@@ -4,7 +4,7 @@ import { reviewResultSchema } from './review-result';
 
 test('it accepts a review result with one call and one dropped finding', () => {
   const payload: ReviewResult = {
-    version: 8,
+    version: 9,
     reviewID: 'r_1',
     repo: 'example/app',
     pullRequest: { owner: 'example', repo: 'app', number: 7 },
@@ -55,7 +55,7 @@ test('it accepts a review result with one call and one dropped finding', () => {
 
 test('it rejects a not-reviewed file with a reason it does not know', () => {
   const result = reviewResultSchema.safeParse({
-    version: 8,
+    version: 9,
     reviewID: 'r_1',
     repo: 'example/app',
     pullRequest: null,
@@ -82,7 +82,7 @@ test('it rejects a not-reviewed file with a reason it does not know', () => {
 
 test('it rejects a file not reviewed by a lens it does not know', () => {
   const result = reviewResultSchema.safeParse({
-    version: 8,
+    version: 9,
     reviewID: 'r_1',
     repo: 'example/app',
     pullRequest: null,
@@ -109,7 +109,7 @@ test('it rejects a file not reviewed by a lens it does not know', () => {
 
 test('it rejects a head that is not a full commit', () => {
   const result = reviewResultSchema.safeParse({
-    version: 8,
+    version: 9,
     reviewID: 'r_1',
     repo: 'example/app',
     pullRequest: null,

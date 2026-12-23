@@ -4,8 +4,8 @@ export const BUILT_IN_DEFAULTS: ReviewConfig = {
   rules: null,
   adapter: null,
   vision: null,
-  adapters: { codex: { mergeModel: 'gpt-6-luna' }, claude: { mergeModel: 'haiku' } },
-  mergePass: { enabled: true, effort: 'low' },
+  adapters: {},
+  filterPass: { enabled: true, effort: 'medium' },
   designPass: { enabled: true, effort: 'medium' },
   riskClasses: {
     auth: {

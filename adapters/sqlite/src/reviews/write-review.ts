@@ -103,6 +103,7 @@ export async function writeReview(store: Store, result: ReviewResult): Promise<v
             reason: item.reason,
             rule: item.rule,
             rule_quote: item.ruleQuote,
+            why: item.why ?? null,
           })),
         )
         .execute();

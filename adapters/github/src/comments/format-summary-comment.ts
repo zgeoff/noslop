@@ -1,6 +1,7 @@
 import { basename } from 'node:path';
 import type {
   DispositionKind,
+  DroppedFinding,
   Finding,
   NotReviewedFile,
   ReviewResult,
@@ -10,6 +11,7 @@ import { formatPathCode } from '@noslop/contract';
 import { match } from 'ts-pattern';
 import { formatMarker } from '../markers/format-marker';
 import type { SummaryMarker } from '../markers/summary-marker';
+import { formatInertText } from './format-inert-text';
 
 export interface FixConfirmation {
   id: string;
@@ -97,6 +99,12 @@ export function formatSummaryComment(
     }
   }
 
+  const notWorthFixing = result.dropped.filter((item) => item.reason === 'not-worth-fixing');
+
+  if (notWorthFixing.length > 0) {
+    lines.push('', formatNotWorthFixing(notWorthFixing));
+  }
+
   lines.push('', '<details><summary>Review details</summary>', '', formatDetails(result));
 
   for (const call of result.failedCalls) {
@@ -166,11 +174,12 @@ function formatNotReviewed(files: readonly NotReviewedFile[]): string {
   const count = files.length === 1 ? '1 file' : `${files.length} files`;
   const rest = files.length - NOT_REVIEWED_SHOWN;
 
-  const lines = files.slice(0, NOT_REVIEWED_SHOWN).map((file) => {
-    const path = file.path.length > PATH_SHOWN ? `${file.path.slice(0, PATH_SHOWN)}…` : file.path;
-
-    return `- ${formatPathCode(path)}: not reviewed: ${NOT_REVIEWED_REASONS[file.reason]}`;
-  });
+  const lines = files
+    .slice(0, NOT_REVIEWED_SHOWN)
+    .map(
+      (file) =>
+        `- ${formatPathCode(cutText(file.path, PATH_SHOWN))}: not reviewed: ${NOT_REVIEWED_REASONS[file.reason]}`,
+    );
 
   if (rest > 0) {
     lines.push(`- and ${rest} more`);
@@ -179,12 +188,47 @@ function formatNotReviewed(files: readonly NotReviewedFile[]): string {
   return [`⚠️ ${count} left out of the review:`, ...lines].join('\n');
 }
 
+function cutText(text: string, length: number): string {
+  return text.length > length ? `${text.slice(0, length)}…` : text;
+}
+
 function sortFindings(findings: readonly Finding[]): Finding[] {
   return findings.toSorted(
     (left, right) =>
       SEVERITIES.indexOf(left.severity) - SEVERITIES.indexOf(right.severity) ||
       left.anchor.path.localeCompare(right.anchor.path),
   );
+}
+
+const DROPPED_SHOWN = 20;
+const REASON_SHOWN = 500;
+
+function formatNotWorthFixing(dropped: readonly DroppedFinding[]): string {
+  const count = dropped.length === 1 ? '1 finding' : `${dropped.length} findings`;
+  const rest = dropped.length - DROPPED_SHOWN;
+
+  const lines = dropped.slice(0, DROPPED_SHOWN).map((item) => {
+    const title = formatInertText(cutText(item.title, REASON_SHOWN));
+
+    const place = formatPathCode(
+      `${cutText(item.anchor.path, PATH_SHOWN)}:${item.anchor.startLine}`,
+    );
+
+    const why = formatInertText(cutText(item.why ?? 'no reason recorded', REASON_SHOWN));
+
+    return `- ${title} (${place}): ${why}`;
+  });
+
+  if (rest > 0) {
+    lines.push(`- and ${rest} more`);
+  }
+
+  return [
+    `<details><summary>${count} dropped as not worth fixing</summary>`,
+    '',
+    ...lines,
+    '</details>',
+  ].join('\n');
 }
 
 function formatDetails(result: ReviewResult): string {

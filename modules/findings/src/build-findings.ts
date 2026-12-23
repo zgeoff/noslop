@@ -42,6 +42,9 @@ export interface AssembleInput {
 export interface AssembledFindings {
   findings: Finding[];
   dropped: { raw: RawFinding; reason: DropReason }[];
+
+  // the words of the rule each finding quotes, by the ID of the finding
+  ruleQuotes: ReadonlyMap<string, string>;
 }
 
 export function buildFindings(input: AssembleInput): AssembledFindings {
@@ -52,6 +55,8 @@ export function buildFindings(input: AssembleInput): AssembledFindings {
   const dropped: AssembledFindings['dropped'] = [];
   const kept: Finding[] = [];
 
+  const quotes = new Map<Finding, string>();
+
   for (const raw of input.raw) {
     const result = buildFinding(raw, files, input);
 
@@ -59,12 +64,27 @@ export function buildFindings(input: AssembleInput): AssembledFindings {
       dropped.push({ raw, reason: result });
     } else {
       kept.push(result);
+
+      if (result.rule !== undefined && raw.finding.ruleQuote !== null) {
+        quotes.set(result, raw.finding.ruleQuote);
+      }
     }
   }
 
   const distinct = collectDistinctFindings(kept);
+  const merged = mergeDuplicates(distinct, input.config.thresholds);
+  const findings = buildUniqueIDs(merged);
 
-  return { findings: buildUniqueIDs(mergeDuplicates(distinct, input.config.thresholds)), dropped };
+  const ruleQuotes = new Map(
+    findings.flatMap((finding, index) => {
+      const source = merged[index];
+      const quote = source === undefined ? undefined : quotes.get(source);
+
+      return quote === undefined ? [] : [[finding.id, quote] as const];
+    }),
+  );
+
+  return { findings, dropped, ruleQuotes };
 }
 
 interface HeadFile {
@@ -194,18 +214,6 @@ function collectDistinctFindings(findings: readonly Finding[]): Finding[] {
   });
 }
 
-function buildUniqueIDs(findings: readonly Finding[]): Finding[] {
-  const seen = new Map<string, number>();
-
-  return findings.map((finding) => {
-    const place = (seen.get(finding.id) ?? 0) + 1;
-
-    seen.set(finding.id, place);
-
-    return { ...finding, id: buildPlacedID(finding.id, place) };
-  });
-}
-
 const SEVERITY_RANK = { P1: 0, P2: 1, P3: 2 } as const;
 
 function mergeDuplicates(findings: readonly Finding[], thresholds: Thresholds): Finding[] {
@@ -246,4 +254,16 @@ function isSameDefect(left: Finding, right: Finding, thresholds: Thresholds): bo
   }
 
   return isSameTitle(left.title, right.title, thresholds.mergeMinSharedWords);
+}
+
+function buildUniqueIDs(findings: readonly Finding[]): Finding[] {
+  const seen = new Map<string, number>();
+
+  return findings.map((finding) => {
+    const place = (seen.get(finding.id) ?? 0) + 1;
+
+    seen.set(finding.id, place);
+
+    return { ...finding, id: buildPlacedID(finding.id, place) };
+  });
 }

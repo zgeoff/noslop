@@ -82,5 +82,5 @@ function countMaxCalls(route: Route, options: PlanReviewOptions): number {
     return 0;
   }
 
-  return route.calls.length + (options.config.mergePass.enabled ? 1 : 0);
+  return route.calls.length + (options.config.filterPass.enabled ? 1 : 0);
 }

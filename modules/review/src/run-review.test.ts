@@ -78,6 +78,7 @@ test('it reviews a small change at Light and reports the finding of its one call
   ]);
 
   const stub = buildStubAdapter({
+    filter: [{ verdicts: [] }],
     light: [
       {
         findings: {
@@ -138,7 +139,10 @@ test('it reviews a small change at Light and reports the finding of its one call
   ]).toStrictEqual([
     'light',
     ['correctness', 'naming-shape-and-comments', 'tests'],
-    [['light', 'ok', 1]],
+    [
+      ['light', 'ok', 1],
+      ['filter', 'ok', 1],
+    ],
     [
       [
         'Count the first item in the total',
@@ -153,318 +157,6 @@ test('it reviews a small change at Light and reports the finding of its one call
     '2026-01-02T03:04:05.000Z',
     '2026-01-02T03:04:05.000Z',
   ]);
-});
-
-test('it merges the findings that the merge pass groups into the one with the higher severity', async () => {
-  const ctx = await setupTest();
-
-  const repo = await createFixtureRepo([
-    { message: 'base', files: { 'src/queue.ts': 'export const queue: string[] = [];\n' } },
-    {
-      message: 'head',
-      files: {
-        'src/queue.ts': [
-          'export const queue: string[] = [];',
-          '',
-          'export function flush(write: (items: string[]) => void): void {',
-          '  queue.length = 0;',
-          '  write(queue);',
-          '}',
-          '',
-        ].join('\n'),
-      },
-    },
-  ]);
-
-  const stub = buildStubAdapter({
-    light: [
-      {
-        findings: {
-          correctness: [
-            {
-              title: 'Write the queue before emptying it',
-              body: 'The function empties the queue, then writes the empty list.',
-              anchor: { path: 'src/queue.ts', startLine: 4, endLine: 5 },
-              secondLocation: null,
-              severity: 'P1',
-              criterion: 'data-loss',
-              rule: null,
-              ruleQuote: null,
-              verdict: 'CONFIRMED',
-              unverifiedFact: null,
-              missingChange: false,
-              fix: null,
-            },
-          ],
-          'naming-shape-and-comments': [
-            {
-              title: 'Keep the items flush is meant to write',
-              body: 'The write receives the list after it is cleared.',
-              anchor: { path: 'src/queue.ts', startLine: 4, endLine: 4 },
-              secondLocation: null,
-              severity: 'P2',
-              criterion: 'wrong-behaviour-edge-path',
-              rule: null,
-              ruleQuote: null,
-              verdict: 'CONFIRMED',
-              unverifiedFact: null,
-              missingChange: false,
-              fix: null,
-            },
-          ],
-          tests: [],
-        },
-      },
-    ],
-    merge: [
-      {
-        groups: [
-          [
-            buildFindingID(
-              'naming-shape-and-comments',
-              'src/queue.ts',
-              'wrong-behaviour-edge-path',
-              'Keep the items flush is meant to write',
-            ),
-            buildFindingID(
-              'correctness',
-              'src/queue.ts',
-              'data-loss',
-              'Write the queue before emptying it',
-            ),
-          ],
-        ],
-      },
-    ],
-  });
-
-  await Bun.write(join(ctx.directory, 'temp', '.keep'), '');
-
-  const run = await runReview({
-    runner: ctx.runner,
-    files: ctx.files,
-    clock: ctx.clock,
-    repoDir: repo.path,
-    repo: 'example/queue',
-    base: repo.commits[0] ?? '',
-    head: repo.commits[1] ?? '',
-    config: BUILT_IN_DEFAULTS,
-    mergeModel: 'small-model',
-    configHash: 'hash',
-    rules: null,
-    adapter: stub.adapter,
-    logger: ctx.logger,
-    tempDir: join(ctx.directory, 'temp'),
-    cache: null,
-    title: 'Flush the queue',
-    body: '',
-    linkedIssue: null,
-    pullRequest: null,
-    isPush: false,
-    pastEscapes: [],
-  });
-
-  expect(run.result.findings.map((finding) => [finding.lens, finding.severity])).toStrictEqual([
-    ['correctness', 'P1'],
-  ]);
-
-  expect(
-    run.result.calls.map((call) => [call.id, call.status, call.model, call.effort]),
-  ).toStrictEqual([
-    ['light', 'ok', null, 'low'],
-    ['merge', 'ok', 'small-model', 'low'],
-  ]);
-});
-
-test('it runs no merge pass when the config turns it off', async () => {
-  const ctx = await setupTest();
-
-  const repo = await createFixtureRepo([
-    { message: 'base', files: { 'src/queue.ts': 'export const queue: string[] = [];\n' } },
-    {
-      message: 'head',
-      files: {
-        'src/queue.ts': [
-          'export const queue: string[] = [];',
-          '',
-          'export function flush(write: (items: string[]) => void): void {',
-          '  queue.length = 0;',
-          '  write(queue);',
-          '}',
-          '',
-        ].join('\n'),
-      },
-    },
-  ]);
-
-  const stub = buildStubAdapter({
-    light: [
-      {
-        findings: {
-          correctness: [
-            {
-              title: 'Write the queue before emptying it',
-              body: 'The function empties the queue, then writes the empty list.',
-              anchor: { path: 'src/queue.ts', startLine: 4, endLine: 5 },
-              secondLocation: null,
-              severity: 'P1',
-              criterion: 'data-loss',
-              rule: null,
-              ruleQuote: null,
-              verdict: 'CONFIRMED',
-              unverifiedFact: null,
-              missingChange: false,
-              fix: null,
-            },
-          ],
-          'naming-shape-and-comments': [
-            {
-              title: 'Keep the items flush is meant to write',
-              body: 'The write receives the list after it is cleared.',
-              anchor: { path: 'src/queue.ts', startLine: 4, endLine: 4 },
-              secondLocation: null,
-              severity: 'P2',
-              criterion: 'wrong-behaviour-edge-path',
-              rule: null,
-              ruleQuote: null,
-              verdict: 'CONFIRMED',
-              unverifiedFact: null,
-              missingChange: false,
-              fix: null,
-            },
-          ],
-          tests: [],
-        },
-      },
-    ],
-  });
-
-  await Bun.write(join(ctx.directory, 'temp', '.keep'), '');
-
-  const run = await runReview({
-    runner: ctx.runner,
-    files: ctx.files,
-    clock: ctx.clock,
-    repoDir: repo.path,
-    repo: 'example/queue',
-    base: repo.commits[0] ?? '',
-    head: repo.commits[1] ?? '',
-    config: { ...BUILT_IN_DEFAULTS, mergePass: { enabled: false, effort: 'low' } },
-    configHash: 'hash',
-    rules: null,
-    adapter: stub.adapter,
-    logger: ctx.logger,
-    tempDir: join(ctx.directory, 'temp'),
-    cache: null,
-    title: 'Flush the queue',
-    body: '',
-    linkedIssue: null,
-    pullRequest: null,
-    isPush: false,
-    pastEscapes: [],
-  });
-
-  expect(stub.requests.map((request) => request.callID)).toStrictEqual(['light']);
-  expect(run.result.findings).toHaveLength(2);
-});
-
-test('it keeps every finding and records the merge call as failed when the merge pass fails', async () => {
-  const ctx = await setupTest();
-
-  const repo = await createFixtureRepo([
-    { message: 'base', files: { 'src/queue.ts': 'export const queue: string[] = [];\n' } },
-    {
-      message: 'head',
-      files: {
-        'src/queue.ts': [
-          'export const queue: string[] = [];',
-          '',
-          'export function flush(write: (items: string[]) => void): void {',
-          '  queue.length = 0;',
-          '  write(queue);',
-          '}',
-          '',
-        ].join('\n'),
-      },
-    },
-  ]);
-
-  const stub = buildStubAdapter({
-    light: [
-      {
-        findings: {
-          correctness: [
-            {
-              title: 'Write the queue before emptying it',
-              body: 'The function empties the queue, then writes the empty list.',
-              anchor: { path: 'src/queue.ts', startLine: 4, endLine: 5 },
-              secondLocation: null,
-              severity: 'P1',
-              criterion: 'data-loss',
-              rule: null,
-              ruleQuote: null,
-              verdict: 'CONFIRMED',
-              unverifiedFact: null,
-              missingChange: false,
-              fix: null,
-            },
-          ],
-          'naming-shape-and-comments': [
-            {
-              title: 'Keep the items flush is meant to write',
-              body: 'The write receives the list after it is cleared.',
-              anchor: { path: 'src/queue.ts', startLine: 4, endLine: 4 },
-              secondLocation: null,
-              severity: 'P2',
-              criterion: 'wrong-behaviour-edge-path',
-              rule: null,
-              ruleQuote: null,
-              verdict: 'CONFIRMED',
-              unverifiedFact: null,
-              missingChange: false,
-              fix: null,
-            },
-          ],
-          tests: [],
-        },
-      },
-    ],
-    merge: [{ error: 'codex exited 1 on call merge' }],
-  });
-
-  await Bun.write(join(ctx.directory, 'temp', '.keep'), '');
-
-  const run = await runReview({
-    runner: ctx.runner,
-    files: ctx.files,
-    clock: ctx.clock,
-    repoDir: repo.path,
-    repo: 'example/queue',
-    base: repo.commits[0] ?? '',
-    head: repo.commits[1] ?? '',
-    config: BUILT_IN_DEFAULTS,
-    configHash: 'hash',
-    rules: null,
-    adapter: stub.adapter,
-    logger: ctx.logger,
-    tempDir: join(ctx.directory, 'temp'),
-    cache: null,
-    title: 'Flush the queue',
-    body: '',
-    linkedIssue: null,
-    pullRequest: null,
-    isPush: false,
-    pastEscapes: [],
-  });
-
-  expect(run.result.findings).toHaveLength(2);
-
-  expect(run.result.calls.map((call) => [call.id, call.status])).toStrictEqual([
-    ['light', 'ok'],
-    ['merge', 'failed'],
-  ]);
-
-  expect(run.result.failedCalls).toStrictEqual([]);
 });
 
 test('it keeps the files of the secrets risk class out of the worktree the calls read', async () => {
@@ -825,6 +517,7 @@ test('it keeps the planned order of the calls when they end in another order', a
 
   const stub = buildStubAdapter(
     {
+      filter: [{ verdicts: [] }],
       correctness: [
         {
           findings: {
@@ -878,12 +571,13 @@ test('it keeps the planned order of the calls when they end in another order', a
     pastEscapes: [],
   });
 
-  expect(stub.ended).toStrictEqual(['intent', 'architecture', 'correctness']);
+  expect(stub.ended).toStrictEqual(['intent', 'architecture', 'correctness', 'filter']);
 
   expect(run.result.calls.map((call) => call.id)).toStrictEqual([
     'architecture',
     'correctness',
     'intent',
+    'filter',
   ]);
 
   expect(run.result.findings.map((finding) => [finding.title, finding.callID])).toStrictEqual([
@@ -891,7 +585,7 @@ test('it keeps the planned order of the calls when they end in another order', a
   ]);
 });
 
-test('it keeps a confirmed P1 at Standard and runs no call past the lens calls', async () => {
+test('it keeps a confirmed P1 at Standard and runs no call past the lens calls and the filter pass', async () => {
   const ctx = await setupTest();
 
   const repo = await createFixtureRepo([
@@ -930,6 +624,7 @@ test('it keeps a confirmed P1 at Standard and runs no call past the lens calls',
   } as const;
 
   const stub = buildStubAdapter({
+    filter: [{ verdicts: [] }],
     correctness: [{ findings: { correctness: [p1], 'failure-handling-and-observability': [] } }],
     architecture: [{ findings: { 'naming-shape-and-comments': [] } }],
     intent: [{ findings: { tests: [] } }],
@@ -976,6 +671,7 @@ test('it keeps a confirmed P1 at Standard and runs no call past the lens calls',
       ['architecture', 'standard', 'medium'],
       ['correctness', 'standard', 'medium'],
       ['intent', 'standard', 'medium'],
+      ['filter', 'standard', 'medium'],
     ],
     [['Keep the jobs until the write succeeds', 'P1']],
   ]);
@@ -1160,6 +856,7 @@ test('it keeps a rule finding that quotes a closing tag word for word from the p
   ]);
 
   const stub = buildStubAdapter({
+    filter: [{ verdicts: [] }],
     light: [
       {
         findings: {
@@ -1242,6 +939,7 @@ test('it keeps a rule finding from a skill file whose frontmatter holds its own 
   ]);
 
   const stub = buildStubAdapter({
+    filter: [{ verdicts: [] }],
     light: [
       {
         findings: {
@@ -1438,7 +1136,7 @@ test('it lists a file over the file limit as too large in the review result', as
     head: repo.commits[1] ?? '',
     config: {
       ...BUILT_IN_DEFAULTS,
-      mergePass: { enabled: false, effort: 'low' },
+      filterPass: { enabled: false, effort: 'low' },
       thresholds: { ...BUILT_IN_DEFAULTS.thresholds, maxFileChars: 2000 },
     },
     configHash: 'hash',
@@ -1499,7 +1197,7 @@ test('it lists a file under each lens whose call its function slice pushes over 
     head: repo.commits[1] ?? '',
     config: {
       ...BUILT_IN_DEFAULTS,
-      mergePass: { enabled: false, effort: 'low' },
+      filterPass: { enabled: false, effort: 'low' },
       thresholds: { ...BUILT_IN_DEFAULTS.thresholds, maxFileChars: 2500 },
     },
     configHash: 'hash',
@@ -1744,7 +1442,7 @@ test('it splits a change over the prompt limit into calls that each fit and list
     head: repo.commits[1] ?? '',
     config: {
       ...BUILT_IN_DEFAULTS,
-      mergePass: { enabled: false, effort: 'low' },
+      filterPass: { enabled: false, effort: 'low' },
       data: ['samples/**'],
       thresholds: {
         ...BUILT_IN_DEFAULTS.thresholds,
@@ -1907,6 +1605,7 @@ test('it keeps the lens findings and lists the design call as failed when it fai
   ]);
 
   const stub = buildStubAdapter({
+    filter: [{ verdicts: [] }],
     light: [
       {
         findings: {
@@ -1964,6 +1663,7 @@ test('it keeps the lens findings and lists the design call as failed when it fai
 
   expect(run.result.calls.map((call) => [call.id, call.status, call.attempts])).toStrictEqual([
     ['light', 'ok', 1],
+    ['filter', 'ok', 1],
     ['design', 'failed', 2],
   ]);
 
@@ -2048,132 +1748,6 @@ test('it runs no design pass on a later review of a pull request', async () => {
   });
 
   expect(stub.requests.map((request) => request.callID)).toStrictEqual(['light']);
-});
-
-test('it gives the design pass the findings the merge pass keeps', async () => {
-  const ctx = await setupTest();
-
-  const repo = await createFixtureRepo([
-    { message: 'base', files: { 'src/queue.ts': 'export const queue: string[] = [];\n' } },
-    {
-      message: 'head',
-      files: {
-        'src/queue.ts': [
-          'export const queue: string[] = [];',
-          '',
-          'export function flush(write: (items: string[]) => void): void {',
-          '  queue.length = 0;',
-          '  write(queue);',
-          '}',
-          '',
-        ].join('\n'),
-      },
-    },
-  ]);
-
-  const stub = buildStubAdapter({
-    light: [
-      {
-        findings: {
-          correctness: [
-            {
-              title: 'Write the queue before emptying it',
-              body: 'The function empties the queue, then writes the empty list.',
-              anchor: { path: 'src/queue.ts', startLine: 4, endLine: 5 },
-              secondLocation: null,
-              severity: 'P1',
-              criterion: 'data-loss',
-              rule: null,
-              ruleQuote: null,
-              verdict: 'CONFIRMED',
-              unverifiedFact: null,
-              missingChange: false,
-              fix: null,
-            },
-          ],
-          'naming-shape-and-comments': [
-            {
-              title: 'Keep the items flush is meant to write',
-              body: 'The write receives the list after it is cleared.',
-              anchor: { path: 'src/queue.ts', startLine: 4, endLine: 4 },
-              secondLocation: null,
-              severity: 'P2',
-              criterion: 'wrong-behaviour-edge-path',
-              rule: null,
-              ruleQuote: null,
-              verdict: 'CONFIRMED',
-              unverifiedFact: null,
-              missingChange: false,
-              fix: null,
-            },
-          ],
-          tests: [],
-        },
-      },
-    ],
-    merge: [
-      {
-        groups: [
-          [
-            buildFindingID(
-              'naming-shape-and-comments',
-              'src/queue.ts',
-              'wrong-behaviour-edge-path',
-              'Keep the items flush is meant to write',
-            ),
-            buildFindingID(
-              'correctness',
-              'src/queue.ts',
-              'data-loss',
-              'Write the queue before emptying it',
-            ),
-          ],
-        ],
-      },
-    ],
-    design: [{ findings: { design: [] } }],
-  });
-
-  await Bun.write(join(ctx.directory, 'temp', '.keep'), '');
-
-  await runReview({
-    runner: ctx.runner,
-    files: ctx.files,
-    clock: ctx.clock,
-    repoDir: repo.path,
-    repo: 'example/queue',
-    base: repo.commits[0] ?? '',
-    head: repo.commits[1] ?? '',
-    isFirstPullRequestReview: true,
-    config: BUILT_IN_DEFAULTS,
-    configHash: 'hash',
-    rules: null,
-    adapter: stub.adapter,
-    logger: ctx.logger,
-    tempDir: join(ctx.directory, 'temp'),
-    cache: null,
-    title: 'Flush the queue',
-    body: '',
-    linkedIssue: null,
-    pullRequest: null,
-    isPush: false,
-    pastEscapes: [],
-  });
-
-  const design = stub.requests.find((request) => request.callID === 'design');
-
-  if (design === undefined) {
-    throw new Error('the review made no design call');
-  }
-
-  expect(stub.requests.map((request) => request.callID)).toStrictEqual([
-    'light',
-    'merge',
-    'design',
-  ]);
-
-  expect(design.prompt).toInclude('"title": "Write the queue before emptying it"');
-  expect(design.prompt).not.toInclude('Keep the items flush is meant to write');
 });
 
 test('it gives the design call every file of a pull request whose hunks pass the call limit, in a file it reads', async () => {
@@ -2486,6 +2060,7 @@ test('it makes no fix call for a fixed answer whose finding the review reports a
   ]);
 
   const stub = buildStubAdapter({
+    filter: [{ verdicts: [] }],
     light: [
       {
         findings: {
@@ -2562,7 +2137,7 @@ test('it makes no fix call for a fixed answer whose finding the review reports a
   });
 
   expect(run.result.findings.map((finding) => finding.id)).toStrictEqual([findingID]);
-  expect(stub.requests.map((request) => request.callID)).toStrictEqual(['light']);
+  expect(stub.requests.map((request) => request.callID)).toStrictEqual(['light', 'filter']);
   expect(run.result.fixChecks).toStrictEqual([]);
 });
 
@@ -3025,12 +2600,13 @@ test('it judges a reason in a review that reports the finding again', async () =
 
   const first = await runReview({
     ...options,
-    adapter: buildStubAdapter({ light: [report] }).adapter,
+    adapter: buildStubAdapter({ filter: [{ verdicts: [] }], light: [report] }).adapter,
   });
 
   const id = first.result.findings[0]?.id ?? '';
 
   const stub = buildStubAdapter({
+    filter: [{ verdicts: [] }],
     light: [report],
     [`fix-${id}`]: [{ holds: true, reason: 'The separator is set by a checked config.' }],
   });

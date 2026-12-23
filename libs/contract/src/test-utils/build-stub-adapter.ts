@@ -4,7 +4,14 @@ import type { CallOutput, CallRequest, ReviewAdapter } from '../index';
 
 export type StubCallAnswer =
   | CallOutput
-  | { groups: string[][] }
+  | {
+      verdicts: {
+        id: string;
+        verdict: 'keep' | 'duplicate' | 'drop';
+        of: string | null;
+        why: string;
+      }[];
+    }
   | { fixed: boolean; reason: string }
   | { holds: boolean; reason: string }
   | (CallOutput & { sound: boolean; reason: string })

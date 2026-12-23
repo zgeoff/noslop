@@ -208,6 +208,33 @@ test('it names the first 20 files the review did not read and counts the rest', 
   expect(body.length).toBeLessThan(10_000);
 });
 
+test('it names the first 20 findings dropped as not worth fixing, cuts a long reason and counts the rest', () => {
+  const result = buildMockReviewResult({
+    dropped: Array.from({ length: 300 }, (_, index) => ({
+      lens: 'tests' as const,
+      callID: 'light',
+      title: `Test setting ${index}`,
+      anchor: { path: 'src/a.ts', startLine: 1, endLine: 1 },
+      criterion: 'taste-rule' as const,
+      reason: 'not-worth-fixing' as const,
+      rule: null,
+      ruleQuote: null,
+      why: 'w'.repeat(900),
+    })),
+  });
+
+  const body = formatSummaryComment(
+    result,
+    { head: 'b'.repeat(40), reported: [], failedCalls: 0, confirmed: [] },
+    { confirmations: [], posted: 0 },
+    new Map(),
+  );
+
+  expect(body).toInclude('<summary>300 findings dropped as not worth fixing</summary>');
+  expect(body.match(/^- Test setting \d+ \(`src\/a\.ts:1`\): w{500}…$/gmu)).toHaveLength(20);
+  expect(body).toInclude('\n- and 280 more\n</details>');
+});
+
 test('it names each file the review did not read beneath the headline', () => {
   const result = buildMockReviewResult({
     notReviewed: [

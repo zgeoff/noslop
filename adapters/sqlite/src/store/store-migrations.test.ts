@@ -7,6 +7,7 @@ import { buildMockFinding } from '@noslop/contract/test-utils/build-mock-finding
 import { buildMockReviewResult } from '@noslop/contract/test-utils/build-mock-review-result';
 import { readRunFolderPrefix } from '@zgeoff/testing/fs';
 import { writeReview } from '../reviews/write-review';
+import { buildMockDroppedFinding } from '../test-utils/build-mock-dropped-finding';
 import { loadStore } from './load-store';
 
 async function setupTest() {
@@ -130,6 +131,7 @@ test('it gives a disposition the store held before no pull request', async () =>
   const database = new Database(ctx.path, { strict: true });
 
   database.run(`DELETE FROM kysely_migration WHERE name >= '0007'`);
+  database.run('ALTER TABLE dropped_findings DROP COLUMN why');
   database.run('ALTER TABLE findings DROP COLUMN comment_url');
   database.run('ALTER TABLE findings DROP COLUMN anchor_commit');
   database.run('DROP TABLE dispositions');
@@ -175,6 +177,7 @@ test('it opens a store written before findings kept a comment link and gives its
   const database = new Database(ctx.path, { strict: true });
 
   database.run(`DELETE FROM kysely_migration WHERE name >= '0008'`);
+  database.run('ALTER TABLE dropped_findings DROP COLUMN why');
   database.run('ALTER TABLE findings DROP COLUMN comment_url');
   database.run('ALTER TABLE findings DROP COLUMN anchor_commit');
   database.close();
@@ -206,6 +209,7 @@ test('it opens a store written before findings kept an anchor commit and gives i
   const database = new Database(ctx.path, { strict: true });
 
   database.run(`DELETE FROM kysely_migration WHERE name >= '0009'`);
+  database.run('ALTER TABLE dropped_findings DROP COLUMN why');
   database.run('ALTER TABLE findings DROP COLUMN anchor_commit');
   database.close();
 
@@ -216,6 +220,32 @@ test('it opens a store written before findings kept an anchor commit and gives i
   const rows = await store.selectFrom('findings').select(['finding_id', 'anchor_commit']).execute();
 
   expect(rows).toStrictEqual([{ finding_id: '1111111111111111', anchor_commit: null }]);
+});
+
+test('it opens a store written before dropped findings kept a reason and gives its rows none', async () => {
+  const ctx = await setupTest();
+  const first = await loadStore(ctx.path);
+
+  await writeReview(
+    first,
+    buildMockReviewResult({ reviewID: 'review-1', dropped: [buildMockDroppedFinding()] }),
+  );
+
+  await first.destroy();
+
+  const database = new Database(ctx.path, { strict: true });
+
+  database.run(`DELETE FROM kysely_migration WHERE name >= '0010'`);
+  database.run('ALTER TABLE dropped_findings DROP COLUMN why');
+  database.close();
+
+  const store = await loadStore(ctx.path);
+
+  onTestFinished(() => store.destroy());
+
+  const rows = await store.selectFrom('dropped_findings').select(['title', 'why']).execute();
+
+  expect(rows).toStrictEqual([{ title: 'Start the name with a verb', why: null }]);
 });
 
 test('it keeps one row of a disposition with no pull request written twice', async () => {

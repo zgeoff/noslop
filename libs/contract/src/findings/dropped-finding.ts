@@ -9,6 +9,7 @@ export const dropReasonSchema = z.enum([
   'plausible-without-fact',
   'invalid',
   'answered-not-a-defect',
+  'not-worth-fixing',
 ]);
 
 export type DropReason = z.infer<typeof dropReasonSchema>;
@@ -27,6 +28,8 @@ export const droppedFindingSchema = z.strictObject({
     .string()
     .regex(/^[0-9a-f]{16}$/u)
     .optional(),
+
+  why: z.string().min(1).optional(),
 });
 
 export type DroppedFinding = z.infer<typeof droppedFindingSchema>;

@@ -546,7 +546,7 @@ test('it counts each escape at the depth of the latest review of its change, in 
   ]);
 });
 
-test('it lists each dropped finding with its rule and quote, newest review first, in the dropped-findings query', async () => {
+test('it lists each dropped finding with its rule, quote and reason, newest review first, in the dropped-findings query', async () => {
   const ctx = await setupTest();
 
   await writeReview(
@@ -575,7 +575,12 @@ test('it lists each dropped finding with its rule and quote, newest review first
       reviewID: 'review-new',
       pullRequest: { owner: 'example', repo: 'app', number: 7 },
       endedAt: '2026-10-17T12:01:00.000Z',
-      dropped: [buildMockDroppedFinding()],
+      dropped: [
+        buildMockDroppedFinding({
+          reason: 'not-worth-fixing',
+          why: 'The name lives in one line and reads well.',
+        }),
+      ],
     }),
   );
 
@@ -587,7 +592,8 @@ test('it lists each dropped finding with its rule and quote, newest review first
       pullRequest: 7,
       head: 'b'.repeat(40),
       lens: 'naming-shape-and-comments',
-      reason: 'unknown-rule',
+      reason: 'not-worth-fixing',
+      why: 'The name lives in one line and reads well.',
       title: 'Start the name with a verb',
       path: 'src/a.ts',
       startLine: 1,
@@ -600,6 +606,7 @@ test('it lists each dropped finding with its rule and quote, newest review first
       head: 'c'.repeat(40),
       lens: 'correctness',
       reason: 'anchor-outside-diff',
+      why: null,
       title: 'Guard the empty list',
       path: 'src/b.ts',
       startLine: 9,

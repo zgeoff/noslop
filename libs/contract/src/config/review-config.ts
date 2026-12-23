@@ -133,13 +133,6 @@ export const adapterOptionsSchema = z.strictObject({
     .min(1)
     .optional()
     .describe('The model every call runs on, unless a lens names one'),
-  mergeModel: z
-    .string()
-    .min(1)
-    .optional()
-    .describe(
-      'The model of the merge pass, a cheap one, since the pass only groups findings it reads',
-    ),
 });
 
 export type AdapterOptions = z.infer<typeof adapterOptionsSchema>;
@@ -212,23 +205,25 @@ export const reviewConfigSchema = z.strictObject({
   vision: visionSchema
     .nullable()
     .describe(
-      'Where the repo states its vision, read from the base branch; the lens calls and the re-check calls get the section as context, never as a rule',
+      'Where the repo states its vision, read from the base branch; the lens, filter, design and re-check calls get the section as context, never as a rule',
     ),
   adapter: z.string().min(1).nullable().describe('The model adapter: codex or claude'),
   adapters: z.record(z.string(), adapterOptionsSchema).describe('Options for each adapter, by id'),
-  mergePass: z
+  filterPass: z
     .strictObject({
-      enabled: z.boolean().describe('Whether the merge pass runs'),
-      effort: effortSchema.describe('The model effort of the merge pass'),
+      enabled: z.boolean().describe('Whether the filter pass runs'),
+      effort: effortSchema.describe('The model effort of the filter pass'),
     })
-    .describe('The one call after Assemble that groups the findings which report one defect'),
+    .describe(
+      'The one call after the lens calls that weighs each model finding, drops the ones not worth fixing and merges the ones that report one defect',
+    ),
   designPass: z
     .strictObject({
       enabled: z.boolean().describe('Whether the design pass runs'),
       effort: effortSchema.describe('The model effort of the design pass'),
     })
     .describe(
-      'The one call after the merge pass, on the first review of a pull request, that asks whether a better approach meets the task',
+      'The one call after the filter pass, on the first review of a pull request, that asks whether a better approach meets the task',
     ),
   riskClasses: z
     .record(z.string(), riskClassSchema)
