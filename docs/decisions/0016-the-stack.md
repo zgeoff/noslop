@@ -49,4 +49,5 @@ Follow [a Git change through review](../architecture/overview.md).
 ## Changes
 
 - 2026-12-23: Test GitHub calls against the fake GitHub of `@zgeoff/testing/github`, in place of
-  `@msw/data`, and drop `@octokit/types`, which only the old fake used.
+  `@msw/data`, so one shared fake follows GitHub's behaviour for every repo. Drop `@octokit/types`,
+  which only the old fake used.
