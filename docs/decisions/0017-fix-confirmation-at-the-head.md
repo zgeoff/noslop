@@ -22,9 +22,9 @@ A fix check judges the defect the finding states, so another change than the one
 suggests can close it. A fix whose added lines bring a defect of their own stays open.
 
 A model also judges a `not-a-defect` or `accepted-risk` reason from an author who isn't a repository
-admin, against whom the failure reaches, whether they would notice and whether it can be undone for
-an accepted risk. An accepted reason lasts until the author gives another one. A later report of the
-finding leaves it in place, because no lens reads replies.
+admin. For an accepted risk, it judges whom the failure reaches, whether they would notice and
+whether it can be undone. An accepted reason lasts until the author gives another one. A later
+report of the finding leaves it in place, because no lens reads replies.
 
 If required code or diff exceeds the file limit, noslop leaves the fix unjudged and the finding
 open. noslop reports the reason in `noslop findings --json`. The relay can seek an owner override to

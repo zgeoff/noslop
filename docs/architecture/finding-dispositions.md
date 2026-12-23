@@ -2,10 +2,10 @@
 
 noslop keeps a posted finding open until the latest disposition meets the rules for its type. noslop
 checks `fixed` replies at the pull request head, even when they cite a commit. If noslop reports the
-finding again after confirming a fix, it reopens the finding. A `not-a-defect` or `accepted-risk`
-reply from an author who isn't a repository admin stays open until a re-check accepts its reason.
-The `noslop` check fails on any open finding, including a P3. Each repository sets its own merge and
-review freshness requirements.
+finding again after confirming a fix, it reopens the finding. When an author who isn't a repository
+admin replies `not-a-defect` or `accepted-risk`, the finding stays open until a re-check accepts the
+reason. The `noslop` check fails on any open finding, including a P3. Each repository sets its own
+merge and review freshness requirements.
 
 ```mermaid
 stateDiagram-v2
