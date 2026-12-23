@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { createGitHubConnection } from '@noslop/github';
-import { githubCollections } from '@noslop/github/test-utils/github-collections';
+import { github } from '@noslop/github/test-utils/github-network';
 import { loadCommitConfig } from './load-commit-config';
 
 function setupTest() {
@@ -18,20 +18,15 @@ test('it names a file read through a link that leaves the repo when another rule
   const ctx = setupTest();
   const commit = 'a'.repeat(40);
 
-  await githubCollections.files.create({
-    owner: 'example',
-    repo: 'app',
-    ref: commit,
-    path: 'review.json',
-    content: '{ "rules": ["missing.md", "skills/style.md"] }\n',
-  });
+  github.repos.seed({ fullName: 'example/app' });
 
-  await githubCollections.files.create({
-    owner: 'example',
-    repo: 'app',
-    ref: commit,
-    path: 'skills',
-    target: '../outside',
+  github.commits.seed({
+    repo: 'example/app',
+    sha: commit,
+    files: {
+      'review.json': '{ "rules": ["missing.md", "skills/style.md"] }\n',
+      skills: { symlink: '../outside' },
+    },
   });
 
   await expect(ctx.load(commit)).rejects.toThrowWithMessage(
@@ -44,28 +39,23 @@ test("it names a parent config's rules file read through a link that leaves the 
   const ctx = setupTest();
   const commit = 'a'.repeat(40);
 
-  await githubCollections.files.create({
-    owner: 'example',
-    repo: 'app',
-    ref: commit,
-    path: 'review.json',
-    content: '{ "extends": "github:example/noslop-config/review.json@v2" }\n',
+  github.repos.seed({ fullName: 'example/app' });
+
+  github.commits.seed({
+    repo: 'example/app',
+    sha: commit,
+    files: { 'review.json': '{ "extends": "github:example/noslop-config/review.json@v2" }\n' },
   });
 
-  await githubCollections.files.create({
-    owner: 'example',
-    repo: 'noslop-config',
-    ref: 'v2',
-    path: 'review.json',
-    content: '{ "rules": ["skills/style.md"] }\n',
-  });
+  github.repos.seed({ fullName: 'example/noslop-config' });
 
-  await githubCollections.files.create({
-    owner: 'example',
-    repo: 'noslop-config',
-    ref: 'v2',
-    path: 'skills',
-    target: '/opt/skills',
+  github.branches.seed({
+    repo: 'example/noslop-config',
+    name: 'v2',
+    files: {
+      'review.json': '{ "rules": ["skills/style.md"] }\n',
+      skills: { symlink: '/opt/skills' },
+    },
   });
 
   await expect(ctx.load(commit)).rejects.toThrowWithMessage(

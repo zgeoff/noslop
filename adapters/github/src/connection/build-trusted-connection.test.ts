@@ -1,8 +1,15 @@
 import { expect, test } from 'bun:test';
-import { buildStubAppKey } from '../test-utils/build-stub-app-key';
-import { STUB_APP_LOGIN } from '../test-utils/github-handlers';
+import { STUB_APP_LOGIN, seedStubApp } from '../test-utils/seed-stub-app';
 import { buildTrustedConnection } from './build-trusted-connection';
 import { createGitHubConnection } from './create-github-connection';
+
+function setupTest() {
+  const privateKey = seedStubApp().privateKey;
+
+  return {
+    loadConnection: () => createGitHubConnection({ appID: 1, privateKey, installationID: 7 }),
+  };
+}
 
 test('it trusts the comments of the App the slug names on a token connection', async () => {
   const connection = await createGitHubConnection(null, 'ghp_reader');
@@ -29,11 +36,9 @@ test('it trusts no comment on a token connection when the config names no App', 
 });
 
 test("it keeps the App's own login when the slug names the App of the keys", async () => {
-  const connection = await createGitHubConnection({
-    appID: 1,
-    privateKey: buildStubAppKey(),
-    installationID: 7,
-  });
+  const ctx = setupTest();
+
+  const connection = await ctx.loadConnection();
 
   const trusted = buildTrustedConnection(connection, STUB_APP_LOGIN.replace('[bot]', ''));
 
@@ -41,11 +46,9 @@ test("it keeps the App's own login when the slug names the App of the keys", asy
 });
 
 test('it refuses a slug that names another App than the App of the keys', async () => {
-  const connection = await createGitHubConnection({
-    appID: 1,
-    privateKey: buildStubAppKey(),
-    installationID: 7,
-  });
+  const ctx = setupTest();
+
+  const connection = await ctx.loadConnection();
 
   expect(() => buildTrustedConnection(connection, 'example-reviewer')).toThrowWithMessage(
     Error,

@@ -4,8 +4,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildMockFinding } from '@noslop/contract/test-utils/build-mock-finding';
 import { buildMockReviewResult } from '@noslop/contract/test-utils/build-mock-review-result';
-import { buildStubAppKey } from '@noslop/github/test-utils/build-stub-app-key';
-import { githubCollections } from '@noslop/github/test-utils/github-collections';
+import { github } from '@noslop/github/test-utils/github-network';
+import { seedStubApp } from '@noslop/github/test-utils/seed-stub-app';
+import { seedStubPull } from '@noslop/github/test-utils/seed-stub-pull';
 import { createCLIContext } from '../context/create-cli-context';
 import { runPostCommand } from './run-post-command';
 
@@ -19,7 +20,7 @@ async function setupTest() {
   const cli = {
     ...createCLIContext({
       NOSLOP_GITHUB_APP_ID: '1',
-      NOSLOP_GITHUB_APP_PRIVATE_KEY: buildStubAppKey(),
+      NOSLOP_GITHUB_APP_PRIVATE_KEY: seedStubApp().privateKey,
       NOSLOP_GITHUB_APP_INSTALLATION_ID: '7',
     }),
     writeStdout: (text: string) => {
@@ -42,19 +43,9 @@ async function setupTest() {
 test('it exits 0 and says it skipped a review whose findings are already on the pull request', async () => {
   const ctx = await setupTest();
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedStubPull({
     number: 9,
-    headSha: 'b'.repeat(40),
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/a.ts',
-    lines: [1],
+    commits: [{ sha: 'b'.repeat(40), files: { 'src/a.ts': 'export const a = 1;\n' } }],
   });
 
   const lens = buildMockReviewResult({
@@ -92,19 +83,9 @@ test('it exits 0 and says it skipped a review whose findings are already on the 
 test('it never says it posted a skipped review whose findings are not on the pull request', async () => {
   const ctx = await setupTest();
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedStubPull({
     number: 9,
-    headSha: 'b'.repeat(40),
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/a.ts',
-    lines: [1],
+    commits: [{ sha: 'b'.repeat(40), files: { 'src/a.ts': 'export const a = 1;\n' } }],
   });
 
   const earlier = buildMockReviewResult({
@@ -135,13 +116,7 @@ test('it never says it posted a skipped review whose findings are not on the pul
 test('it exits 0 and says a newer review replaced one of an older push whose findings are not on the pull request', async () => {
   const ctx = await setupTest();
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    baseSha: 'a'.repeat(40),
-    headSha: 'c'.repeat(40),
-  });
+  seedStubPull({ number: 9, commits: [{ sha: 'b'.repeat(40) }, { sha: 'c'.repeat(40) }] });
 
   await ctx.post(
     buildMockReviewResult({
@@ -180,20 +155,12 @@ test('it exits 0 and says a newer review replaced one of an older push whose fin
 test('it posts the findings of a review whose push is the head again after a review of a newer push', async () => {
   const ctx = await setupTest();
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedStubPull({
     number: 9,
-    baseSha: 'a'.repeat(40),
-    headSha: 'c'.repeat(40),
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/a.ts',
-    lines: [1],
+    commits: [
+      { sha: 'b'.repeat(40), files: { 'src/a.ts': 'export const a = 1;\n' } },
+      { sha: 'c'.repeat(40) },
+    ],
   });
 
   await ctx.post(
@@ -206,11 +173,7 @@ test('it posts the findings of a review whose push is the head again after a rev
     }),
   );
 
-  await githubCollections.pullRequests.update((query) => query.where({ number: 9 }), {
-    data(pullRequest) {
-      pullRequest.headSha = 'b'.repeat(40);
-    },
-  });
+  github.branches.update({ repo: 'example/app', name: 'change-9' }, { sha: 'b'.repeat(40) });
 
   const code = await ctx.post(
     buildMockReviewResult({
@@ -227,12 +190,12 @@ test('it posts the findings of a review whose push is the head again after a rev
     last: 'noslop post: posted the review of bbbbbbbbbbbb to example/app#9\n',
   });
 
-  expect(
-    githubCollections.reviewComments.all().map((comment) => [comment.path, comment.line]),
-  ).toStrictEqual([['src/a.ts', 1]]);
+  expect(github.reviewComments.list().map((comment) => [comment.path, comment.line])).toStrictEqual(
+    [['src/a.ts', 1]],
+  );
 
-  expect(githubCollections.checkRuns.all().at(-1)).toMatchObject({
-    headSha: 'b'.repeat(40),
+  expect(github.checkRuns.list().at(-1)).toMatchObject({
+    sha: 'b'.repeat(40),
     conclusion: 'failure',
   });
 });

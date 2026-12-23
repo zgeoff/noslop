@@ -2,19 +2,20 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { githubCollections } from '@noslop/github/test-utils/github-collections';
-import { GITHUB_API_URL } from '@noslop/github/test-utils/github-handlers';
-import { githubNetwork } from '@noslop/github/test-utils/github-network';
+import { GITHUB_API_URL, github, githubNetwork } from '@noslop/github/test-utils/github-network';
 import { createFixtureRepo } from '@noslop/runner/test-utils/create-fixture-repo';
 import { readRunFolderPrefix } from '@zgeoff/testing/fs';
 import { HttpResponse, http } from 'msw';
 import { createCLIContext } from '../context/create-cli-context';
+import { seedFixturePull } from '../test-utils/seed-fixture-pull';
 import { readTrustedPullRequest } from './read-trusted-pull-request';
 
 async function setupTest() {
   const directory = await mkdtemp(join(tmpdir(), `${readRunFolderPrefix('')}noslop-trusted-`));
 
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
+
+  github.tokens.seed({ token: 'ghp_reader', user: 'reader' });
 
   return { directory, cli: createCLIContext({ GH_TOKEN: 'ghp_reader' }) };
 }
@@ -35,19 +36,11 @@ test('it loads the config from the tip of the base branch when the base commit o
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[1] ?? '',
-  });
-
-  await githubCollections.branches.create({
-    owner: 'example',
-    repo: 'app',
-    name: 'main',
-    sha: repo.commits[2] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    baseTip: repo.commits[2] ?? '',
+    headSHA: repo.commits[1] ?? '',
   });
 
   const trusted = await readTrustedPullRequest(ctx.cli, repo.path, {
@@ -74,18 +67,14 @@ test('it reads the config again from the new base branch when the pull request i
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
-    baseRef: 'main',
-    baseSha: repo.commits[1] ?? '',
-    headSha: repo.commits[2] ?? '',
+    baseSHA: repo.commits[1] ?? '',
+    headSHA: repo.commits[2] ?? '',
   });
 
-  await githubCollections.branches.create({
-    owner: 'example',
-    repo: 'app',
+  github.branches.seed({
+    repo: 'example/app',
     name: 'release',
     sha: repo.commits[0] ?? '',
   });
@@ -127,17 +116,14 @@ test('it gives up when the pull request is retargeted between the reads each tim
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[1] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[1] ?? '',
   });
 
-  await githubCollections.branches.create({
-    owner: 'example',
-    repo: 'app',
+  github.branches.seed({
+    repo: 'example/app',
     name: 'release',
     sha: repo.commits[0] ?? '',
   });

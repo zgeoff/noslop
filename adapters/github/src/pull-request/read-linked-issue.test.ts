@@ -1,11 +1,13 @@
 import { expect, test } from 'bun:test';
 import { createGitHubConnection } from '../connection/create-github-connection';
-import { buildStubAppKey } from '../test-utils/build-stub-app-key';
-import { githubCollections } from '../test-utils/github-collections';
+import { github } from '../test-utils/github-network';
+import { seedStubApp } from '../test-utils/seed-stub-app';
 import { readLinkedIssue } from './read-linked-issue';
 
 function setupTest() {
-  const privateKey = buildStubAppKey();
+  const privateKey = seedStubApp().privateKey;
+
+  github.repos.seed({ fullName: 'example/app' });
 
   return {
     loadConnection: () => createGitHubConnection({ appID: 1, privateKey, installationID: 7 }),
@@ -15,9 +17,8 @@ function setupTest() {
 test('it reads the issue that the body closes, as its number, title and body', async () => {
   const ctx = setupTest();
 
-  await githubCollections.issues.create({
-    owner: 'example',
-    repo: 'app',
+  github.issues.seed({
+    repo: 'example/app',
     number: 12,
     title: 'Restock fails on a new SKU',
     body: 'A delivery for a SKU with no row throws.',

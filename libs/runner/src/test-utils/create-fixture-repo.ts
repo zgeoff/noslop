@@ -4,12 +4,19 @@ import { createTempDir } from '@zgeoff/testing/fs';
 import type { TestCommit, TestRepo } from '@zgeoff/testing/git';
 import { createGitRepo, readGitEnv } from '@zgeoff/testing/git';
 
+export interface FixtureRepo extends TestRepo {
+  // What the repo was built from, in the order of its commits.
+  readonly history: readonly TestCommit[];
+}
+
 // A git repo in a temp folder that the kit removes after the test. Git runs with the kit's own
 // config and a home folder of its own, so no hook or user setting reaches it.
-export function createFixtureRepo(commits: readonly TestCommit[]): Promise<TestRepo> {
+export async function createFixtureRepo(commits: readonly TestCommit[]): Promise<FixtureRepo> {
   const home = createTempDir('git-home');
 
-  return createGitRepo(readGitEnv(home.path), commits);
+  const repo = await createGitRepo(readGitEnv(home.path), commits);
+
+  return { ...repo, history: commits };
 }
 
 // The same repo at a path the test picks, for a test whose files reach the repo's neighbours, such as
@@ -17,7 +24,7 @@ export function createFixtureRepo(commits: readonly TestCommit[]): Promise<TestR
 export async function createFixtureRepoAt(
   path: string,
   commits: readonly TestCommit[],
-): Promise<TestRepo> {
+): Promise<FixtureRepo> {
   const repo = await createFixtureRepo(commits);
 
   await mkdir(dirname(path), { recursive: true });

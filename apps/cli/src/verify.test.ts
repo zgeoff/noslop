@@ -1,45 +1,38 @@
-import { expect, mock, onTestFinished, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadConfig } from '@noslop/config';
 import { buildMockReviewResult } from '@noslop/contract/test-utils/build-mock-review-result';
 import { createFileSystem } from '@noslop/filesystem';
-import { buildStubAppKey } from '@noslop/github/test-utils/build-stub-app-key';
-import { githubCollections } from '@noslop/github/test-utils/github-collections';
-import { watchGitHubRequests } from '@noslop/github/test-utils/watch-github-requests';
+import { github } from '@noslop/github/test-utils/github-network';
+import { seedStubApp } from '@noslop/github/test-utils/seed-stub-app';
+import { seedStubPull } from '@noslop/github/test-utils/seed-stub-pull';
 import { readRunFolderPrefix } from '@zgeoff/testing/fs';
 import { verify } from './verify';
 
+async function setupTest() {
+  const directory = await mkdtemp(join(tmpdir(), `${readRunFolderPrefix('')}noslop-verify-`));
+
+  onTestFinished(() => rm(directory, { recursive: true, force: true }));
+
+  return {
+    directory,
+    env: {
+      NOSLOP_GITHUB_APP_ID: '1',
+      NOSLOP_GITHUB_APP_PRIVATE_KEY: seedStubApp().privateKey,
+      NOSLOP_GITHUB_APP_INSTALLATION_ID: '7',
+    },
+  };
+}
+
 test('it reads the pull request as the App whose keys the environment holds', async () => {
-  const seen = mock<(request: string) => void>();
+  const ctx = await setupTest();
 
-  watchGitHubRequests((request) => {
-    seen(
-      `${request.method} ${new URL(request.url).pathname} ${request.headers.get('authorization')}`,
-    );
-  });
-
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedStubPull({
     number: 9,
-    headSha: 'c'.repeat(40),
-  });
-
-  await githubCollections.branches.create({
-    owner: 'example',
-    repo: 'app',
-    name: 'main',
-    sha: 'a'.repeat(40),
-  });
-
-  await githubCollections.files.create({
-    owner: 'example',
-    repo: 'app',
-    ref: 'a'.repeat(40),
-    path: 'review.json',
-    content: '{}\n',
+    baseFiles: { 'review.json': '{}\n' },
+    commits: [{ sha: 'b'.repeat(40) }, { sha: 'c'.repeat(40) }],
   });
 
   const result = buildMockReviewResult({
@@ -47,52 +40,31 @@ test('it reads the pull request as the App whose keys the environment holds', as
     head: 'b'.repeat(40),
   });
 
-  const env = {
-    NOSLOP_GITHUB_APP_ID: '1',
-    NOSLOP_GITHUB_APP_PRIVATE_KEY: buildStubAppKey(),
-    NOSLOP_GITHUB_APP_INSTALLATION_ID: '7',
-  };
-
-  await expect(verify(result, { env })).rejects.toThrowWithMessage(
+  await expect(verify(result, { env: ctx.env })).rejects.toThrowWithMessage(
     Error,
     /^the result does not verify: it reviews bbbbbbbbbbbb, but the head of the pull request is cccccccccccc; /u,
   );
 
-  expect(seen).toHaveBeenCalledWith('GET /repos/example/app/pulls/9 token ghs_stand_in');
+  const seen = github.requests.map(
+    (request) => `${request.method} ${request.path} ${request.headers['authorization']}`,
+  );
+
+  expect(seen).toContain('GET /repos/example/app/pulls/9 token ghs_stand_in');
 });
 
 test('it verifies a result when the base config names the App of the keys', async () => {
-  const directory = await mkdtemp(join(tmpdir(), `${readRunFolderPrefix('')}noslop-verify-`));
+  const ctx = await setupTest();
 
-  onTestFinished(() => rm(directory, { recursive: true, force: true }));
-
-  await Bun.write(join(directory, 'review.json'), '{ "github": { "app": "noslop-review" } }\n');
+  await Bun.write(join(ctx.directory, 'review.json'), '{ "github": { "app": "noslop-review" } }\n');
 
   const loaded = await loadConfig({
-    repoDir: directory,
+    repoDir: ctx.directory,
     readLocalFile: createFileSystem().readText,
   });
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedStubPull({
     number: 9,
-    headSha: 'b'.repeat(40),
-  });
-
-  await githubCollections.branches.create({
-    owner: 'example',
-    repo: 'app',
-    name: 'main',
-    sha: 'a'.repeat(40),
-  });
-
-  await githubCollections.files.create({
-    owner: 'example',
-    repo: 'app',
-    ref: 'a'.repeat(40),
-    path: 'review.json',
-    content: '{ "github": { "app": "noslop-review" } }\n',
+    baseFiles: { 'review.json': '{ "github": { "app": "noslop-review" } }\n' },
   });
 
   const result = buildMockReviewResult({
@@ -101,38 +73,17 @@ test('it verifies a result when the base config names the App of the keys', asyn
     configHash: loaded.hash,
   });
 
-  const env = {
-    NOSLOP_GITHUB_APP_ID: '1',
-    NOSLOP_GITHUB_APP_PRIVATE_KEY: buildStubAppKey(),
-    NOSLOP_GITHUB_APP_INSTALLATION_ID: '7',
-  };
-
-  const verified = await verify(result, { env });
+  const verified = await verify(result, { env: ctx.env });
 
   expect(verified).toStrictEqual(result);
 });
 
 test('it refuses a result when the base config names another App than the App of the keys', async () => {
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  const ctx = await setupTest();
+
+  seedStubPull({
     number: 9,
-    headSha: 'b'.repeat(40),
-  });
-
-  await githubCollections.branches.create({
-    owner: 'example',
-    repo: 'app',
-    name: 'main',
-    sha: 'a'.repeat(40),
-  });
-
-  await githubCollections.files.create({
-    owner: 'example',
-    repo: 'app',
-    ref: 'a'.repeat(40),
-    path: 'review.json',
-    content: '{ "github": { "app": "example-reviewer" } }\n',
+    baseFiles: { 'review.json': '{ "github": { "app": "example-reviewer" } }\n' },
   });
 
   const result = buildMockReviewResult({
@@ -140,13 +91,7 @@ test('it refuses a result when the base config names another App than the App of
     head: 'b'.repeat(40),
   });
 
-  const env = {
-    NOSLOP_GITHUB_APP_ID: '1',
-    NOSLOP_GITHUB_APP_PRIVATE_KEY: buildStubAppKey(),
-    NOSLOP_GITHUB_APP_INSTALLATION_ID: '7',
-  };
-
-  await expect(verify(result, { env })).rejects.toThrowWithMessage(
+  await expect(verify(result, { env: ctx.env })).rejects.toThrowWithMessage(
     Error,
     /; the config on main names the App example-reviewer, but the App's keys belong to noslop-review\[bot\]$/u,
   );

@@ -10,12 +10,9 @@ import { buildMockReviewResult } from '@noslop/contract/test-utils/build-mock-re
 import { buildStubAdapter } from '@noslop/contract/test-utils/build-stub-adapter';
 import { createFileSystem } from '@noslop/filesystem';
 import { buildNetChangeKey, createGitHubReporter } from '@noslop/github';
-import { buildStubAppKey } from '@noslop/github/test-utils/build-stub-app-key';
-import { buildStubPrivateRepo } from '@noslop/github/test-utils/build-stub-private-repo';
-import { createStubRetargetDuringRead } from '@noslop/github/test-utils/create-stub-retarget-during-read';
-import { githubCollections } from '@noslop/github/test-utils/github-collections';
-import { GITHUB_API_URL, STUB_APP_LOGIN } from '@noslop/github/test-utils/github-handlers';
-import { githubNetwork } from '@noslop/github/test-utils/github-network';
+import { GITHUB_API_URL, github, githubNetwork } from '@noslop/github/test-utils/github-network';
+import { STUB_APP_LOGIN, seedStubApp } from '@noslop/github/test-utils/seed-stub-app';
+import { seedStubPull } from '@noslop/github/test-utils/seed-stub-pull';
 import { watchGitHubRequests } from '@noslop/github/test-utils/watch-github-requests';
 import { createRunner } from '@noslop/process';
 import {
@@ -42,6 +39,7 @@ import { createGitHubConnectionLoader } from './context/create-github-connection
 import { createJSONReporter } from './review/create-json-reporter';
 import { runCLI } from './run-cli';
 import { sendResult } from './send-result';
+import { seedFixturePull } from './test-utils/seed-fixture-pull';
 import { verify } from './verify';
 
 async function setupTest() {
@@ -51,7 +49,7 @@ async function setupTest() {
 
   const stdout: string[] = [];
   const stderr: string[] = [];
-  const privateKey = buildStubAppKey();
+  const privateKey = seedStubApp().privateKey;
 
   const appLoader = createGitHubConnectionLoader({
     NOSLOP_GITHUB_APP_ID: '1',
@@ -62,7 +60,7 @@ async function setupTest() {
   const buildContext = (
     cwd: string,
     adapter: ReviewAdapter,
-    github: GitHubConnectionLoader = appLoader,
+    loader: GitHubConnectionLoader = appLoader,
   ): CLIContext => ({
     runner: createRunner(),
     files: createFileSystem(),
@@ -85,15 +83,15 @@ async function setupTest() {
         }),
         sqlite: createSQLiteReporter(join(directory, 'data', 'store.sqlite')),
         github: createGitHubReporter({
-          loadConnection: github.load,
-          readDeferralPolicy: (pr) => readDeferralPolicy(github.load, pr),
+          loadConnection: loader.load,
+          readDeferralPolicy: (pr) => readDeferralPolicy(loader.load, pr),
         }),
       })[id] ?? null,
-    loadGitHubConnection: github.load,
-    setGitHubAppSlug: github.setAppSlug,
+    loadGitHubConnection: loader.load,
+    setGitHubAppSlug: loader.setAppSlug,
   });
 
-  return { directory, stdout, stderr, buildContext };
+  return { directory, stdout, stderr, privateKey, buildContext };
 }
 
 test('it reviews the change between 2 commits and prints the result as JSON', async () => {
@@ -245,14 +243,12 @@ test('it reviews a pull request that edits review.json under the config of its b
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Change the model',
     body: 'Moves the lens to another model.',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[1] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[1] ?? '',
   });
 
   const stub = buildStubAdapter({
@@ -289,15 +285,13 @@ test('it reports no synced edit in a pull request that an account the config nam
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Sync the shared files',
     body: 'Brings the shared files up to date.',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[1] ?? '',
-    authorLogin: 'mirror-bot[bot]',
+    user: 'mirror-bot[bot]',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[1] ?? '',
   });
 
   const stub = buildStubAdapter({ light: [{ findings: { correctness: [] } }] });
@@ -925,29 +919,12 @@ test('it reviews a pull request from GitHub and posts its findings and the check
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Add the total',
     body: 'Adds one.',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[1] ?? '',
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[1] ?? '',
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/total.ts',
-    lines: [2],
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[1] ?? '',
   });
 
   const stub = buildStubAdapter({
@@ -991,12 +968,12 @@ test('it reviews a pull request from GitHub and posts its findings and the check
     'Add the total',
   ]);
 
-  expect(
-    githubCollections.reviewComments.all().map((comment) => [comment.path, comment.line]),
-  ).toStrictEqual([['src/total.ts', 2]]);
+  expect(github.reviewComments.list().map((comment) => [comment.path, comment.line])).toStrictEqual(
+    [['src/total.ts', 2]],
+  );
 
-  expect(githubCollections.checkRuns.all()).toMatchObject([
-    { name: 'noslop', headSha: repo.commits[1] ?? '', conclusion: 'failure' },
+  expect(github.checkRuns.list()).toMatchObject([
+    { name: 'noslop', sha: repo.commits[1] ?? '', conclusion: 'failure' },
   ]);
 });
 
@@ -1028,54 +1005,13 @@ test('it passes a finding in a synced file the change added that is deferred to 
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Sync the shared limits',
     body: 'Brings in the shared limits.',
-    baseRef: 'main',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[1] ?? '',
-    authorLogin: 'mirror-bot[bot]',
-  });
-
-  await githubCollections.branches.create({
-    owner: 'example',
-    repo: 'app',
-    name: 'main',
-    sha: repo.commits[0] ?? '',
-  });
-
-  await githubCollections.files.create({
-    owner: 'example',
-    repo: 'app',
-    ref: repo.commits[0] ?? '',
-    path: 'review.json',
-    content: config,
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[1] ?? '',
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'vendor/limits.ts',
-    lines: [1],
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/total.ts',
-    lines: [2],
+    user: 'mirror-bot[bot]',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[1] ?? '',
   });
 
   const stub = buildStubAdapter({
@@ -1121,18 +1057,17 @@ test('it passes a finding in a synced file the change added that is deferred to 
 
   await runCLI(['review', '--pr', '9', '--repo', 'example/app', '--report', 'github'], context);
 
-  const threads = githubCollections.reviewComments
-    .all()
-    .filter((comment) => comment.authorLogin === STUB_APP_LOGIN);
+  const threads = github.reviewComments
+    .list()
+    .filter((comment) => comment.author === STUB_APP_LOGIN);
 
   for (const thread of threads) {
-    await githubCollections.reviewComments.create({
-      owner: 'example',
-      repo: 'app',
+    github.reviewComments.seed({
+      repo: 'example/app',
       number: 9,
+      author: 'dev',
+      inReplyTo: thread.id,
       body: 'deferred ABC-41',
-      authorLogin: 'dev',
-      inReplyToID: thread.id,
     });
   }
 
@@ -1175,29 +1110,12 @@ test('it keeps the link to each posted finding comment in the store the config n
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Add the total',
     body: 'Adds one.',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[1] ?? '',
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[1] ?? '',
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/total.ts',
-    lines: [2],
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[1] ?? '',
   });
 
   const stub = buildStubAdapter({
@@ -1229,7 +1147,7 @@ test('it keeps the link to each posted finding comment in the store the config n
     XDG_DATA_HOME: join(ctx.directory, 'data'),
     XDG_CACHE_HOME: join(ctx.directory, 'cache'),
     NOSLOP_GITHUB_APP_ID: '1',
-    NOSLOP_GITHUB_APP_PRIVATE_KEY: buildStubAppKey(),
+    NOSLOP_GITHUB_APP_PRIVATE_KEY: ctx.privateKey,
     NOSLOP_GITHUB_APP_INSTALLATION_ID: '7',
   });
 
@@ -1244,7 +1162,7 @@ test('it keeps the link to each posted finding comment in the store the config n
 
   const rows = await runStoreQuery(store, 'findings-by-pr');
 
-  const [comment] = githubCollections.reviewComments.all();
+  const [comment] = github.reviewComments.list();
 
   expect(code).toBe(0);
 
@@ -1276,30 +1194,12 @@ test('it lists a finding whose review failed its post as open after a later revi
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Add the total',
     body: 'Adds one.',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[1] ?? '',
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[1] ?? '',
-    files: ['src/total.ts'],
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/total.ts',
-    lines: [2],
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[1] ?? '',
   });
 
   const stub = buildStubAdapter({
@@ -1332,7 +1232,7 @@ test('it lists a finding whose review failed its post as open after a later revi
     XDG_DATA_HOME: join(ctx.directory, 'data'),
     XDG_CACHE_HOME: join(ctx.directory, 'cache'),
     NOSLOP_GITHUB_APP_ID: '1',
-    NOSLOP_GITHUB_APP_PRIVATE_KEY: buildStubAppKey(),
+    NOSLOP_GITHUB_APP_PRIVATE_KEY: ctx.privateKey,
     NOSLOP_GITHUB_APP_INSTALLATION_ID: '7',
   });
 
@@ -1354,27 +1254,7 @@ test('it lists a finding whose review failed its post as open after a later revi
     context,
   );
 
-  await githubCollections.pullRequests.update((query) => query.where({ number: 9 }), {
-    data(record) {
-      record.headSha = repo.commits[2] ?? '';
-    },
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[2] ?? '',
-    files: ['README.md'],
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'README.md',
-    lines: [1],
-  });
+  github.branches.update({ repo: 'example/app', name: 'change-9' }, { sha: repo.commits[2] ?? '' });
 
   await runCLI(
     ['review', '--pr', '9', '--repo', 'example/app', '--report', 'sqlite,github', '--json'],
@@ -1440,30 +1320,12 @@ test.each([
       },
     ]);
 
-    await githubCollections.pullRequests.create({
-      owner: 'example',
-      repo: 'app',
+    seedFixturePull(repo, {
       number: 9,
       title: 'Add the total',
       body: 'Adds one.',
-      baseSha: repo.commits[0] ?? '',
-      headSha: repo.commits[1] ?? '',
-    });
-
-    await githubCollections.pullCommits.create({
-      owner: 'example',
-      repo: 'app',
-      number: 9,
-      sha: repo.commits[1] ?? '',
-      files: ['src/total.ts'],
-    });
-
-    await githubCollections.pullFiles.create({
-      owner: 'example',
-      repo: 'app',
-      number: 9,
-      path: 'src/total.ts',
-      lines: [2],
+      baseSHA: repo.commits[0] ?? '',
+      headSHA: repo.commits[1] ?? '',
     });
 
     const stub = buildStubAdapter({
@@ -1496,7 +1358,7 @@ test.each([
       XDG_DATA_HOME: join(ctx.directory, 'data'),
       XDG_CACHE_HOME: join(ctx.directory, 'cache'),
       NOSLOP_GITHUB_APP_ID: '1',
-      NOSLOP_GITHUB_APP_PRIVATE_KEY: buildStubAppKey(),
+      NOSLOP_GITHUB_APP_PRIVATE_KEY: ctx.privateKey,
       NOSLOP_GITHUB_APP_INSTALLATION_ID: '7',
     });
 
@@ -1518,40 +1380,17 @@ test.each([
       context,
     );
 
-    await githubCollections.pullRequests.update((query) => query.where({ number: 9 }), {
-      data(record) {
-        record.headSha = repo.commits[2] ?? '';
-      },
-    });
-
-    await githubCollections.pullCommits.create({
-      owner: 'example',
-      repo: 'app',
-      number: 9,
-      sha: repo.commits[2] ?? '',
-      files: ['README.md'],
-    });
-
-    await githubCollections.pullFiles.create({
-      owner: 'example',
-      repo: 'app',
-      number: 9,
-      path: 'README.md',
-      lines: [1],
-    });
+    github.branches.update(
+      { repo: 'example/app', name: 'change-9' },
+      { sha: repo.commits[2] ?? '' },
+    );
 
     await runCLI(
       ['review', '--pr', '9', '--repo', 'example/app', '--report', 'sqlite,github', '--json'],
       context,
     );
 
-    await githubCollections.issueComments.create({
-      owner: 'example',
-      repo: 'app',
-      number: 9,
-      body: answer,
-      authorLogin: 'dev',
-    });
+    github.issueComments.seed({ repo: 'example/app', number: 9, author: 'dev', body: answer });
 
     ctx.stdout.length = 0;
 
@@ -1605,30 +1444,12 @@ test('it lists a fixed answer to a finding whose review failed its post as fixed
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Add the total',
     body: 'Adds one.',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[1] ?? '',
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[1] ?? '',
-    files: ['src/total.ts'],
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/total.ts',
-    lines: [2],
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[1] ?? '',
   });
 
   const stub = buildStubAdapter({
@@ -1663,7 +1484,7 @@ test('it lists a fixed answer to a finding whose review failed its post as fixed
     XDG_DATA_HOME: join(ctx.directory, 'data'),
     XDG_CACHE_HOME: join(ctx.directory, 'cache'),
     NOSLOP_GITHUB_APP_ID: '1',
-    NOSLOP_GITHUB_APP_PRIVATE_KEY: buildStubAppKey(),
+    NOSLOP_GITHUB_APP_PRIVATE_KEY: ctx.privateKey,
     NOSLOP_GITHUB_APP_INSTALLATION_ID: '7',
   });
 
@@ -1685,54 +1506,21 @@ test('it lists a fixed answer to a finding whose review failed its post as fixed
     context,
   );
 
-  await githubCollections.pullRequests.update((query) => query.where({ number: 9 }), {
-    data(record) {
-      record.headSha = repo.commits[2] ?? '';
-    },
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[2] ?? '',
-    files: ['README.md'],
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'README.md',
-    lines: [1],
-  });
+  github.branches.update({ repo: 'example/app', name: 'change-9' }, { sha: repo.commits[2] ?? '' });
 
   await runCLI(
     ['review', '--pr', '9', '--repo', 'example/app', '--report', 'sqlite,github', '--json'],
     context,
   );
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'dev',
     body: `7abb833d92aba610 fixed ${repo.commits[3] ?? ''}`,
-    authorLogin: 'dev',
   });
 
-  await githubCollections.pullRequests.update((query) => query.where({ number: 9 }), {
-    data(record) {
-      record.headSha = repo.commits[3] ?? '';
-    },
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[3] ?? '',
-    files: ['src/total.ts'],
-  });
+  github.branches.update({ repo: 'example/app', name: 'change-9' }, { sha: repo.commits[3] ?? '' });
 
   await runCLI(
     ['review', '--pr', '9', '--repo', 'example/app', '--report', 'sqlite,github', '--json'],
@@ -1773,29 +1561,12 @@ test('it creates no store when a review posts to GitHub with no sqlite reporter'
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Add the total',
     body: 'Adds one.',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[1] ?? '',
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[1] ?? '',
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/total.ts',
-    lines: [2],
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[1] ?? '',
   });
 
   const stub = buildStubAdapter({
@@ -1827,7 +1598,7 @@ test('it creates no store when a review posts to GitHub with no sqlite reporter'
     XDG_DATA_HOME: join(ctx.directory, 'data'),
     XDG_CACHE_HOME: join(ctx.directory, 'cache'),
     NOSLOP_GITHUB_APP_ID: '1',
-    NOSLOP_GITHUB_APP_PRIVATE_KEY: buildStubAppKey(),
+    NOSLOP_GITHUB_APP_PRIVATE_KEY: ctx.privateKey,
     NOSLOP_GITHUB_APP_INSTALLATION_ID: '7',
   });
 
@@ -1843,7 +1614,7 @@ test('it creates no store when a review posts to GitHub with no sqlite reporter'
   const hasStore = await Bun.file(join(installed.dataDir, 'store.sqlite')).exists();
 
   expect(code).toBe(0);
-  expect(githubCollections.reviewComments.all()).toHaveLength(1);
+  expect(github.reviewComments.list()).toHaveLength(1);
   expect(hasStore).toBe(false);
 });
 
@@ -1858,19 +1629,16 @@ test('it gives the calls the issue that the pull request body closes', async () 
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Add one',
     body: 'Adds one.\n\nFixes #3',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[1] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[1] ?? '',
   });
 
-  await githubCollections.issues.create({
-    owner: 'example',
-    repo: 'app',
+  github.issues.seed({
+    repo: 'example/app',
     number: 3,
     title: 'Export a constant for one',
     body: 'Callers write 1 by hand.',
@@ -1945,19 +1713,16 @@ test('it gives the calls the issue file in place of the issue the pull request b
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Add one',
     body: 'Adds one.\n\nFixes #3',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[1] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[1] ?? '',
   });
 
-  await githubCollections.issues.create({
-    owner: 'example',
-    repo: 'app',
+  github.issues.seed({
+    repo: 'example/app',
     number: 3,
     title: 'Export a constant for one',
     body: 'Callers write 1 by hand.',
@@ -2042,30 +1807,12 @@ test('it sends the lenses only the file that a 1-line commit changed since the l
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Add one and two',
     body: 'Adds one and two.',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[2] ?? '',
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/total.ts',
-    patch: '@@ -1 +1,3 @@\n export const zero = 0;\n+export const one = 1;\n+export const two = 2;',
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/count.ts',
-    patch: '@@ -1 +1,2 @@\n export const none = 0;\n+export const some = 1;',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[2] ?? '',
   });
 
   const key = buildNetChangeKey({
@@ -2087,12 +1834,10 @@ test('it sends the lenses only the file that a 1-line commit changed since the l
     ],
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${repo.commits[1] ?? ''}","key":${JSON.stringify(key)},"reported":[],"failedCalls":0} -->`,
   });
 
@@ -2130,22 +1875,12 @@ test('it sends the lenses a file whose patch changed since the last lens review 
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Add one and two',
     body: 'Adds one and two.',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[2] ?? '',
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/total.ts',
-    patch: '@@ -1 +1,3 @@\n export const zero = 0;\n+export const one = 1;\n+export const two = 2;',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[2] ?? '',
   });
 
   const key = buildNetChangeKey({
@@ -2175,12 +1910,10 @@ test('it sends the lenses a file whose patch changed since the last lens review 
     ],
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${repo.commits[2] ?? ''}","key":${JSON.stringify(key)},"lensHead":"${repo.commits[1] ?? ''}","lensKey":${JSON.stringify(lensKey)},"checked":[],"reported":[],"failedCalls":0} -->`,
   });
 
@@ -2206,17 +1939,17 @@ test('it reads a pull request of a private repo with GH_TOKEN and no App keys', 
     },
   ]);
 
-  githubNetwork.use(buildStubPrivateRepo({ owner: 'example', repo: 'app', token: 'ghp_reader' }));
-
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Add one',
     body: 'Adds one.',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[1] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[1] ?? '',
   });
+
+  github.repos.update('example/app', { private: true });
+  github.tokens.seed({ token: 'ghp_reader', user: 'reader' });
+  github.collaborators.seed({ repo: 'example/app', login: 'reader', permission: 'read' });
 
   const stub = buildStubAdapter({
     light: [{ findings: { correctness: [] } }],
@@ -2249,15 +1982,15 @@ test('it fails to read a pull request of a private repo with no token', async ()
     },
   ]);
 
-  githubNetwork.use(buildStubPrivateRepo({ owner: 'example', repo: 'app', token: 'ghp_reader' }));
-
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[1] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[1] ?? '',
   });
+
+  github.repos.update('example/app', { private: true });
+  github.tokens.seed({ token: 'ghp_reader', user: 'reader' });
+  github.collaborators.seed({ repo: 'example/app', login: 'reader', permission: 'read' });
 
   const code = await runCLI(
     ['review', '--pr', '9', '--repo', 'example/app', '--report', 'json', '--json'],
@@ -2270,6 +2003,8 @@ test('it fails to read a pull request of a private repo with no token', async ()
 
 test('it reads a summary by the App the config names as an earlier review, with a token', async () => {
   const ctx = await setupTest();
+
+  github.tokens.seed({ token: 'ghp_reader', user: 'dev' });
 
   const repo = await createFixtureRepo([
     {
@@ -2291,22 +2026,18 @@ test('it reads a summary by the App the config names as an earlier review, with 
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Add one and two',
     body: 'Adds one and two.',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[2] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[2] ?? '',
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: 'example-reviewer[bot]',
-    authorType: 'Bot',
+    author: 'example-reviewer[bot]',
     body: `<!-- noslop:summary {"head":"${repo.commits[1] ?? ''}","reported":[],"failedCalls":0} -->`,
   });
 
@@ -2329,6 +2060,8 @@ test('it reads a summary by the App the config names as an earlier review, with 
 test('it runs a first review of a pull request when a summary comes from another login than the App the config names', async () => {
   const ctx = await setupTest();
 
+  github.tokens.seed({ token: 'ghp_reader', user: 'dev' });
+
   const repo = await createFixtureRepo([
     {
       message: 'base',
@@ -2349,22 +2082,18 @@ test('it runs a first review of a pull request when a summary comes from another
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Add one and two',
     body: 'Adds one and two.',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[2] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[2] ?? '',
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: 'impostor-reviewer[bot]',
-    authorType: 'Bot',
+    author: 'impostor-reviewer[bot]',
     body: `<!-- noslop:summary {"head":"${repo.commits[1] ?? ''}","reported":[],"failedCalls":0} -->`,
   });
 
@@ -2388,6 +2117,8 @@ test('it runs a first review of a pull request when a summary comes from another
 test('it drops a finding answered not-a-defect in a thread of the App the config names, with a token', async () => {
   const ctx = await setupTest();
 
+  github.tokens.seed({ token: 'ghp_reader', user: 'dev' });
+
   const repo = await createFixtureRepo([
     {
       message: 'base',
@@ -2402,34 +2133,29 @@ test('it drops a finding answered not-a-defect in a thread of the App the config
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Add one',
     body: 'Adds one.',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[1] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[1] ?? '',
   });
 
-  const posted = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const posted = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/total.ts',
     line: 2,
-    authorLogin: 'example-reviewer[bot]',
-    authorType: 'Bot',
+    author: 'example-reviewer[bot]',
     body: `<!-- noslop:finding {"id":"1111111111111111","title":"Name the constant for its use","path":"src/total.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":true,"criterion":"wrong-behaviour-edge-path","rule":null,"head":"${repo.commits[1] ?? ''}"} -->`,
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'dev',
+    inReplyTo: posted.id,
     body: 'not-a-defect the name matches the domain',
-    authorLogin: 'dev',
-    inReplyToID: posted.id,
   });
 
   const stub = buildStubAdapter({
@@ -2493,12 +2219,10 @@ test('it refuses an App slug in the config that differs from the App of the keys
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[1] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[1] ?? '',
   });
 
   const code = await runCLI(
@@ -2549,22 +2273,18 @@ test('it reviews only the files the pull request changes after it merges its bas
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Name the commands',
     body: 'Names the test and lint commands.',
-    baseSha: repo.commits[2] ?? '',
-    headSha: repo.commits[3] ?? '',
+    baseSHA: repo.commits[2] ?? '',
+    headSHA: repo.commits[3] ?? '',
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${repo.commits[1] ?? ''}","reported":[],"failedCalls":0} -->`,
   });
 
@@ -2617,75 +2337,35 @@ test('it confirms no fix through a merge from the base branch that brings in a s
 
   const findingID = '1111111111111111';
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Add the total',
     body: 'Adds one.',
-    baseSha: repo.commits[2] ?? '',
-    headSha: repo.commits[3] ?? '',
+    baseSHA: repo.commits[2] ?? '',
+    headSHA: repo.commits[3] ?? '',
   });
 
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[1] ?? '',
-    files: ['src/total.ts'],
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[2] ?? '',
-    files: ['src/table.ts'],
-    isFromBase: true,
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[3] ?? '',
-    files: ['src/table.ts', 'src/total.ts'],
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/total.ts',
-    lines: [2],
-  });
-
-  const thread = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const thread = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/total.ts',
     line: 2,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:finding {"id":"${findingID}","title":"Add one, not subtract it","path":"src/total.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":true,"head":"${repo.commits[1] ?? ''}"} -->`,
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'dev',
+    inReplyTo: thread.id,
     body: `fixed ${(repo.commits[3] ?? '').slice(0, 7)}`,
-    authorLogin: 'dev',
-    inReplyToID: thread.id,
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${repo.commits[1] ?? ''}","base":"${repo.commits[0] ?? ''}","reported":["${findingID}"],"failedCalls":0} -->`,
   });
 
@@ -2696,9 +2376,9 @@ test('it confirms no fix through a merge from the base branch that brings in a s
     ctx.buildContext(repo.path, stub.adapter),
   );
 
-  expect(githubCollections.checkRuns.all().at(-1)?.conclusion).toBe('failure');
+  expect(github.checkRuns.list().at(-1)?.conclusion).toBe('failure');
 
-  expect(githubCollections.checkRuns.all().at(-1)?.summary).toInclude(
+  expect(github.checkRuns.list().at(-1)?.summary).toInclude(
     `the fix check could not judge the commit ${(repo.commits[3] ?? '').slice(0, 7)}: its fix call failed`,
   );
 });
@@ -2733,75 +2413,35 @@ test('it confirms a fix through a merge from the base branch that brings in a lo
 
   const findingID = '1111111111111111';
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Add the total',
     body: 'Adds one.',
-    baseSha: repo.commits[2] ?? '',
-    headSha: repo.commits[3] ?? '',
+    baseSHA: repo.commits[2] ?? '',
+    headSHA: repo.commits[3] ?? '',
   });
 
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[1] ?? '',
-    files: ['src/total.ts'],
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[2] ?? '',
-    files: ['bun.lock'],
-    isFromBase: true,
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[3] ?? '',
-    files: ['bun.lock', 'src/total.ts'],
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/total.ts',
-    lines: [2],
-  });
-
-  const thread = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const thread = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/total.ts',
     line: 2,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:finding {"id":"${findingID}","title":"Add one, not subtract it","path":"src/total.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":true,"head":"${repo.commits[1] ?? ''}"} -->`,
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'dev',
+    inReplyTo: thread.id,
     body: `fixed ${(repo.commits[3] ?? '').slice(0, 7)}`,
-    authorLogin: 'dev',
-    inReplyToID: thread.id,
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${repo.commits[1] ?? ''}","base":"${repo.commits[0] ?? ''}","reported":["${findingID}"],"failedCalls":0} -->`,
   });
 
@@ -2816,7 +2456,7 @@ test('it confirms a fix through a merge from the base branch that brings in a lo
     ctx.buildContext(repo.path, stub.adapter),
   );
 
-  expect(githubCollections.checkRuns.all().at(-1)?.conclusion).toBe('success');
+  expect(github.checkRuns.list().at(-1)?.conclusion).toBe('success');
 });
 
 test('it confirms no fix of a finding a re-review no longer reports when no fix call judges it', async () => {
@@ -2836,50 +2476,35 @@ test('it confirms no fix of a finding a re-review no longer reports when no fix 
 
   const findingID = '1111111111111111';
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Add the total',
     body: 'Adds one.',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[2] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[2] ?? '',
   });
 
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/total.ts',
-    lines: [2],
-  });
-
-  const thread = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const thread = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/total.ts',
     line: 2,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:finding {"id":"${findingID}","title":"Add one, not subtract it","path":"src/total.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":true,"head":"${repo.commits[1] ?? ''}"} -->`,
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'dev',
+    inReplyTo: thread.id,
     body: `fixed ${(repo.commits[2] ?? '').slice(0, 7)}`,
-    authorLogin: 'dev',
-    inReplyToID: thread.id,
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${repo.commits[1] ?? ''}","reported":["${findingID}"],"failedCalls":0} -->`,
   });
 
@@ -2894,13 +2519,13 @@ test('it confirms no fix of a finding a re-review no longer reports when no fix 
     ctx.buildContext(repo.path, stub.adapter),
   );
 
-  const summary = githubCollections.issueComments
-    .all()
+  const summary = github.issueComments
+    .list()
     .findLast((comment) => comment.body.includes('<!-- noslop:summary'));
 
   expect(summary?.body).toInclude('"confirmed":[]');
 
-  expect(githubCollections.checkRuns.all().at(-1)?.summary).toInclude(
+  expect(github.checkRuns.list().at(-1)?.summary).toInclude(
     `\`${findingID}\` Add one, not subtract it: the fix check could not judge the commit ${(repo.commits[2] ?? '').slice(0, 7)}: its fix call failed`,
   );
 });
@@ -2922,22 +2547,18 @@ test('it reviews the whole pull request from its merge base under --full', async
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Add one and two',
     body: 'Adds one and two.',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[2] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[2] ?? '',
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${repo.commits[1] ?? ''}","reported":[],"failedCalls":0} -->`,
   });
 
@@ -2977,66 +2598,35 @@ test('it raises no finding again on a new head that matches a finding answered n
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Add one and the counts',
     body: 'Adds one and the counts.',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[2] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[2] ?? '',
   });
 
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[1] ?? '',
-    files: ['src/total.ts'],
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[2] ?? '',
-    files: ['src/total.ts'],
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/total.ts',
-    lines: Array.from({ length: 13 }, (_, index) => index + 2),
-  });
-
-  const thread = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const thread = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/total.ts',
     line: 2,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:finding {"id":"1111111111111111","title":"Add one, not subtract it","path":"src/total.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":true,"criterion":"wrong-behaviour-edge-path","rule":null,"head":"${repo.commits[1] ?? ''}"} -->`,
   });
 
-  const reply = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const reply = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'dev',
+    inReplyTo: thread.id,
     body: 'not-a-defect one is the offset below zero',
-    authorLogin: 'dev',
-    inReplyToID: thread.id,
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${repo.commits[1] ?? ''}","base":"${repo.commits[0] ?? ''}","reported":["1111111111111111"],"failedCalls":0} -->`,
   });
 
@@ -3089,13 +2679,13 @@ test('it raises no finding again on a new head that matches a finding answered n
     },
   ]);
 
-  expect(githubCollections.reviewComments.all().map((comment) => comment.id)).toStrictEqual([
+  expect(github.reviewComments.list().map((comment) => comment.id)).toStrictEqual([
     thread.id,
     reply.id,
   ]);
 
-  expect(githubCollections.checkRuns.all().at(-1)).toMatchObject({
-    headSha: repo.commits[2] ?? '',
+  expect(github.checkRuns.list().at(-1)).toMatchObject({
+    sha: repo.commits[2] ?? '',
     conclusion: 'success',
   });
 });
@@ -3122,67 +2712,36 @@ test('it confirms no fix of a finding answered not-a-defect when the review that
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Add one and the counts',
     body: 'Adds one and the counts.',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[2] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[2] ?? '',
   });
 
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[1] ?? '',
-    files: ['src/total.ts'],
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[2] ?? '',
-    files: ['src/total.ts'],
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/total.ts',
-    lines: Array.from({ length: 13 }, (_, index) => index + 2),
-  });
-
-  const thread = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const thread = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/total.ts',
     line: 2,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:finding {"id":"1111111111111111","title":"Add one, not subtract it","path":"src/total.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":true,"criterion":"wrong-behaviour-edge-path","rule":null,"head":"${repo.commits[1] ?? ''}"} -->`,
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'dev',
+    inReplyTo: thread.id,
     body: 'not-a-defect one is the offset below zero',
-    authorLogin: 'dev',
-    inReplyToID: thread.id,
-    createdAt: '2026-10-17T10:00:00.000Z',
+    createdAt: '2026-10-17T10:00:00Z',
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${repo.commits[1] ?? ''}","base":"${repo.commits[0] ?? ''}","reported":["1111111111111111"],"failedCalls":0} -->`,
   });
 
@@ -3216,20 +2775,19 @@ test('it confirms no fix of a finding answered not-a-defect when the review that
 
   await runCLI(['review', '--pr', '9', '--repo', 'example/app', '--report', 'github'], context);
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'dev',
+    inReplyTo: thread.id,
     body: `fixed ${(repo.commits[2] ?? '').slice(0, 7)}`,
-    authorLogin: 'dev',
-    inReplyToID: thread.id,
-    createdAt: '2026-10-17T11:00:00.000Z',
+    createdAt: '2026-10-17T11:00:00Z',
   });
 
   await runCLI(['check', '--pr', '9', '--repo', 'example/app'], context);
 
-  expect(githubCollections.checkRuns.all().at(-1)).toMatchObject({
-    headSha: repo.commits[2] ?? '',
+  expect(github.checkRuns.list().at(-1)).toMatchObject({
+    sha: repo.commits[2] ?? '',
     conclusion: 'failure',
     summary: expect.toInclude('the re-review still finds it'),
   });
@@ -3246,22 +2804,18 @@ test('it reviews the whole pull request again at a head a complete review covere
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Add one',
     body: 'Adds one.',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[1] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[1] ?? '',
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${repo.commits[1] ?? ''}","reported":[],"failedCalls":0} -->`,
   });
 
@@ -3292,22 +2846,18 @@ test('it reviews no file and refuses nothing at the head that a review with no f
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Add one',
     body: 'Adds one.',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[1] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[1] ?? '',
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${repo.commits[1] ?? ''}","reported":[],"failedCalls":0} -->`,
   });
 
@@ -3344,22 +2894,12 @@ test('it reviews nothing new and refuses nothing after a rebase that changes no 
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Add the separator',
     body: 'Adds the separator.',
-    baseSha: repo.commits[1] ?? '',
-    headSha: repo.commits[3] ?? '',
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/scan.ts',
-    patch: '@@ -1 +1,2 @@\n export const zero = 0;\n+export const separator = ":";',
+    baseSHA: repo.commits[1] ?? '',
+    headSHA: repo.commits[3] ?? '',
   });
 
   const key = buildNetChangeKey({
@@ -3375,12 +2915,10 @@ test('it reviews nothing new and refuses nothing after a rebase that changes no 
     ],
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${repo.commits[2] ?? ''}","key":${JSON.stringify(key)},"reported":[],"failedCalls":0} -->`,
   });
 
@@ -3395,8 +2933,8 @@ test('it reviews nothing new and refuses nothing after a rebase that changes no 
   expect(ctx.stderr).toStrictEqual([]);
   expect(stub.requests).toStrictEqual([]);
 
-  expect(githubCollections.checkRuns.all().at(-1)).toMatchObject({
-    headSha: repo.commits[3] ?? '',
+  expect(github.checkRuns.list().at(-1)).toMatchObject({
+    sha: repo.commits[3] ?? '',
     conclusion: 'success',
   });
 });
@@ -3412,22 +2950,18 @@ test('it runs no design pass on a review after a failed review that followed a c
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Add one',
     body: 'Adds one.',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[1] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[1] ?? '',
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${repo.commits[1] ?? ''}","lensKey":{"files":{"src/total.ts":"1111111111111111"}},"reported":[],"failedCalls":1} -->`,
   });
 
@@ -3452,22 +2986,18 @@ test('it reviews the head again after the review that covered it had a failed ca
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Add one',
     body: 'Adds one.',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[1] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[1] ?? '',
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${repo.commits[1] ?? ''}","reported":[],"failedCalls":1} -->`,
   });
 
@@ -3511,40 +3041,12 @@ test('it tells the calls not to judge the description when it reviews only the f
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Add the parser, the printer and the cache',
     body: 'Changes src/parse.ts, src/print.ts and src/cache.ts.',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[2] ?? '',
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/parse.ts',
-    patch: '@@ -1 +1 @@\n-export const parse = 0;\n+export const parse = 1;',
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/print.ts',
-    status: 'added',
-    patch: '@@ -0,0 +1 @@\n+export const print = 1;',
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/cache.ts',
-    status: 'added',
-    patch: '@@ -0,0 +1 @@\n+export const cache = 1;',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[2] ?? '',
   });
 
   const key = buildNetChangeKey({
@@ -3566,12 +3068,10 @@ test('it tells the calls not to judge the description when it reviews only the f
     ],
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${repo.commits[1] ?? ''}","key":${JSON.stringify(key)},"reported":[],"failedCalls":0} -->`,
   });
 
@@ -3603,14 +3103,12 @@ test('it runs the design pass on the first review of a pull request', async () =
     { message: 'Fix the parser', files: { 'src/parse.ts': 'export const parse = 1;\n' } },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Fix the parser',
     body: 'Parses the header line.',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[1] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[1] ?? '',
   });
 
   const stub = buildStubAdapter({
@@ -3647,19 +3145,16 @@ test('it runs the design pass on the first review over its findings, the whole d
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Parse the header line',
     body: 'Parses the header line.\n\nFixes #3',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[2] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[2] ?? '',
   });
 
-  await githubCollections.issues.create({
-    owner: 'example',
-    repo: 'app',
+  github.issues.seed({
+    repo: 'example/app',
     number: 3,
     title: 'Parse headers',
     body: 'Text that only the issue holds.',
@@ -3728,66 +3223,35 @@ test("it confirms a design finding's fix through its fix call on a later review,
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Parse the header line',
     body: 'Parses the header line.',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[2] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[2] ?? '',
   });
 
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[1] ?? '',
-    files: ['src/scan.ts'],
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[2] ?? '',
-    files: ['src/scan.ts'],
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/scan.ts',
-    lines: [2],
-  });
-
-  const thread = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const thread = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/scan.ts',
     line: 2,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:finding {"id":"2222222222222222","title":"Split the header line with the library parser","path":"src/scan.ts","lens":"design","severity":"P2","riskClass":null,"writtenByChange":true,"head":"${repo.commits[1] ?? ''}"} -->`,
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'dev',
+    inReplyTo: thread.id,
     body: `fixed ${(repo.commits[2] ?? '').slice(0, 7)}`,
-    authorLogin: 'dev',
-    inReplyToID: thread.id,
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${repo.commits[1] ?? ''}","base":"${repo.commits[0] ?? ''}","reported":["2222222222222222"],"failedCalls":0} -->`,
   });
 
@@ -3801,8 +3265,8 @@ test("it confirms a design finding's fix through its fix call on a later review,
     ctx.buildContext(repo.path, stub.adapter),
   );
 
-  const summary = githubCollections.issueComments
-    .all()
+  const summary = github.issueComments
+    .list()
     .findLast((comment) => comment.body.includes('<!-- noslop:summary'));
 
   expect(stub.requests.map((request) => request.callID)).toStrictEqual([
@@ -3814,7 +3278,7 @@ test("it confirms a design finding's fix through its fix call on a later review,
     `"confirmed":["2222222222222222:${(repo.commits[2] ?? '').slice(0, 7)}"]`,
   );
 
-  expect(githubCollections.checkRuns.all().at(-1)?.conclusion).toBe('success');
+  expect(github.checkRuns.list().at(-1)?.conclusion).toBe('success');
 });
 
 test("it judges a design finding's fix with a fix call when the config turns the design pass off", async () => {
@@ -3843,66 +3307,35 @@ test("it judges a design finding's fix with a fix call when the config turns the
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Parse the header line',
     body: 'Parses the header line.',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[2] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[2] ?? '',
   });
 
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[1] ?? '',
-    files: ['src/scan.ts'],
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[2] ?? '',
-    files: ['src/scan.ts'],
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/scan.ts',
-    lines: [2],
-  });
-
-  const thread = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const thread = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/scan.ts',
     line: 2,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:finding {"id":"2222222222222222","title":"Split the header line with the library parser","path":"src/scan.ts","lens":"design","severity":"P2","riskClass":null,"writtenByChange":true,"head":"${repo.commits[1] ?? ''}"} -->`,
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'dev',
+    inReplyTo: thread.id,
     body: `fixed ${(repo.commits[2] ?? '').slice(0, 7)}`,
-    authorLogin: 'dev',
-    inReplyToID: thread.id,
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${repo.commits[1] ?? ''}","base":"${repo.commits[0] ?? ''}","reported":["2222222222222222"],"failedCalls":0} -->`,
   });
 
@@ -3916,8 +3349,8 @@ test("it judges a design finding's fix with a fix call when the config turns the
     ctx.buildContext(repo.path, stub.adapter),
   );
 
-  const summary = githubCollections.issueComments
-    .all()
+  const summary = github.issueComments
+    .list()
     .findLast((comment) => comment.body.includes('<!-- noslop:summary'));
 
   expect(stub.requests.map((request) => request.callID)).toStrictEqual([
@@ -3927,7 +3360,7 @@ test("it judges a design finding's fix with a fix call when the config turns the
 
   expect(summary?.body).toInclude('"confirmed":[]');
   expect(summary?.body).toInclude('(The scanner still splits by hand.)');
-  expect(githubCollections.checkRuns.all().at(-1)?.conclusion).toBe('failure');
+  expect(github.checkRuns.list().at(-1)?.conclusion).toBe('failure');
 });
 
 test('it confirms the fix of a design finding when the design call reports it no more and its fix call judges it fixed', async () => {
@@ -3945,66 +3378,35 @@ test('it confirms the fix of a design finding when the design call reports it no
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Parse the header line',
     body: 'Parses the header line.',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[2] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[2] ?? '',
   });
 
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[1] ?? '',
-    files: ['src/scan.ts'],
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[2] ?? '',
-    files: ['src/scan.ts'],
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/scan.ts',
-    lines: [2],
-  });
-
-  const thread = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const thread = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/scan.ts',
     line: 2,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:finding {"id":"2222222222222222","title":"Split the header line with the library parser","path":"src/scan.ts","lens":"design","severity":"P2","riskClass":null,"writtenByChange":true,"head":"${repo.commits[1] ?? ''}"} -->`,
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'dev',
+    inReplyTo: thread.id,
     body: `fixed ${(repo.commits[2] ?? '').slice(0, 7)}`,
-    authorLogin: 'dev',
-    inReplyToID: thread.id,
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${repo.commits[1] ?? ''}","base":"${repo.commits[0] ?? ''}","reported":["2222222222222222"],"failedCalls":0} -->`,
   });
 
@@ -4019,15 +3421,15 @@ test('it confirms the fix of a design finding when the design call reports it no
     ctx.buildContext(repo.path, stub.adapter),
   );
 
-  const summary = githubCollections.issueComments
-    .all()
+  const summary = github.issueComments
+    .list()
     .findLast((comment) => comment.body.includes('<!-- noslop:summary'));
 
   expect(summary?.body).toInclude(
     `"confirmed":["2222222222222222:${(repo.commits[2] ?? '').slice(0, 7)}"]`,
   );
 
-  expect(githubCollections.checkRuns.all().at(-1)?.conclusion).toBe('success');
+  expect(github.checkRuns.list().at(-1)?.conclusion).toBe('success');
 });
 
 test('it keeps a description finding when it reviews the whole pull request', async () => {
@@ -4038,14 +3440,12 @@ test('it keeps a description finding when it reviews the whole pull request', as
     { message: 'Fix the parser', files: { 'src/parse.ts': 'export const parse = 1;\n' } },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Fix the parser and the printer',
     body: 'Changes src/parse.ts and src/print.ts.',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[1] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[1] ?? '',
   });
 
   const stub = buildStubAdapter({
@@ -4161,12 +3561,10 @@ test('it runs --fixes-only on a pull request that no review covered yet with no 
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[1] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[1] ?? '',
   });
 
   const stub = buildStubAdapter({});
@@ -4179,7 +3577,7 @@ test('it runs --fixes-only on a pull request that no review covered yet with no 
   expect(code).toBe(0);
   expect(stub.requests).toStrictEqual([]);
 
-  expect(githubCollections.checkRuns.all().at(-1)).toMatchObject({
+  expect(github.checkRuns.list().at(-1)).toMatchObject({
     conclusion: 'success',
     title: 'No open finding (0)',
   });
@@ -4200,66 +3598,35 @@ test('it confirms a fixed reply under --fixes-only and posts nothing new', async
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Scan the header line',
     body: 'Scans the header line.',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[2] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[2] ?? '',
   });
 
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[1] ?? '',
-    files: ['src/scan.ts'],
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[2] ?? '',
-    files: ['src/scan.ts'],
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/scan.ts',
-    lines: [2],
-  });
-
-  const thread = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const thread = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/scan.ts',
     line: 2,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:finding {"id":"1111111111111111","title":"Reject an empty separator","path":"src/scan.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":true,"head":"${repo.commits[1] ?? ''}"} -->`,
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'dev',
+    inReplyTo: thread.id,
     body: `fixed ${(repo.commits[2] ?? '').slice(0, 7)}`,
-    authorLogin: 'dev',
-    inReplyToID: thread.id,
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${repo.commits[1] ?? ''}","base":"${repo.commits[0] ?? ''}","reported":["1111111111111111"],"failedCalls":0} -->`,
   });
 
@@ -4272,8 +3639,8 @@ test('it confirms a fixed reply under --fixes-only and posts nothing new', async
     ctx.buildContext(repo.path, stub.adapter),
   );
 
-  const summary = githubCollections.issueComments
-    .all()
+  const summary = github.issueComments
+    .list()
     .findLast((comment) => comment.body.includes('<!-- noslop:summary'));
 
   expect(summary?.body).toInclude(
@@ -4281,15 +3648,17 @@ test('it confirms a fixed reply under --fixes-only and posts nothing new', async
   );
 
   expect(summary?.body).not.toInclude('"reviews"');
-  expect(githubCollections.reviews.all()).toStrictEqual([]);
-  expect(githubCollections.reviewComments.all()).toHaveLength(2);
-  expect(githubCollections.issueComments.all()).toHaveLength(1);
-  expect(githubCollections.issues.all()).toStrictEqual([]);
-  expect(githubCollections.checkRuns.all().at(-1)?.conclusion).toBe('success');
+  expect(github.reviews.list()).toStrictEqual([]);
+  expect(github.reviewComments.list()).toHaveLength(2);
+  expect(github.issueComments.list()).toHaveLength(1);
+  expect(github.issues.list()).toStrictEqual([]);
+  expect(github.checkRuns.list().at(-1)?.conclusion).toBe('success');
 });
 
 test('it confirms a fixed reply under --fixes-only in a thread of the App the config names, with a token', async () => {
   const ctx = await setupTest();
+
+  github.tokens.seed({ token: 'ghp_reader', user: 'dev' });
 
   const repo = await createFixtureRepo([
     {
@@ -4309,66 +3678,35 @@ test('it confirms a fixed reply under --fixes-only in a thread of the App the co
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Scan the header line',
     body: 'Scans the header line.',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[2] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[2] ?? '',
   });
 
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[1] ?? '',
-    files: ['src/scan.ts'],
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[2] ?? '',
-    files: ['src/scan.ts'],
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/scan.ts',
-    lines: [2],
-  });
-
-  const thread = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const thread = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/scan.ts',
     line: 2,
-    authorLogin: 'example-reviewer[bot]',
-    authorType: 'Bot',
+    author: 'example-reviewer[bot]',
     body: `<!-- noslop:finding {"id":"1111111111111111","title":"Reject an empty separator","path":"src/scan.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":true,"head":"${repo.commits[1] ?? ''}"} -->`,
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'dev',
+    inReplyTo: thread.id,
     body: `fixed ${(repo.commits[2] ?? '').slice(0, 7)}`,
-    authorLogin: 'dev',
-    inReplyToID: thread.id,
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: 'example-reviewer[bot]',
-    authorType: 'Bot',
+    author: 'example-reviewer[bot]',
     body: `<!-- noslop:summary {"head":"${repo.commits[1] ?? ''}","base":"${repo.commits[0] ?? ''}","reported":["1111111111111111"],"failedCalls":0} -->`,
   });
 
@@ -4414,59 +3752,29 @@ test('it confirms a fixed reply under --fixes-only from the merge base when a re
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Scan the header line',
     body: 'Scans the header line.',
-    baseSha: repo.commits[1] ?? '',
-    headSha: repo.commits[4] ?? '',
+    baseSHA: repo.commits[1] ?? '',
+    headSHA: repo.commits[4] ?? '',
   });
 
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[3] ?? '',
-    files: ['src/scan.ts'],
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[4] ?? '',
-    files: ['src/scan.ts'],
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/scan.ts',
-    lines: [2],
-    blobSha: '1'.repeat(40),
-  });
-
-  const thread = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const thread = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/scan.ts',
     line: 2,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:finding {"id":"1111111111111111","title":"Reject an empty separator","path":"src/scan.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":true,"head":"${repo.commits[2] ?? ''}"} -->`,
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'dev',
+    inReplyTo: thread.id,
     body: `fixed ${(repo.commits[4] ?? '').slice(0, 7)}`,
-    authorLogin: 'dev',
-    inReplyToID: thread.id,
   });
 
   const key = buildNetChangeKey({
@@ -4475,12 +3783,10 @@ test('it confirms a fixed reply under --fixes-only from the merge base when a re
     files: [{ filename: 'src/scan.ts', status: 'modified', sha: '1'.repeat(40) }],
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${repo.commits[2] ?? ''}","key":${JSON.stringify(key)},"base":"${repo.commits[0] ?? ''}","reported":["1111111111111111"],"failedCalls":0} -->`,
   });
 
@@ -4493,8 +3799,8 @@ test('it confirms a fixed reply under --fixes-only from the merge base when a re
     ctx.buildContext(repo.path, stub.adapter),
   );
 
-  const summary = githubCollections.issueComments
-    .all()
+  const summary = github.issueComments
+    .list()
     .findLast((comment) => comment.body.includes('<!-- noslop:summary'));
 
   expect(summary?.body).toInclude(
@@ -4502,7 +3808,7 @@ test('it confirms a fixed reply under --fixes-only from the merge base when a re
   );
 
   expect(summary?.body).toInclude(`against \`${(repo.commits[1] ?? '').slice(0, 12)}\``);
-  expect(githubCollections.checkRuns.all().at(-1)?.conclusion).toBe('success');
+  expect(github.checkRuns.list().at(-1)?.conclusion).toBe('success');
 });
 
 test('it runs the fix call under --fixes-only when a rebase changed the patch of a file that no fix commit changes', async () => {
@@ -4530,67 +3836,27 @@ test('it runs the fix call under --fixes-only when a rebase changed the patch of
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
-    baseSha: repo.commits[1] ?? '',
-    headSha: repo.commits[4] ?? '',
+    baseSHA: repo.commits[1] ?? '',
+    headSHA: repo.commits[4] ?? '',
   });
 
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[3] ?? '',
-    files: ['src/scan.ts', 'src/parse.ts'],
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[4] ?? '',
-    files: ['src/scan.ts'],
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/scan.ts',
-    lines: [2],
-    blobSha: '1'.repeat(40),
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/parse.ts',
-    status: 'added',
-    lines: [1],
-    blobSha: '2'.repeat(40),
-  });
-
-  const thread = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const thread = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/scan.ts',
     line: 2,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:finding {"id":"1111111111111111","title":"Reject an empty separator","path":"src/scan.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":true,"head":"${repo.commits[2] ?? ''}"} -->`,
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'dev',
+    inReplyTo: thread.id,
     body: `fixed ${(repo.commits[4] ?? '').slice(0, 7)}`,
-    authorLogin: 'dev',
-    inReplyToID: thread.id,
   });
 
   const key = buildNetChangeKey({
@@ -4599,12 +3865,10 @@ test('it runs the fix call under --fixes-only when a rebase changed the patch of
     files: [{ filename: 'src/scan.ts', status: 'modified', sha: '1'.repeat(40) }],
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${repo.commits[2] ?? ''}","key":${JSON.stringify(key)},"base":"${repo.commits[0] ?? ''}","reported":["1111111111111111"],"failedCalls":0} -->`,
   });
 
@@ -4621,8 +3885,8 @@ test('it runs the fix call under --fixes-only when a rebase changed the patch of
   expect(stub.requests.map((request) => request.callID)).toStrictEqual(['fix-1111111111111111']);
   expect(stub.requests[0]?.prompt).toInclude('+export const parse = 1;');
 
-  expect(githubCollections.checkRuns.all().at(-1)).toMatchObject({
-    headSha: repo.commits[4] ?? '',
+  expect(github.checkRuns.list().at(-1)).toMatchObject({
+    sha: repo.commits[4] ?? '',
     conclusion: 'success',
   });
 });
@@ -4652,41 +3916,27 @@ test('it runs the fix call of a bare fixed reply under --fixes-only on a stacked
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
-    baseSha: repo.commits[3] ?? '',
-    headSha: repo.commits[5] ?? '',
+    baseSHA: repo.commits[3] ?? '',
+    headSHA: repo.commits[5] ?? '',
   });
 
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/scan.ts',
-    lines: [2],
-    blobSha: '2'.repeat(40),
-  });
-
-  const thread = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const thread = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/scan.ts',
     line: 2,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:finding {"id":"1111111111111111","title":"Reject an empty separator","path":"src/scan.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":true,"head":"${repo.commits[2] ?? ''}"} -->`,
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'dev',
+    inReplyTo: thread.id,
     body: 'fixed',
-    authorLogin: 'dev',
-    inReplyToID: thread.id,
   });
 
   const key = buildNetChangeKey({
@@ -4695,12 +3945,10 @@ test('it runs the fix call of a bare fixed reply under --fixes-only on a stacked
     files: [{ filename: 'src/scan.ts', status: 'modified', sha: '1'.repeat(40) }],
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${repo.commits[2] ?? ''}","key":${JSON.stringify(key)},"reported":["1111111111111111"],"failedCalls":0} -->`,
   });
 
@@ -4717,8 +3965,8 @@ test('it runs the fix call of a bare fixed reply under --fixes-only on a stacked
   expect(stub.requests.map((request) => request.callID)).toStrictEqual(['fix-1111111111111111']);
   expect(stub.requests[0]?.prompt).not.toInclude('src/read.ts');
 
-  expect(githubCollections.checkRuns.all().at(-1)).toMatchObject({
-    headSha: repo.commits[5] ?? '',
+  expect(github.checkRuns.list().at(-1)).toMatchObject({
+    sha: repo.commits[5] ?? '',
     conclusion: 'success',
   });
 });
@@ -4741,20 +3989,16 @@ test('it runs --fixes-only with no fixed answer after a rebase when the summary 
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
-    baseSha: repo.commits[1] ?? '',
-    headSha: repo.commits[3] ?? '',
+    baseSHA: repo.commits[1] ?? '',
+    headSHA: repo.commits[3] ?? '',
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${repo.commits[2] ?? ''}","base":"${repo.commits[0] ?? ''}","reported":[],"failedCalls":0} -->`,
   });
 
@@ -4765,16 +4009,16 @@ test('it runs --fixes-only with no fixed answer after a rebase when the summary 
     ctx.buildContext(repo.path, stub.adapter),
   );
 
-  const summary = githubCollections.issueComments
-    .all()
+  const summary = github.issueComments
+    .list()
     .findLast((comment) => comment.body.includes('<!-- noslop:summary'));
 
   expect(code).toBe(0);
   expect(stub.requests).toStrictEqual([]);
   expect(summary?.body).toInclude(`<!-- noslop:summary {"head":"${repo.commits[2] ?? ''}"`);
 
-  expect(githubCollections.checkRuns.all().at(-1)).toMatchObject({
-    headSha: repo.commits[3] ?? '',
+  expect(github.checkRuns.list().at(-1)).toMatchObject({
+    sha: repo.commits[3] ?? '',
     conclusion: 'success',
     title: 'No open finding (0)',
   });
@@ -4806,85 +4050,29 @@ test('it confirms a fixed reply under --fixes-only that names a fix commit the r
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Scan the header line',
     body: 'Scans the header line.',
-    baseSha: repo.commits[1] ?? '',
-    headSha: repo.commits[5] ?? '',
+    baseSHA: repo.commits[1] ?? '',
+    headSHA: repo.commits[5] ?? '',
   });
 
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[2] ?? '',
-    files: ['src/scan.ts'],
-    isOnBranch: false,
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[3] ?? '',
-    files: ['src/scan.ts'],
-    patches: {
-      'src/scan.ts':
-        '@@ -2,1 +2,1 @@\n-export const separator = "";\n+export const separator = ":";',
-    },
-    isOnBranch: false,
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[4] ?? '',
-    files: ['src/scan.ts'],
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[5] ?? '',
-    files: ['src/scan.ts'],
-    patches: {
-      'src/scan.ts':
-        '@@ -2,1 +2,1 @@\n-export const separator = "";\n+export const separator = ":";',
-    },
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/scan.ts',
-    lines: [2],
-    blobSha: '1'.repeat(40),
-  });
-
-  const thread = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const thread = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/scan.ts',
     line: 2,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:finding {"id":"1111111111111111","title":"Reject an empty separator","path":"src/scan.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":true,"head":"${repo.commits[2] ?? ''}"} -->`,
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'dev',
+    inReplyTo: thread.id,
     body: `fixed ${(repo.commits[3] ?? '').slice(0, 7)}`,
-    authorLogin: 'dev',
-    inReplyToID: thread.id,
   });
 
   const key = buildNetChangeKey({
@@ -4893,12 +4081,10 @@ test('it confirms a fixed reply under --fixes-only that names a fix commit the r
     files: [{ filename: 'src/scan.ts', status: 'modified', sha: '1'.repeat(40) }],
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${repo.commits[2] ?? ''}","key":${JSON.stringify(key)},"base":"${repo.commits[0] ?? ''}","reported":["1111111111111111"],"failedCalls":0} -->`,
   });
 
@@ -4911,8 +4097,8 @@ test('it confirms a fixed reply under --fixes-only that names a fix commit the r
     ctx.buildContext(repo.path, stub.adapter),
   );
 
-  const summary = githubCollections.issueComments
-    .all()
+  const summary = github.issueComments
+    .list()
     .findLast((comment) => comment.body.includes('<!-- noslop:summary'));
 
   expect(summary?.body).toInclude(
@@ -4920,7 +4106,7 @@ test('it confirms a fixed reply under --fixes-only that names a fix commit the r
   );
 
   expect(summary?.body).toInclude(`against \`${(repo.commits[1] ?? '').slice(0, 12)}\``);
-  expect(githubCollections.checkRuns.all().at(-1)?.conclusion).toBe('success');
+  expect(github.checkRuns.list().at(-1)?.conclusion).toBe('success');
 });
 
 test('it keeps the review of a fixes-only run at a clean rebase of its head, so the check passes with no run', async () => {
@@ -4949,67 +4135,35 @@ test('it keeps the review of a fixes-only run at a clean rebase of its head, so 
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Scan the header line',
     body: 'Scans the header line.',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[3] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[3] ?? '',
   });
 
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[2] ?? '',
-    files: ['src/scan.ts'],
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[3] ?? '',
-    files: ['src/scan.ts'],
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/scan.ts',
-    lines: [1, 2],
-    patch: '@@ -1 +1,2 @@\n export const zero = 0;\n+export const separator = ":";',
-  });
-
-  const thread = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const thread = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/scan.ts',
     line: 2,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:finding {"id":"1111111111111111","title":"Reject an empty separator","path":"src/scan.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":true,"head":"${repo.commits[2] ?? ''}"} -->`,
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'dev',
+    inReplyTo: thread.id,
     body: `fixed ${repo.commits[3] ?? ''}`,
-    authorLogin: 'dev',
-    inReplyToID: thread.id,
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${repo.commits[2] ?? ''}","base":"${repo.commits[0] ?? ''}","reported":["1111111111111111"],"failedCalls":0} -->`,
   });
 
@@ -5024,26 +4178,17 @@ test('it keeps the review of a fixes-only run at a clean rebase of its head, so 
     context,
   );
 
-  await githubCollections.pullRequests.update((query) => query.where({ number: 9 }), {
-    data(record) {
-      record.baseSha = repo.commits[1] ?? '';
-      record.headSha = repo.commits[5] ?? '';
-    },
-  });
-
-  await githubCollections.pullFiles.update((query) => query.where({ number: 9 }), {
-    data(record) {
-      record.patch = '@@ -1,1 +1,2 @@\n export const zero = 0;\n+export const separator = ":";';
-    },
-  });
+  github.branches.update({ repo: 'example/app', name: 'main' }, { sha: repo.commits[1] ?? '' });
+  github.branches.update({ repo: 'example/app', name: 'change-9' }, { sha: repo.commits[5] ?? '' });
+  github.pulls.update({ repo: 'example/app', number: 9 }, { baseSHA: repo.commits[1] ?? '' });
 
   const code = await runCLI(['check', '--pr', '9', '--repo', 'example/app'], context);
 
   expect(code).toBe(0);
   expect(stub.requests).toHaveLength(1);
 
-  expect(githubCollections.checkRuns.all().at(-1)).toMatchObject({
-    headSha: repo.commits[5] ?? '',
+  expect(github.checkRuns.list().at(-1)).toMatchObject({
+    sha: repo.commits[5] ?? '',
     conclusion: 'success',
   });
 });
@@ -5074,67 +4219,35 @@ test('it keeps the review of a fixes-only run at a conflict-free merge of the ba
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Scan the header line',
     body: 'Scans the header line.',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[2] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[2] ?? '',
   });
 
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[1] ?? '',
-    files: ['src/scan.ts'],
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[2] ?? '',
-    files: ['src/scan.ts'],
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/scan.ts',
-    lines: [1, 2],
-    patch: '@@ -1 +1,2 @@\n export const zero = 0;\n+export const separator = ":";',
-  });
-
-  const thread = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const thread = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/scan.ts',
     line: 2,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:finding {"id":"1111111111111111","title":"Reject an empty separator","path":"src/scan.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":true,"head":"${repo.commits[1] ?? ''}"} -->`,
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'dev',
+    inReplyTo: thread.id,
     body: `fixed ${repo.commits[2] ?? ''}`,
-    authorLogin: 'dev',
-    inReplyToID: thread.id,
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${repo.commits[1] ?? ''}","base":"${repo.commits[0] ?? ''}","reported":["1111111111111111"],"failedCalls":0} -->`,
   });
 
@@ -5149,27 +4262,17 @@ test('it keeps the review of a fixes-only run at a conflict-free merge of the ba
     context,
   );
 
-  await githubCollections.pullRequests.update((query) => query.where({ number: 9 }), {
-    data(record) {
-      record.baseSha = repo.commits[3] ?? '';
-      record.headSha = repo.commits[4] ?? '';
-    },
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[4] ?? '',
-  });
+  github.branches.update({ repo: 'example/app', name: 'main' }, { sha: repo.commits[3] ?? '' });
+  github.branches.update({ repo: 'example/app', name: 'change-9' }, { sha: repo.commits[4] ?? '' });
+  github.pulls.update({ repo: 'example/app', number: 9 }, { baseSHA: repo.commits[3] ?? '' });
 
   const code = await runCLI(['check', '--pr', '9', '--repo', 'example/app'], context);
 
   expect(code).toBe(0);
   expect(stub.requests).toHaveLength(1);
 
-  expect(githubCollections.checkRuns.all().at(-1)).toMatchObject({
-    headSha: repo.commits[4] ?? '',
+  expect(github.checkRuns.list().at(-1)).toMatchObject({
+    sha: repo.commits[4] ?? '',
     conclusion: 'success',
   });
 });
@@ -5193,67 +4296,35 @@ test('it passes the check with no open finding at a new head whose late push cha
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Scan the header line',
     body: 'Scans the header line.',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[2] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[2] ?? '',
   });
 
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[1] ?? '',
-    files: ['src/scan.ts'],
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[2] ?? '',
-    files: ['src/scan.ts'],
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/scan.ts',
-    lines: [1, 2],
-    patch: '@@ -1 +1,2 @@\n export const zero = 0;\n+export const separator = ":";',
-  });
-
-  const thread = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const thread = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/scan.ts',
     line: 2,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:finding {"id":"1111111111111111","title":"Reject an empty separator","path":"src/scan.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":true,"head":"${repo.commits[1] ?? ''}"} -->`,
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'dev',
+    inReplyTo: thread.id,
     body: `fixed ${repo.commits[2] ?? ''}`,
-    authorLogin: 'dev',
-    inReplyToID: thread.id,
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${repo.commits[1] ?? ''}","base":"${repo.commits[0] ?? ''}","reported":["1111111111111111"],"failedCalls":0} -->`,
   });
 
@@ -5268,30 +4339,12 @@ test('it passes the check with no open finding at a new head whose late push cha
     context,
   );
 
-  await githubCollections.pullRequests.update((query) => query.where({ number: 9 }), {
-    data(record) {
-      record.headSha = repo.commits[3] ?? '';
-    },
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[3] ?? '',
-    files: ['src/scan.ts'],
-  });
-
-  await githubCollections.pullFiles.update((query) => query.where({ number: 9 }), {
-    data(record) {
-      record.patch = '@@ -1 +1,2 @@\n export const zero = 0;\n+export const separator = ";";';
-    },
-  });
+  github.branches.update({ repo: 'example/app', name: 'change-9' }, { sha: repo.commits[3] ?? '' });
 
   await runCLI(['check', '--pr', '9', '--repo', 'example/app'], context);
 
-  expect(githubCollections.checkRuns.all().at(-1)).toMatchObject({
-    headSha: repo.commits[3] ?? '',
+  expect(github.checkRuns.list().at(-1)).toMatchObject({
+    sha: repo.commits[3] ?? '',
     conclusion: 'success',
     title: 'No open finding (1)',
   });
@@ -5324,46 +4377,18 @@ test('it makes no call and posts no finding over a merge whose resolution drops 
 
   const merge = repo.commits[3] ?? '';
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Retry a failed request',
     body: 'Retries a failed request 3 times.',
-    baseSha: repo.commits[2] ?? '',
-    headSha: merge,
+    baseSHA: repo.commits[2] ?? '',
+    headSHA: merge,
   });
 
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    sha: repo.commits[1] ?? '',
-    files: ['src/options.ts'],
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: merge,
-    files: ['src/options.ts'],
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/options.ts',
-    lines: [1],
-  });
-
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${repo.commits[1] ?? ''}","base":"${repo.commits[0] ?? ''}","reported":[],"failedCalls":0} -->`,
   });
 
@@ -5377,8 +4402,8 @@ test('it makes no call and posts no finding over a merge whose resolution drops 
   expect({
     code,
     requests: stub.requests,
-    comments: githubCollections.reviewComments.all(),
-    conclusion: githubCollections.checkRuns.all().at(-1)?.conclusion,
+    comments: github.reviewComments.list(),
+    conclusion: github.checkRuns.list().at(-1)?.conclusion,
   }).toStrictEqual({ code: 0, requests: [], comments: [], conclusion: 'success' });
 });
 
@@ -5397,66 +4422,35 @@ test('it rejects a fixed reply under --fixes-only when the call finds the fix do
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Scan the header line',
     body: 'Scans the header line.',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[2] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[2] ?? '',
   });
 
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[1] ?? '',
-    files: ['src/scan.ts'],
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[2] ?? '',
-    files: ['src/scan.ts'],
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/scan.ts',
-    lines: [1, 2],
-  });
-
-  const thread = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const thread = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/scan.ts',
     line: 2,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:finding {"id":"1111111111111111","title":"Reject an empty separator","path":"src/scan.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":true,"head":"${repo.commits[1] ?? ''}"} -->`,
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'dev',
+    inReplyTo: thread.id,
     body: `fixed ${(repo.commits[2] ?? '').slice(0, 7)}`,
-    authorLogin: 'dev',
-    inReplyToID: thread.id,
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${repo.commits[1] ?? ''}","base":"${repo.commits[0] ?? ''}","reported":["1111111111111111"],"failedCalls":0} -->`,
   });
 
@@ -5471,8 +4465,8 @@ test('it rejects a fixed reply under --fixes-only when the call finds the fix do
     ctx.buildContext(repo.path, stub.adapter),
   );
 
-  const summary = githubCollections.issueComments
-    .all()
+  const summary = github.issueComments
+    .list()
     .findLast((comment) => comment.body.includes('<!-- noslop:summary'));
 
   expect(summary?.body).toInclude(
@@ -5480,10 +4474,10 @@ test('it rejects a fixed reply under --fixes-only when the call finds the fix do
   );
 
   expect(summary?.body).toInclude('"confirmed":[]');
-  expect(githubCollections.reviewComments.all()).toHaveLength(2);
+  expect(github.reviewComments.list()).toHaveLength(2);
 
-  expect(githubCollections.checkRuns.all().at(-1)).toMatchObject({
-    headSha: repo.commits[2] ?? '',
+  expect(github.checkRuns.list().at(-1)).toMatchObject({
+    sha: repo.commits[2] ?? '',
     conclusion: 'failure',
     summary: expect.toInclude(
       '`1111111111111111` Reject an empty separator: the re-review still finds it',
@@ -5505,69 +4499,45 @@ test('it passes the check under --fixes-only with no call when the only open fin
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Route each command word',
     body: 'Routes each command word.',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[1] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[1] ?? '',
   });
 
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[1] ?? '',
-    files: ['src/route.ts'],
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/route.ts',
-    lines: [2],
-  });
-
-  const thread = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const thread = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/route.ts',
     line: 2,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:finding {"id":"1111111111111111","title":"Parse the route words through the argument parser","path":"src/route.ts","lens":"architecture-and-boundaries","severity":"P2","riskClass":null,"writtenByChange":true,"head":"${repo.commits[1] ?? ''}"} -->`,
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'dev',
+    inReplyTo: thread.id,
     body: `1111111111111111 fixed ${(repo.commits[1] ?? '').slice(0, 7)}`,
-    authorLogin: 'dev',
-    inReplyToID: thread.id,
-    createdAt: '2026-03-02T05:05:00.000Z',
+    createdAt: '2026-03-02T05:05:00Z',
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'dev',
+    inReplyTo: thread.id,
     body: 'not-a-defect each command parses its own words with its own argument parser\n\nThe rule asks for "the CLI library\'s argument parser", and each command uses one.',
-    authorLogin: 'dev',
-    inReplyToID: thread.id,
-    createdAt: '2026-03-02T08:48:00.000Z',
+    createdAt: '2026-03-02T08:48:00Z',
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${repo.commits[1] ?? ''}","base":"${repo.commits[0] ?? ''}","reported":["1111111111111111"],"failedCalls":0,"confirmed":[]} -->`,
   });
 
@@ -5580,8 +4550,8 @@ test('it passes the check under --fixes-only with no call when the only open fin
 
   expect(stub.requests).toStrictEqual([]);
 
-  expect(githubCollections.checkRuns.all().at(-1)).toMatchObject({
-    headSha: repo.commits[1] ?? '',
+  expect(github.checkRuns.list().at(-1)).toMatchObject({
+    sha: repo.commits[1] ?? '',
     conclusion: 'success',
     title: 'No open finding (1)',
   });
@@ -5608,66 +4578,35 @@ test('it confirms a fixed reply to a static finding under --fixes-only when its 
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Test the scanner',
     body: 'Tests the scanner.',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[2] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[2] ?? '',
   });
 
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[1] ?? '',
-    files: ['src/scan.test.ts'],
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[2] ?? '',
-    files: ['src/scan.test.ts'],
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/scan.test.ts',
-    lines: [1, 2, 3, 4, 5, 6],
-  });
-
-  const thread = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const thread = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/scan.test.ts',
     line: 4,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:finding {"id":"f3a135d185244d40","title":"Test \\"it splits on the separator\\" asserts nothing","path":"src/scan.test.ts","lens":"static","severity":"P2","riskClass":null,"writtenByChange":true,"head":"${repo.commits[1] ?? ''}"} -->`,
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'dev',
+    inReplyTo: thread.id,
     body: `fixed ${(repo.commits[2] ?? '').slice(0, 7)}`,
-    authorLogin: 'dev',
-    inReplyToID: thread.id,
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${repo.commits[1] ?? ''}","base":"${repo.commits[0] ?? ''}","reported":["f3a135d185244d40"],"failedCalls":0} -->`,
   });
 
@@ -5678,8 +4617,8 @@ test('it confirms a fixed reply to a static finding under --fixes-only when its 
     ctx.buildContext(repo.path, stub.adapter),
   );
 
-  const summary = githubCollections.issueComments
-    .all()
+  const summary = github.issueComments
+    .list()
     .findLast((comment) => comment.body.includes('<!-- noslop:summary'));
 
   expect(summary?.body).toInclude(
@@ -5687,11 +4626,11 @@ test('it confirms a fixed reply to a static finding under --fixes-only when its 
   );
 
   expect(stub.requests).toStrictEqual([]);
-  expect(githubCollections.reviews.all()).toStrictEqual([]);
-  expect(githubCollections.reviewComments.all()).toHaveLength(2);
-  expect(githubCollections.issueComments.all()).toHaveLength(1);
-  expect(githubCollections.issues.all()).toStrictEqual([]);
-  expect(githubCollections.checkRuns.all().at(-1)?.conclusion).toBe('success');
+  expect(github.reviews.list()).toStrictEqual([]);
+  expect(github.reviewComments.list()).toHaveLength(2);
+  expect(github.issueComments.list()).toHaveLength(1);
+  expect(github.issues.list()).toStrictEqual([]);
+  expect(github.checkRuns.list().at(-1)?.conclusion).toBe('success');
 });
 
 test('it confirms a fixed reply to a synced-copy finding under --fixes-only on a pull request that a sync author opened', async () => {
@@ -5719,75 +4658,36 @@ test('it confirms a fixed reply to a synced-copy finding under --fixes-only on a
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Sync the shared files',
     body: 'Brings the shared files up to date.',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[2] ?? '',
-    authorLogin: 'mirror-bot[bot]',
+    user: 'mirror-bot[bot]',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[2] ?? '',
   });
 
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[1] ?? '',
-    files: ['vendor/shared.ts', 'src/a.ts'],
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[2] ?? '',
-    files: ['vendor/shared.ts'],
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'vendor/shared.ts',
-    lines: [1],
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/a.ts',
-    lines: [1],
-  });
-
-  const thread = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const thread = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'vendor/shared.ts',
     line: 1,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:finding {"id":"5c0d1e2f3a4b5c6d","title":"Edit to the synced copy shared.ts","path":"vendor/shared.ts","lens":"static","severity":"P2","riskClass":null,"writtenByChange":true,"head":"${repo.commits[1] ?? ''}"} -->`,
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'feature-author',
+    inReplyTo: thread.id,
     body: `fixed ${(repo.commits[2] ?? '').slice(0, 7)}`,
-    authorLogin: 'feature-author',
-    inReplyToID: thread.id,
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${repo.commits[1] ?? ''}","base":"${repo.commits[0] ?? ''}","reported":["5c0d1e2f3a4b5c6d"],"failedCalls":0} -->`,
   });
 
@@ -5798,15 +4698,15 @@ test('it confirms a fixed reply to a synced-copy finding under --fixes-only on a
     ctx.buildContext(repo.path, stub.adapter),
   );
 
-  const summary = githubCollections.issueComments
-    .all()
+  const summary = github.issueComments
+    .list()
     .findLast((comment) => comment.body.includes('<!-- noslop:summary'));
 
   expect(summary?.body).toInclude(
     `"confirmed":["5c0d1e2f3a4b5c6d:${(repo.commits[2] ?? '').slice(0, 7)}"]`,
   );
 
-  expect(githubCollections.checkRuns.all().at(-1)?.conclusion).toBe('success');
+  expect(github.checkRuns.list().at(-1)?.conclusion).toBe('success');
 });
 
 test('it rejects a fixed reply to a static finding under --fixes-only when the static check still reports it, and fails the check', async () => {
@@ -5830,66 +4730,35 @@ test('it rejects a fixed reply to a static finding under --fixes-only when the s
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Test the scanner',
     body: 'Tests the scanner.',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[2] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[2] ?? '',
   });
 
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[1] ?? '',
-    files: ['src/scan.test.ts'],
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[2] ?? '',
-    files: ['src/scan.test.ts'],
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/scan.test.ts',
-    lines: [1, 2, 3, 4, 5, 6],
-  });
-
-  const thread = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const thread = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/scan.test.ts',
     line: 4,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:finding {"id":"f3a135d185244d40","title":"Test \\"it splits on the separator\\" asserts nothing","path":"src/scan.test.ts","lens":"static","severity":"P2","riskClass":null,"writtenByChange":true,"head":"${repo.commits[1] ?? ''}"} -->`,
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'dev',
+    inReplyTo: thread.id,
     body: `fixed ${(repo.commits[2] ?? '').slice(0, 7)}`,
-    authorLogin: 'dev',
-    inReplyToID: thread.id,
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${repo.commits[1] ?? ''}","base":"${repo.commits[0] ?? ''}","reported":["f3a135d185244d40"],"failedCalls":0} -->`,
   });
 
@@ -5900,8 +4769,8 @@ test('it rejects a fixed reply to a static finding under --fixes-only when the s
     ctx.buildContext(repo.path, stub.adapter),
   );
 
-  const summary = githubCollections.issueComments
-    .all()
+  const summary = github.issueComments
+    .list()
     .findLast((comment) => comment.body.includes('<!-- noslop:summary'));
 
   expect(summary?.body).toInclude(
@@ -5910,10 +4779,10 @@ test('it rejects a fixed reply to a static finding under --fixes-only when the s
 
   expect(summary?.body).toInclude('"confirmed":[]');
   expect(stub.requests).toStrictEqual([]);
-  expect(githubCollections.reviewComments.all()).toHaveLength(2);
+  expect(github.reviewComments.list()).toHaveLength(2);
 
-  expect(githubCollections.checkRuns.all().at(-1)).toMatchObject({
-    headSha: repo.commits[2] ?? '',
+  expect(github.checkRuns.list().at(-1)).toMatchObject({
+    sha: repo.commits[2] ?? '',
     conclusion: 'failure',
     summary: expect.toInclude(
       '`f3a135d185244d40` Test "it splits on the separator" asserts nothing: the re-review still finds it',
@@ -5949,68 +4818,29 @@ test('it rejects a fixed reply to a static finding under --fixes-only when a reb
     { message: 'Split a longer line', files: { 'src/scan.test.ts': notes + header + longer } },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Test the scanner',
     body: 'Tests the scanner.',
-    baseSha: repo.commits[1] ?? '',
-    headSha: repo.commits[4] ?? '',
+    baseSHA: repo.commits[1] ?? '',
+    headSHA: repo.commits[4] ?? '',
   });
 
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[2] ?? '',
-    files: ['src/scan.test.ts'],
-    isOnBranch: false,
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[3] ?? '',
-    files: ['src/scan.test.ts'],
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[4] ?? '',
-    files: ['src/scan.test.ts'],
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/scan.test.ts',
-    lines: [15, 16, 17, 18, 19],
-    blobSha: '1'.repeat(40),
-  });
-
-  const thread = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const thread = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/scan.test.ts',
     line: 6,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:finding {"id":"f3a135d185244d40","title":"Test \\"it splits on the separator\\" asserts nothing","path":"src/scan.test.ts","lens":"static","severity":"P2","riskClass":null,"writtenByChange":true,"head":"${repo.commits[2] ?? ''}"} -->`,
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'dev',
+    inReplyTo: thread.id,
     body: `fixed ${repo.commits[4] ?? ''}`,
-    authorLogin: 'dev',
-    inReplyToID: thread.id,
   });
 
   const key = buildNetChangeKey({
@@ -6019,12 +4849,10 @@ test('it rejects a fixed reply to a static finding under --fixes-only when a reb
     files: [{ filename: 'src/scan.test.ts', status: 'modified', sha: '1'.repeat(40) }],
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${repo.commits[2] ?? ''}","key":${JSON.stringify(key)},"base":"${repo.commits[0] ?? ''}","reported":["f3a135d185244d40"],"failedCalls":0} -->`,
   });
 
@@ -6035,8 +4863,8 @@ test('it rejects a fixed reply to a static finding under --fixes-only when a reb
     ctx.buildContext(repo.path, stub.adapter),
   );
 
-  const summary = githubCollections.issueComments
-    .all()
+  const summary = github.issueComments
+    .list()
     .findLast((comment) => comment.body.includes('<!-- noslop:summary'));
 
   expect(summary?.body).toInclude(
@@ -6045,8 +4873,8 @@ test('it rejects a fixed reply to a static finding under --fixes-only when a reb
 
   expect(summary?.body).toInclude('"confirmed":[]');
 
-  expect(githubCollections.checkRuns.all().at(-1)).toMatchObject({
-    headSha: repo.commits[4] ?? '',
+  expect(github.checkRuns.list().at(-1)).toMatchObject({
+    sha: repo.commits[4] ?? '',
     conclusion: 'failure',
   });
 });
@@ -6078,74 +4906,42 @@ test('it rejects a fixed reply to a format-only finding under --fixes-only by th
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Count the header fields',
     body: 'Fixes #3',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[2] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[2] ?? '',
   });
 
-  await githubCollections.issues.create({
-    owner: 'example',
-    repo: 'app',
+  github.issues.seed({
+    repo: 'example/app',
     number: 3,
     title: 'Count the header fields',
     body: 'The parser in src/header.ts counts no fields.',
   });
 
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[1] ?? '',
-    files: ['src/scan.ts'],
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[2] ?? '',
-    files: ['src/scan.ts'],
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/scan.ts',
-    lines: [1, 10],
-  });
-
-  const thread = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const thread = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/scan.ts',
     line: 1,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:finding {"id":"822c3dcaa0cd615c","title":"Format-only edit to scan.ts, outside the linked issue","path":"src/scan.ts","lens":"static","severity":"P2","riskClass":null,"writtenByChange":true,"head":"${repo.commits[1] ?? ''}"} -->`,
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'dev',
+    inReplyTo: thread.id,
     body: `fixed ${(repo.commits[2] ?? '').slice(0, 7)}`,
-    authorLogin: 'dev',
-    inReplyToID: thread.id,
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${repo.commits[1] ?? ''}","base":"${repo.commits[0] ?? ''}","reported":["822c3dcaa0cd615c"],"failedCalls":0} -->`,
   });
 
@@ -6156,8 +4952,8 @@ test('it rejects a fixed reply to a format-only finding under --fixes-only by th
     ctx.buildContext(repo.path, stub.adapter),
   );
 
-  const summary = githubCollections.issueComments
-    .all()
+  const summary = github.issueComments
+    .list()
     .findLast((comment) => comment.body.includes('<!-- noslop:summary'));
 
   expect(summary?.body).toInclude(
@@ -6166,8 +4962,8 @@ test('it rejects a fixed reply to a format-only finding under --fixes-only by th
 
   expect(stub.requests).toStrictEqual([]);
 
-  expect(githubCollections.checkRuns.all().at(-1)).toMatchObject({
-    headSha: repo.commits[2] ?? '',
+  expect(github.checkRuns.list().at(-1)).toMatchObject({
+    sha: repo.commits[2] ?? '',
     conclusion: 'failure',
     summary: expect.toInclude(
       '`822c3dcaa0cd615c` Format-only edit to scan.ts, outside the linked issue: the re-review still finds it',
@@ -6190,107 +4986,70 @@ test('it makes one call per fixed reply under --fixes-only, no lens call, and ju
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Scan the header line',
     body: 'Scans the header line.',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[2] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[2] ?? '',
   });
 
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[1] ?? '',
-    files: ['src/scan.ts'],
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[2] ?? '',
-    files: ['src/scan.ts'],
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/scan.ts',
-    lines: [2],
-  });
-
-  const thread = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const thread = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/scan.ts',
     line: 2,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:finding {"id":"1111111111111111","title":"Reject an empty separator","path":"src/scan.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":true,"head":"${repo.commits[1] ?? ''}"} -->`,
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'dev',
+    inReplyTo: thread.id,
     body: `fixed ${(repo.commits[2] ?? '').slice(0, 7)}`,
-    authorLogin: 'dev',
-    inReplyToID: thread.id,
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${repo.commits[1] ?? ''}","base":"${repo.commits[0] ?? ''}","reported":["1111111111111111"],"failedCalls":0} -->`,
   });
 
-  const other = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const other = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/scan.ts',
     line: 1,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:finding {"id":"2222222222222222","title":"Name the zero constant","path":"src/scan.ts","lens":"naming-shape-and-comments","severity":"P3","riskClass":null,"writtenByChange":false,"head":"${repo.commits[1] ?? ''}"} -->`,
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'dev',
+    inReplyTo: other.id,
     body: 'not-a-defect the name matches the protocol field',
-    authorLogin: 'dev',
-    inReplyToID: other.id,
   });
 
-  const trim = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const trim = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/scan.ts',
     line: 2,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:finding {"id":"3333333333333333","title":"Trim the separator before the split","path":"src/scan.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":true,"head":"${repo.commits[1] ?? ''}"} -->`,
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'dev',
+    inReplyTo: trim.id,
     body: `fixed ${(repo.commits[2] ?? '').slice(0, 7)}`,
-    authorLogin: 'dev',
-    inReplyToID: trim.id,
   });
 
   const stub = buildStubAdapter({
@@ -6315,8 +5074,8 @@ test('it makes one call per fixed reply under --fixes-only, no lens call, and ju
 
   const output = reviewResultSchema.parse(JSON.parse(ctx.stdout.join('')));
 
-  const summary = githubCollections.issueComments
-    .all()
+  const summary = github.issueComments
+    .list()
     .findLast((comment) => comment.body.includes('<!-- noslop:summary'));
 
   expect(stub.requests.map((request) => request.callID)).toIncludeSameMembers([
@@ -6370,65 +5129,46 @@ test('it makes one fix call per fixed reply under --fixes-only on a pull request
 
   const head = repo.commits[4] ?? '';
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Scan the header line',
     body: 'Scans the header line.',
-    baseSha: repo.commits[3] ?? '',
-    headSha: head,
+    baseSHA: repo.commits[3] ?? '',
+    headSHA: head,
   });
 
-  for (const path of ['src/scan.ts', 'src/trim.ts', 'src/table.ts']) {
-    await githubCollections.pullFiles.create({
-      owner: 'example',
-      repo: 'app',
-      number: 9,
-      path,
-      lines: [1],
-    });
-  }
-
-  const separator = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const separator = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/scan.ts',
     line: 1,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:finding {"id":"1111111111111111","title":"Reject an empty separator","path":"src/scan.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":true,"head":"${repo.commits[1] ?? ''}"} -->`,
   });
 
-  const trim = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const trim = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/trim.ts',
     line: 1,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:finding {"id":"3333333333333333","title":"Trim the line before the split","path":"src/trim.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":true,"head":"${repo.commits[1] ?? ''}"} -->`,
   });
 
   for (const thread of [separator, trim]) {
-    await githubCollections.reviewComments.create({
-      owner: 'example',
-      repo: 'app',
+    github.reviewComments.seed({
+      repo: 'example/app',
       number: 9,
+      author: 'dev',
+      inReplyTo: thread.id,
       body: 'fixed',
-      authorLogin: 'dev',
-      inReplyToID: thread.id,
     });
   }
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${repo.commits[1] ?? ''}","reported":["1111111111111111","3333333333333333"],"failedCalls":0} -->`,
   });
 
@@ -6454,8 +5194,8 @@ test('it makes one fix call per fixed reply under --fixes-only on a pull request
 
   const output = reviewResultSchema.parse(JSON.parse(ctx.stdout.join('')));
 
-  const summary = githubCollections.issueComments
-    .all()
+  const summary = github.issueComments
+    .list()
     .findLast((comment) => comment.body.includes('<!-- noslop:summary'));
 
   expect(stub.requests.map((request) => request.callID)).toIncludeSameMembers([
@@ -6488,78 +5228,45 @@ test('it confirms no fixed reply posted after a --fixes-only review that never c
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Scan the header line',
     body: 'Scans the header line.',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[2] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[2] ?? '',
   });
 
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[1] ?? '',
-    files: ['src/scan.ts'],
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[2] ?? '',
-    files: ['src/scan.ts'],
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/scan.ts',
-    lines: [2],
-  });
-
-  const thread = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const thread = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/scan.ts',
     line: 2,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:finding {"id":"1111111111111111","title":"Reject an empty separator","path":"src/scan.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":true,"head":"${repo.commits[1] ?? ''}"} -->`,
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${repo.commits[1] ?? ''}","base":"${repo.commits[0] ?? ''}","reported":["1111111111111111","2222222222222222"],"failedCalls":0} -->`,
   });
 
-  const checked = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const checked = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/scan.ts',
     line: 2,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:finding {"id":"2222222222222222","title":"Name the separator","path":"src/scan.ts","lens":"design","severity":"P2","riskClass":null,"writtenByChange":true,"head":"${repo.commits[1] ?? ''}"} -->`,
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'dev',
+    inReplyTo: checked.id,
     body: `fixed ${(repo.commits[2] ?? '').slice(0, 7)}`,
-    authorLogin: 'dev',
-    inReplyToID: checked.id,
   });
 
   const stub = buildStubAdapter({
@@ -6573,19 +5280,18 @@ test('it confirms no fixed reply posted after a --fixes-only review that never c
     context,
   );
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'dev',
+    inReplyTo: thread.id,
     body: `fixed ${(repo.commits[2] ?? '').slice(0, 7)}`,
-    authorLogin: 'dev',
-    inReplyToID: thread.id,
   });
 
   await runCLI(['check', '--pr', '9', '--repo', 'example/app'], context);
 
-  expect(githubCollections.checkRuns.all().at(-1)).toMatchObject({
-    headSha: repo.commits[2] ?? '',
+  expect(github.checkRuns.list().at(-1)).toMatchObject({
+    sha: repo.commits[2] ?? '',
     conclusion: 'failure',
     summary: expect.toInclude(
       `\`1111111111111111\` Reject an empty separator: no fix check has confirmed the commit ${(repo.commits[2] ?? '').slice(0, 7)} yet`,
@@ -6609,105 +5315,54 @@ test('it keeps a fixed reply posted after 2 --fixes-only reviews open until a --
     { message: 'Add a tab', files: { 'src/tab.ts': 'export const tab = "\\t";\n' } },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Scan the header line',
     body: 'Scans the header line.',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[2] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[2] ?? '',
   });
 
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[1] ?? '',
-    files: ['src/scan.ts'],
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[2] ?? '',
-    files: ['src/scan.ts'],
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[3] ?? '',
-    files: ['src/tab.ts'],
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/scan.ts',
-    lines: [2],
-  });
-
-  const thread = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const thread = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/scan.ts',
     line: 2,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:finding {"id":"1111111111111111","title":"Reject an empty separator","path":"src/scan.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":true,"head":"${repo.commits[1] ?? ''}"} -->`,
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${repo.commits[1] ?? ''}","base":"${repo.commits[0] ?? ''}","reported":["1111111111111111","2222222222222222","3333333333333333"],"failedCalls":0} -->`,
   });
 
-  const first = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const first = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/scan.ts',
     line: 2,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:finding {"id":"2222222222222222","title":"Name the separator","path":"src/scan.ts","lens":"design","severity":"P2","riskClass":null,"writtenByChange":true,"head":"${repo.commits[1] ?? ''}"} -->`,
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'dev',
+    inReplyTo: first.id,
     body: `fixed ${(repo.commits[2] ?? '').slice(0, 7)}`,
-    authorLogin: 'dev',
-    inReplyToID: first.id,
   });
 
-  const second = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const second = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/scan.ts',
     line: 2,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:finding {"id":"3333333333333333","title":"Define the tab","path":"src/scan.ts","lens":"design","severity":"P2","riskClass":null,"writtenByChange":true,"head":"${repo.commits[1] ?? ''}"} -->`,
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/tab.ts',
-    lines: [1],
   });
 
   const stub = buildStubAdapter({
@@ -6723,19 +5378,14 @@ test('it keeps a fixed reply posted after 2 --fixes-only reviews open until a --
     context,
   );
 
-  await githubCollections.pullRequests.update((query) => query.where({ number: 9 }), {
-    data(record) {
-      record.headSha = repo.commits[3] ?? '';
-    },
-  });
+  github.branches.update({ repo: 'example/app', name: 'change-9' }, { sha: repo.commits[3] ?? '' });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'dev',
+    inReplyTo: second.id,
     body: `fixed ${(repo.commits[3] ?? '').slice(0, 7)}`,
-    authorLogin: 'dev',
-    inReplyToID: second.id,
   });
 
   await runCLI(
@@ -6743,18 +5393,17 @@ test('it keeps a fixed reply posted after 2 --fixes-only reviews open until a --
     context,
   );
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'dev',
+    inReplyTo: thread.id,
     body: `fixed ${(repo.commits[2] ?? '').slice(0, 7)}`,
-    authorLogin: 'dev',
-    inReplyToID: thread.id,
   });
 
   await runCLI(['check', '--pr', '9', '--repo', 'example/app'], context);
 
-  const before = githubCollections.checkRuns.all().at(-1);
+  const before = github.checkRuns.list().at(-1);
 
   await runCLI(
     ['review', '--pr', '9', '--repo', 'example/app', '--fixes-only', '--report', 'github'],
@@ -6774,8 +5423,8 @@ test('it keeps a fixed reply posted after 2 --fixes-only reviews open until a --
     'fix-1111111111111111',
   ]);
 
-  expect(githubCollections.checkRuns.all().at(-1)).toMatchObject({
-    headSha: repo.commits[3] ?? '',
+  expect(github.checkRuns.list().at(-1)).toMatchObject({
+    sha: repo.commits[3] ?? '',
     conclusion: 'success',
   });
 });
@@ -6796,74 +5445,35 @@ test('it runs --fixes-only with no fixed answer to check, keeps the summary on i
     { message: 'Add a tab', files: { 'src/tab.ts': 'export const tab = "\\t";\n' } },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Scan the header line',
     body: 'Scans the header line.',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[3] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[3] ?? '',
   });
 
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[1] ?? '',
-    files: ['src/scan.ts'],
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[2] ?? '',
-    files: ['src/scan.ts'],
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[3] ?? '',
-    files: ['src/tab.ts'],
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/scan.ts',
-    lines: [2],
-  });
-
-  const thread = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const thread = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/scan.ts',
     line: 2,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:finding {"id":"1111111111111111","title":"Reject an empty separator","path":"src/scan.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":true,"head":"${repo.commits[1] ?? ''}"} -->`,
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'dev',
+    inReplyTo: thread.id,
     body: `fixed ${(repo.commits[2] ?? '').slice(0, 7)}`,
-    authorLogin: 'dev',
-    inReplyToID: thread.id,
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${repo.commits[2] ?? ''}","base":"${repo.commits[1] ?? ''}","notReviewed":[],"checked":["1111111111111111"],"earlier":[{"base":"${repo.commits[0] ?? ''}","head":"${repo.commits[1] ?? ''}","reported":["1111111111111111"],"notReviewed":[]}],"reported":[],"failedCalls":0,"confirmed":["1111111111111111:${(repo.commits[2] ?? '').slice(0, 7)}"]} -->`,
   });
 
@@ -6879,16 +5489,16 @@ test('it runs --fixes-only with no fixed answer to check, keeps the summary on i
 
   await runCLI(['check', '--pr', '9', '--repo', 'example/app'], context);
 
-  const summary = githubCollections.issueComments
-    .all()
+  const summary = github.issueComments
+    .list()
     .findLast((comment) => comment.body.includes('<!-- noslop:summary'));
 
   expect({ code, stderr }).toStrictEqual({ code: 0, stderr: '' });
   expect(stub.requests).toStrictEqual([]);
   expect(summary?.body).toInclude(`{"head":"${repo.commits[2] ?? ''}"`);
 
-  expect(githubCollections.checkRuns.all().at(-1)).toMatchObject({
-    headSha: repo.commits[3] ?? '',
+  expect(github.checkRuns.list().at(-1)).toMatchObject({
+    sha: repo.commits[3] ?? '',
     conclusion: 'success',
     title: 'No open finding (1)',
   });
@@ -6909,57 +5519,27 @@ test('it confirms a fixed reply posted after a --fixes-only run that found no fi
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Scan the header line',
     body: 'Scans the header line.',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[2] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[2] ?? '',
   });
 
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[1] ?? '',
-    files: ['src/scan.ts'],
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[2] ?? '',
-    files: ['src/scan.ts'],
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/scan.ts',
-    lines: [2],
-  });
-
-  const thread = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const thread = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/scan.ts',
     line: 2,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:finding {"id":"1111111111111111","title":"Reject an empty separator","path":"src/scan.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":true,"head":"${repo.commits[1] ?? ''}"} -->`,
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${repo.commits[1] ?? ''}","base":"${repo.commits[0] ?? ''}","reported":["1111111111111111"],"failedCalls":0} -->`,
   });
 
@@ -6974,13 +5554,12 @@ test('it confirms a fixed reply posted after a --fixes-only run that found no fi
     context,
   );
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'dev',
+    inReplyTo: thread.id,
     body: `fixed ${(repo.commits[2] ?? '').slice(0, 7)}`,
-    authorLogin: 'dev',
-    inReplyToID: thread.id,
   });
 
   const code = await runCLI(
@@ -6990,8 +5569,8 @@ test('it confirms a fixed reply posted after a --fixes-only run that found no fi
 
   expect(code).toBe(0);
 
-  expect(githubCollections.checkRuns.all().at(-1)).toMatchObject({
-    headSha: repo.commits[2] ?? '',
+  expect(github.checkRuns.list().at(-1)).toMatchObject({
+    sha: repo.commits[2] ?? '',
     conclusion: 'success',
   });
 });
@@ -7022,95 +5601,37 @@ test('it confirms a fixed reply posted after a clean rebase under --fixes-only, 
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Scan the header line',
     body: 'Scans the header line.',
-    baseSha: repo.commits[1] ?? '',
-    headSha: repo.commits[5] ?? '',
+    baseSHA: repo.commits[1] ?? '',
+    headSHA: repo.commits[5] ?? '',
   });
 
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[2] ?? '',
-    files: ['src/scan.ts'],
-    isOnBranch: false,
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[3] ?? '',
-    files: ['src/scan.ts'],
-    patches: {
-      'src/scan.ts':
-        '@@ -2,1 +2,1 @@\n-export const separator = "";\n+export const separator = ":";',
-    },
-    isOnBranch: false,
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[4] ?? '',
-    files: ['src/scan.ts'],
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[5] ?? '',
-    files: ['src/scan.ts'],
-    patches: {
-      'src/scan.ts':
-        '@@ -2,1 +2,1 @@\n-export const separator = "";\n+export const separator = ":";',
-    },
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/scan.ts',
-    lines: [1, 2],
-    blobSha: '1'.repeat(40),
-  });
-
-  const confirmed = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const confirmed = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/scan.ts',
     line: 2,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:finding {"id":"1111111111111111","title":"Reject an empty separator","path":"src/scan.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":true,"head":"${repo.commits[2] ?? ''}"} -->`,
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'dev',
+    inReplyTo: confirmed.id,
     body: `fixed ${repo.commits[3] ?? ''}`,
-    authorLogin: 'dev',
-    inReplyToID: confirmed.id,
   });
 
-  const late = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const late = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/scan.ts',
     line: 2,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:finding {"id":"2222222222222222","title":"Name the separator","path":"src/scan.ts","lens":"design","severity":"P2","riskClass":null,"writtenByChange":true,"head":"${repo.commits[2] ?? ''}"} -->`,
   });
 
@@ -7120,12 +5641,10 @@ test('it confirms a fixed reply posted after a clean rebase under --fixes-only, 
     files: [{ filename: 'src/scan.ts', status: 'modified', sha: '1'.repeat(40) }],
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${repo.commits[3] ?? ''}","key":${JSON.stringify(key)},"base":"${repo.commits[2] ?? ''}","notReviewed":[],"checked":["1111111111111111"],"earlier":[{"base":"${repo.commits[0] ?? ''}","head":"${repo.commits[2] ?? ''}","reported":["1111111111111111","2222222222222222"],"notReviewed":[]}],"reported":[],"failedCalls":0,"confirmed":["1111111111111111:${repo.commits[3] ?? ''}"]} -->`,
   });
 
@@ -7135,13 +5654,12 @@ test('it confirms a fixed reply posted after a clean rebase under --fixes-only, 
 
   const context = ctx.buildContext(repo.path, stub.adapter);
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'dev',
+    inReplyTo: late.id,
     body: `fixed ${(repo.commits[5] ?? '').slice(0, 7)}`,
-    authorLogin: 'dev',
-    inReplyToID: late.id,
   });
 
   const code = await runCLI(
@@ -7151,8 +5669,8 @@ test('it confirms a fixed reply posted after a clean rebase under --fixes-only, 
 
   expect({ code, stderr: ctx.stderr.join('') }).toStrictEqual({ code: 0, stderr: '' });
 
-  expect(githubCollections.checkRuns.all().at(-1)).toMatchObject({
-    headSha: repo.commits[5] ?? '',
+  expect(github.checkRuns.list().at(-1)).toMatchObject({
+    sha: repo.commits[5] ?? '',
     conclusion: 'success',
   });
 });
@@ -7184,120 +5702,52 @@ test('it confirms a fixed reply at a rewritten sha under --fixes-only when a len
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Split the plan into profiles',
     body: 'Splits the plan into a public and a private profile.',
-    baseSha: repo.commits[1] ?? '',
-    headSha: repo.commits[6] ?? '',
+    baseSHA: repo.commits[1] ?? '',
+    headSHA: repo.commits[6] ?? '',
   });
 
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[2] ?? '',
-    files: ['src/plan.ts'],
-    isOnBranch: false,
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[3] ?? '',
-    files: ['src/plan.test.ts'],
-    isOnBranch: false,
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[4] ?? '',
-    files: ['src/plan.ts'],
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[5] ?? '',
-    files: ['src/plan.test.ts'],
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[6] ?? '',
-    files: ['src/plan.ts'],
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/plan.ts',
-    lines: [2, 3],
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/plan.test.ts',
-    lines: [1],
-  });
-
-  const tested = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const tested = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/plan.ts',
     line: 2,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:finding {"id":"3333333333333333","title":"Test the public lanes","path":"src/plan.ts","lens":"tests","severity":"P2","riskClass":null,"writtenByChange":true,"head":"${repo.commits[2] ?? ''}"} -->`,
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'dev',
+    inReplyTo: tested.id,
     body: `fixed ${repo.commits[5] ?? ''}`,
-    authorLogin: 'dev',
-    inReplyToID: tested.id,
   });
 
-  const named = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const named = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/plan.ts',
     line: 2,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:finding {"id":"4444444444444444","title":"Name the private profile","path":"src/plan.ts","lens":"design","severity":"P2","riskClass":null,"writtenByChange":true,"head":"${repo.commits[2] ?? ''}"} -->`,
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'dev',
+    inReplyTo: named.id,
     body: `fixed ${repo.commits[6] ?? ''}`,
-    authorLogin: 'dev',
-    inReplyToID: named.id,
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${repo.commits[6] ?? ''}","base":"${repo.commits[5] ?? ''}","notReviewed":[],"checked":["4444444444444444"],"earlier":[{"base":"${repo.commits[0] ?? ''}","head":"${repo.commits[3] ?? ''}","reported":["4444444444444444"],"notReviewed":[]},{"base":"${repo.commits[2] ?? ''}","head":"${repo.commits[3] ?? ''}","reported":["4444444444444444"],"notReviewed":[],"checked":["3333333333333333"]},{"base":"${repo.commits[0] ?? ''}","head":"${repo.commits[2] ?? ''}","reported":["3333333333333333","4444444444444444"],"notReviewed":[]}],"reported":[],"failedCalls":0,"confirmed":["4444444444444444:${repo.commits[6] ?? ''}"]} -->`,
   });
 
@@ -7315,8 +5765,8 @@ test('it confirms a fixed reply at a rewritten sha under --fixes-only when a len
   expect({ code, stderr: ctx.stderr.join('') }).toStrictEqual({ code: 0, stderr: '' });
   expect(stub.requests.map((request) => request.callID)).toStrictEqual(['fix-3333333333333333']);
 
-  expect(githubCollections.checkRuns.all().at(-1)).toMatchObject({
-    headSha: repo.commits[6] ?? '',
+  expect(github.checkRuns.list().at(-1)).toMatchObject({
+    sha: repo.commits[6] ?? '',
     conclusion: 'success',
   });
 });
@@ -7347,101 +5797,35 @@ test('it confirms a fixed reply at a rewritten sha under --fixes-only after 2 re
     { message: 'Test the cache fallback', files: { 'src/cache.test.ts': 'test("fallback");\n' } },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Cache the install',
     body: 'Caches the install between runs.',
-    baseSha: repo.commits[2] ?? '',
-    headSha: repo.commits[7] ?? '',
+    baseSHA: repo.commits[2] ?? '',
+    headSHA: repo.commits[7] ?? '',
   });
 
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[3] ?? '',
-    files: ['src/cache.ts'],
-    isOnBranch: false,
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[4] ?? '',
-    files: ['src/cache.ts'],
-    isOnBranch: false,
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[5] ?? '',
-    files: ['src/cache.test.ts'],
-    isOnBranch: false,
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[6] ?? '',
-    files: ['src/cache.ts'],
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[7] ?? '',
-    files: ['src/cache.test.ts'],
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/cache.ts',
-    lines: [2],
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/cache.test.ts',
-    lines: [1],
-  });
-
-  const thread = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const thread = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/cache.ts',
     line: 2,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:finding {"id":"5555555555555555","title":"Test the cache fallback","path":"src/cache.ts","lens":"tests","severity":"P2","riskClass":null,"writtenByChange":true,"head":"${repo.commits[3] ?? ''}"} -->`,
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'dev',
+    inReplyTo: thread.id,
     body: `fixed ${repo.commits[7] ?? ''}`,
-    authorLogin: 'dev',
-    inReplyToID: thread.id,
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${repo.commits[7] ?? ''}","base":"${repo.commits[7] ?? ''}","notReviewed":[],"checked":[],"earlier":[{"base":"${repo.commits[4] ?? ''}","head":"${repo.commits[5] ?? ''}","reported":[],"notReviewed":[],"checked":["5555555555555555"]},{"base":"${repo.commits[0] ?? ''}","head":"${repo.commits[3] ?? ''}","reported":["5555555555555555"],"notReviewed":[]}],"reported":[],"failedCalls":0,"confirmed":[]} -->`,
   });
 
@@ -7459,8 +5843,8 @@ test('it confirms a fixed reply at a rewritten sha under --fixes-only after 2 re
   expect({ code, stderr: ctx.stderr.join('') }).toStrictEqual({ code: 0, stderr: '' });
   expect(stub.requests.map((request) => request.callID)).toStrictEqual(['fix-5555555555555555']);
 
-  expect(githubCollections.checkRuns.all().at(-1)).toMatchObject({
-    headSha: repo.commits[7] ?? '',
+  expect(github.checkRuns.list().at(-1)).toMatchObject({
+    sha: repo.commits[7] ?? '',
     conclusion: 'success',
   });
 });
@@ -7492,130 +5876,52 @@ test('it confirms a fixed reply at a rewritten sha under --fixes-only after 2 ca
     { message: 'Test the changed output', files: { 'src/gate.test.ts': 'test("changed");\n' } },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Add the path gate',
     body: 'Adds a gate on the changed paths.',
-    baseSha: repo.commits[2] ?? '',
-    headSha: repo.commits[8] ?? '',
+    baseSHA: repo.commits[2] ?? '',
+    headSHA: repo.commits[8] ?? '',
   });
 
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[3] ?? '',
-    files: ['src/gate.ts'],
-    isOnBranch: false,
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[4] ?? '',
-    files: ['src/gate.test.ts'],
-    isOnBranch: false,
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[5] ?? '',
-    files: ['src/gate.ts'],
-    isOnBranch: false,
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[6] ?? '',
-    files: ['src/gate.test.ts'],
-    isOnBranch: false,
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[7] ?? '',
-    files: ['src/gate.ts'],
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[8] ?? '',
-    files: ['src/gate.test.ts'],
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/gate.ts',
-    lines: [2],
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/gate.test.ts',
-    lines: [1],
-  });
-
-  const dismissed = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const dismissed = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/gate.ts',
     line: 2,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:finding {"id":"6666666666666666","title":"The pull request names a test file the change lacks","path":"src/gate.ts","lens":"static","severity":"P2","riskClass":null,"writtenByChange":true,"head":"${repo.commits[3] ?? ''}"} -->`,
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'dev',
+    inReplyTo: dismissed.id,
     body: 'not-a-defect the change adds the test file',
-    authorLogin: 'dev',
-    inReplyToID: dismissed.id,
   });
 
-  const thread = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const thread = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/gate.ts',
     line: 2,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:finding {"id":"7777777777777777","title":"Test the changed output","path":"src/gate.ts","lens":"tests","severity":"P2","riskClass":null,"writtenByChange":true,"head":"${repo.commits[3] ?? ''}"} -->`,
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'dev',
+    inReplyTo: thread.id,
     body: `fixed ${repo.commits[8] ?? ''}`,
-    authorLogin: 'dev',
-    inReplyToID: thread.id,
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${repo.commits[8] ?? ''}","base":"${repo.commits[8] ?? ''}","notReviewed":[],"checked":[],"earlier":[{"base":"${repo.commits[6] ?? ''}","head":"${repo.commits[6] ?? ''}","reported":[],"notReviewed":[],"checked":[]},{"base":"${repo.commits[3] ?? ''}","head":"${repo.commits[4] ?? ''}","reported":[],"notReviewed":[],"checked":["7777777777777777"]},{"base":"${repo.commits[0] ?? ''}","head":"${repo.commits[3] ?? ''}","reported":["6666666666666666","7777777777777777"],"notReviewed":[]}],"reported":[],"failedCalls":0,"confirmed":[]} -->`,
   });
 
@@ -7633,8 +5939,8 @@ test('it confirms a fixed reply at a rewritten sha under --fixes-only after 2 ca
   expect({ code, stderr: ctx.stderr.join('') }).toStrictEqual({ code: 0, stderr: '' });
   expect(stub.requests.map((request) => request.callID)).toStrictEqual(['fix-7777777777777777']);
 
-  expect(githubCollections.checkRuns.all().at(-1)).toMatchObject({
-    headSha: repo.commits[8] ?? '',
+  expect(github.checkRuns.list().at(-1)).toMatchObject({
+    sha: repo.commits[8] ?? '',
     conclusion: 'success',
   });
 });
@@ -7655,74 +5961,35 @@ test('it judges a --fixes-only fix from the last lens review and passes the chec
     { message: 'Add a tab', files: { 'src/tab.ts': 'export const tab = "\\t";\n' } },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Scan the header line',
     body: 'Scans the header line.',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[3] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[3] ?? '',
   });
 
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[1] ?? '',
-    files: ['src/scan.ts'],
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[2] ?? '',
-    files: ['src/scan.ts'],
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[3] ?? '',
-    files: ['src/tab.ts'],
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/scan.ts',
-    lines: [2],
-  });
-
-  const thread = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const thread = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/scan.ts',
     line: 2,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:finding {"id":"1111111111111111","title":"Reject an empty separator","path":"src/scan.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":true,"head":"${repo.commits[1] ?? ''}"} -->`,
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'dev',
+    inReplyTo: thread.id,
     body: `fixed ${(repo.commits[2] ?? '').slice(0, 7)}`,
-    authorLogin: 'dev',
-    inReplyToID: thread.id,
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${repo.commits[2] ?? ''}","lensHead":"${repo.commits[1] ?? ''}","reported":[],"failedCalls":1,"checked":[]} -->`,
   });
 
@@ -7735,14 +6002,14 @@ test('it judges a --fixes-only fix from the last lens review and passes the chec
     ctx.buildContext(repo.path, stub.adapter),
   );
 
-  const summary = githubCollections.issueComments
-    .all()
+  const summary = github.issueComments
+    .list()
     .findLast((comment) => comment.body.includes('<!-- noslop:summary'));
 
   expect(code).toBe(0);
   expect(summary?.body).toInclude(`against \`${(repo.commits[0] ?? '').slice(0, 12)}\``);
   expect(summary?.body).toInclude(`"lensHead":"${repo.commits[1] ?? ''}"`);
-  expect(githubCollections.checkRuns.all().at(-1)?.conclusion).toBe('success');
+  expect(github.checkRuns.list().at(-1)?.conclusion).toBe('success');
 });
 
 test('it runs --fixes-only after a lens review whose call failed and no lens review before it, and keeps the failed call in the summary', async () => {
@@ -7756,20 +6023,16 @@ test('it runs --fixes-only after a lens review whose call failed and no lens rev
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[1] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[1] ?? '',
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${repo.commits[1] ?? ''}","reported":[],"failedCalls":1} -->`,
   });
 
@@ -7780,15 +6043,15 @@ test('it runs --fixes-only after a lens review whose call failed and no lens rev
     ctx.buildContext(repo.path, stub.adapter),
   );
 
-  const summary = githubCollections.issueComments
-    .all()
+  const summary = github.issueComments
+    .list()
     .findLast((comment) => comment.body.includes('<!-- noslop:summary'));
 
   expect(code).toBe(0);
   expect(stub.requests).toStrictEqual([]);
   expect(summary?.body).toInclude('"failedCalls":1,');
 
-  expect(githubCollections.checkRuns.all().at(-1)).toMatchObject({
+  expect(github.checkRuns.list().at(-1)).toMatchObject({
     conclusion: 'success',
     title: 'No open finding (0)',
   });
@@ -7809,66 +6072,35 @@ test('it moves the summary head to the head a --fixes-only review read, so the c
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Scan the header line',
     body: 'Scans the header line.',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[2] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[2] ?? '',
   });
 
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[1] ?? '',
-    files: ['src/scan.ts'],
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[2] ?? '',
-    files: ['src/scan.ts'],
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/scan.ts',
-    lines: [2],
-  });
-
-  const thread = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const thread = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/scan.ts',
     line: 2,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:finding {"id":"1111111111111111","title":"Reject an empty separator","path":"src/scan.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":true,"head":"${repo.commits[1] ?? ''}"} -->`,
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'dev',
+    inReplyTo: thread.id,
     body: `fixed ${(repo.commits[2] ?? '').slice(0, 7)}`,
-    authorLogin: 'dev',
-    inReplyToID: thread.id,
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${repo.commits[1] ?? ''}","base":"${repo.commits[0] ?? ''}","reported":["1111111111111111"],"failedCalls":0} -->`,
   });
 
@@ -7887,15 +6119,15 @@ test('it moves the summary head to the head a --fixes-only review read, so the c
 
   const code = await runCLI(['check', '--pr', '9', '--repo', 'example/app'], context);
 
-  const summary = githubCollections.issueComments
-    .all()
+  const summary = github.issueComments
+    .list()
     .findLast((comment) => comment.body.includes('<!-- noslop:summary'));
 
   expect(summary?.body).toInclude(`{"head":"${repo.commits[2] ?? ''}"`);
   expect({ code, stderr: ctx.stderr.join('') }).toStrictEqual({ code: 0, stderr: '' });
 
-  expect(githubCollections.checkRuns.all().at(-1)).toMatchObject({
-    headSha: repo.commits[2] ?? '',
+  expect(github.checkRuns.list().at(-1)).toMatchObject({
+    sha: repo.commits[2] ?? '',
     conclusion: 'success',
   });
 });
@@ -7915,66 +6147,35 @@ test('it judges a bare fixed reply under --fixes-only at the head, strikes the f
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Scan the header line',
     body: 'Scans the header line.',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[2] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[2] ?? '',
   });
 
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[1] ?? '',
-    files: ['src/scan.ts'],
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[2] ?? '',
-    files: ['src/scan.ts'],
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/scan.ts',
-    lines: [2],
-  });
-
-  const thread = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const thread = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/scan.ts',
     line: 2,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `**P2 · Correctness** · Reject an empty separator\n\nAn empty separator splits the line into single characters.\n<!-- noslop:finding {"id":"1111111111111111","title":"Reject an empty separator","path":"src/scan.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":true,"head":"${repo.commits[1] ?? ''}"} -->`,
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'dev',
+    inReplyTo: thread.id,
     body: 'fixed',
-    authorLogin: 'dev',
-    inReplyToID: thread.id,
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${repo.commits[1] ?? ''}","base":"${repo.commits[0] ?? ''}","reported":["1111111111111111"],"failedCalls":0} -->`,
   });
 
@@ -7987,19 +6188,19 @@ test('it judges a bare fixed reply under --fixes-only at the head, strikes the f
     ctx.buildContext(repo.path, stub.adapter),
   );
 
-  const summary = githubCollections.issueComments
-    .all()
+  const summary = github.issueComments
+    .list()
     .findLast((comment) => comment.body.includes('<!-- noslop:summary'));
 
   expect(code).toBe(0);
   expect(stub.requests).toHaveLength(1);
   expect(summary?.body).toInclude('"confirmed":["1111111111111111:"]');
 
-  expect(githubCollections.reviewComments.all()[0]?.body).toStartWith(
+  expect(github.reviewComments.list()[0]?.body).toStartWith(
     '~~**P2 · Correctness** · Reject an empty separator~~\n✅ Fixed at the head\n',
   );
 
-  expect(githubCollections.checkRuns.all().at(-1)?.conclusion).toBe('success');
+  expect(github.checkRuns.list().at(-1)?.conclusion).toBe('success');
 });
 
 test('it makes a fix call for an open fixed reply on a normal review and strikes the finding it confirms', async () => {
@@ -8017,43 +6218,29 @@ test('it makes a fix call for an open fixed reply on a normal review and strikes
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Scan the header line',
     body: 'Scans the header line.',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[2] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[2] ?? '',
   });
 
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/scan.ts',
-    lines: [1, 2],
-    patch: '@@ -1 +1,2 @@\n export const zero = 0;\n+export const separator = ":";',
-  });
-
-  const thread = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const thread = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/scan.ts',
     line: 2,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `**P2 · Correctness** · Reject an empty separator\n\nAn empty separator splits the line into single characters.\n<!-- noslop:finding {"id":"1111111111111111","title":"Reject an empty separator","path":"src/scan.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":true,"head":"${repo.commits[1] ?? ''}"} -->`,
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'dev',
+    inReplyTo: thread.id,
     body: 'fixed',
-    authorLogin: 'dev',
-    inReplyToID: thread.id,
   });
 
   const key = buildNetChangeKey({
@@ -8069,12 +6256,10 @@ test('it makes a fix call for an open fixed reply on a normal review and strikes
     ],
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${repo.commits[1] ?? ''}","key":${JSON.stringify(key)},"reported":["1111111111111111"],"failedCalls":0} -->`,
   });
 
@@ -8095,11 +6280,11 @@ test('it makes a fix call for an open fixed reply on a normal review and strikes
     'fix-1111111111111111',
   ]);
 
-  expect(githubCollections.reviewComments.all()[0]?.body).toStartWith(
+  expect(github.reviewComments.list()[0]?.body).toStartWith(
     '~~**P2 · Correctness** · Reject an empty separator~~\n✅ Fixed at the head\n',
   );
 
-  expect(githubCollections.checkRuns.all().at(-1)?.conclusion).toBe('success');
+  expect(github.checkRuns.list().at(-1)?.conclusion).toBe('success');
 });
 
 test('it makes only the fix call on a review that reads no file and strikes the finding it confirms', async () => {
@@ -8120,43 +6305,29 @@ test('it makes only the fix call on a review that reads no file and strikes the 
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Add the separator',
     body: 'Adds the separator.',
-    baseSha: repo.commits[1] ?? '',
-    headSha: repo.commits[3] ?? '',
+    baseSHA: repo.commits[1] ?? '',
+    headSHA: repo.commits[3] ?? '',
   });
 
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/scan.ts',
-    lines: [1, 2],
-    patch: '@@ -1 +1,2 @@\n export const zero = 0;\n+export const separator = ":";',
-  });
-
-  const thread = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const thread = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/scan.ts',
     line: 2,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `**P2 · Correctness** · Reject an empty separator\n\nAn empty separator splits the line into single characters.\n<!-- noslop:finding {"id":"1111111111111111","title":"Reject an empty separator","path":"src/scan.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":true,"head":"${repo.commits[2] ?? ''}"} -->`,
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'dev',
+    inReplyTo: thread.id,
     body: 'fixed',
-    authorLogin: 'dev',
-    inReplyToID: thread.id,
   });
 
   const key = buildNetChangeKey({
@@ -8172,12 +6343,10 @@ test('it makes only the fix call on a review that reads no file and strikes the 
     ],
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${repo.commits[2] ?? ''}","key":${JSON.stringify(key)},"reported":["1111111111111111"],"failedCalls":0} -->`,
   });
 
@@ -8193,11 +6362,11 @@ test('it makes only the fix call on a review that reads no file and strikes the 
   expect(code).toBe(0);
   expect(stub.requests.map((request) => request.callID)).toStrictEqual(['fix-1111111111111111']);
 
-  expect(githubCollections.reviewComments.all()[0]?.body).toStartWith(
+  expect(github.reviewComments.list()[0]?.body).toStartWith(
     '~~**P2 · Correctness** · Reject an empty separator~~\n✅ Fixed at the head\n',
   );
 
-  expect(githubCollections.checkRuns.all().at(-1)?.conclusion).toBe('success');
+  expect(github.checkRuns.list().at(-1)?.conclusion).toBe('success');
 });
 
 test('it refuses to list the findings of a pull request number that is not a positive integer', async () => {
@@ -8237,22 +6406,18 @@ test('it lists no finding and exits 1 when a finding comment of the App holds a 
     { message: 'base', files: { 'src/scan.ts': 'export const zero = 0;\n' } },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[0] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[0] ?? '',
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/scan.ts',
     line: 1,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: '<!-- noslop:finding {"id":"1111111111111111","title":"Reject an empty separator"} -->',
   });
 
@@ -8278,12 +6443,10 @@ test('it lists each finding of a pull request with its state and the author of i
     { message: 'base', files: { 'src/scan.ts': 'export const zero = 0;\n' } },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[0] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[0] ?? '',
   });
 
   const findings = [
@@ -8296,33 +6459,28 @@ test('it lists each finding of a pull request with its state and the author of i
   ];
 
   for (const [id, severity, answer] of findings) {
-    const thread = await githubCollections.reviewComments.create({
-      owner: 'example',
-      repo: 'app',
+    const thread = github.reviewComments.seed({
+      repo: 'example/app',
       number: 9,
       path: 'src/scan.ts',
       line: 1,
-      authorLogin: STUB_APP_LOGIN,
-      authorType: 'Bot',
+      author: STUB_APP_LOGIN,
       body: `<!-- noslop:finding {"id":"${id}","title":"Reject an empty separator","path":"src/scan.ts","lens":"correctness","severity":"${severity}","riskClass":null,"writtenByChange":true} -->`,
     });
 
-    await githubCollections.reviewComments.create({
-      owner: 'example',
-      repo: 'app',
+    github.reviewComments.seed({
+      repo: 'example/app',
       number: 9,
-      body: answer,
-      authorLogin: 'dev',
-      inReplyToID: thread.id,
+      author: 'dev',
+      inReplyTo: thread.id,
+      body: answer ?? '',
     });
   }
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${repo.commits[0] ?? ''}","reported":[],"failedCalls":0,"confirmed":["1111111111111111:1a2b3c4"]} -->`,
   });
 
@@ -8396,8 +6554,8 @@ test('it lists each finding of a pull request with its state and the author of i
     ],
   });
 
-  expect(githubCollections.issueComments.all()).toHaveLength(1);
-  expect(githubCollections.checkRuns.all()).toStrictEqual([]);
+  expect(github.issueComments.list()).toHaveLength(1);
+  expect(github.checkRuns.list()).toStrictEqual([]);
 });
 
 test('it lists an accepted-risk finding as open when its author has no admin permission', async () => {
@@ -8407,27 +6565,14 @@ test('it lists an accepted-risk finding as open when its author has no admin per
     { message: 'base', files: { 'src/scan.ts': 'export const zero = 0;\n' } },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[0] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[0] ?? '',
   });
 
-  await githubCollections.collaborators.create({
-    owner: 'example',
-    repo: 'app',
-    login: 'maintainer',
-    permission: 'admin',
-  });
-
-  await githubCollections.collaborators.create({
-    owner: 'example',
-    repo: 'app',
-    login: 'dev',
-    permission: 'write',
-  });
+  github.collaborators.seed({ repo: 'example/app', login: 'maintainer', permission: 'admin' });
+  github.collaborators.seed({ repo: 'example/app', login: 'dev', permission: 'write' });
 
   const findings = [
     ['1111111111111111', 'dev'],
@@ -8435,24 +6580,21 @@ test('it lists an accepted-risk finding as open when its author has no admin per
   ];
 
   for (const [id, author] of findings) {
-    const thread = await githubCollections.reviewComments.create({
-      owner: 'example',
-      repo: 'app',
+    const thread = github.reviewComments.seed({
+      repo: 'example/app',
       number: 9,
       path: 'src/scan.ts',
       line: 1,
-      authorLogin: STUB_APP_LOGIN,
-      authorType: 'Bot',
+      author: STUB_APP_LOGIN,
       body: `<!-- noslop:finding {"id":"${id}","title":"Reject an empty separator","path":"src/scan.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":true} -->`,
     });
 
-    await githubCollections.reviewComments.create({
-      owner: 'example',
-      repo: 'app',
+    github.reviewComments.seed({
+      repo: 'example/app',
       number: 9,
+      author: author ?? '',
+      inReplyTo: thread.id,
       body: 'accepted-risk the scanner runs once per import',
-      authorLogin: author,
-      inReplyToID: thread.id,
     });
   }
 
@@ -8495,31 +6637,19 @@ test('it lists a finding deferred to a tracker key as deferred when a pattern of
   const ctx = await setupTest();
 
   const repo = await createFixtureRepo([
-    { message: 'base', files: { 'src/scan.ts': 'export const zero = 0;\n' } },
+    {
+      message: 'base',
+      files: {
+        'review.json': JSON.stringify({ issueKeys: [String.raw`ABC-\d+`] }),
+        'src/scan.ts': 'export const zero = 0;\n',
+      },
+    },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
-    baseRef: 'main',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[0] ?? '',
-  });
-
-  await githubCollections.branches.create({
-    owner: 'example',
-    repo: 'app',
-    name: 'main',
-    sha: repo.commits[0] ?? '',
-  });
-
-  await githubCollections.files.create({
-    owner: 'example',
-    repo: 'app',
-    ref: repo.commits[0] ?? '',
-    path: 'review.json',
-    content: JSON.stringify({ issueKeys: [String.raw`ABC-\d+`] }),
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[0] ?? '',
   });
 
   const findings = [
@@ -8529,24 +6659,21 @@ test('it lists a finding deferred to a tracker key as deferred when a pattern of
   ];
 
   for (const [id, answer] of findings) {
-    const thread = await githubCollections.reviewComments.create({
-      owner: 'example',
-      repo: 'app',
+    const thread = github.reviewComments.seed({
+      repo: 'example/app',
       number: 9,
       path: 'src/scan.ts',
       line: 1,
-      authorLogin: STUB_APP_LOGIN,
-      authorType: 'Bot',
+      author: STUB_APP_LOGIN,
       body: `<!-- noslop:finding {"id":"${id}","title":"Name the separator","path":"src/scan.ts","lens":"correctness","severity":"P3","riskClass":null,"writtenByChange":false} -->`,
     });
 
-    await githubCollections.reviewComments.create({
-      owner: 'example',
-      repo: 'app',
+    github.reviewComments.seed({
+      repo: 'example/app',
       number: 9,
-      body: answer,
-      authorLogin: 'dev',
-      inReplyToID: thread.id,
+      author: 'dev',
+      inReplyTo: thread.id,
+      body: answer ?? '',
     });
   }
 
@@ -8573,31 +6700,26 @@ test('it lists a finding deferred to a tracker key as deferred when a pattern of
 test('it exits 1 and sets no check run when the pull request moves to another base branch while the check reads its config', async () => {
   const ctx = await setupTest();
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    baseRef: 'main',
-    headSha: 'b'.repeat(40),
-  });
+  seedStubPull({ number: 9 });
 
-  await githubCollections.branches.create({
-    owner: 'example',
-    repo: 'app',
-    name: 'main',
-    sha: 'a'.repeat(40),
-  });
-
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${'b'.repeat(40)}","reported":[],"failedCalls":0} -->`,
   });
 
-  githubNetwork.use(createStubRetargetDuringRead({ number: 9, baseRef: 'release' }));
+  github.branches.seed({ repo: 'example/app', name: 'release' });
+
+  githubNetwork.use(
+    http.get(
+      `${GITHUB_API_URL}/repos/:owner/:repo/contents/*`,
+      () => {
+        github.pulls.update({ repo: 'example/app', number: 9 }, { base: 'release' });
+      },
+      { once: true },
+    ),
+  );
 
   const code = await runCLI(
     ['check', '--pr', '9', '--repo', 'example/app'],
@@ -8607,7 +6729,7 @@ test('it exits 1 and sets no check run when the pull request moves to another ba
   expect({
     code,
     stderr: ctx.stderr.join(''),
-    checkRuns: githubCollections.checkRuns.all(),
+    checkRuns: github.checkRuns.list(),
   }).toStrictEqual({
     code: 1,
     stderr:
@@ -8623,17 +6745,14 @@ test('it lists a deferred finding as open while its issue does not exist', async
     { message: 'base', files: { 'src/scan.ts': 'export const zero = 0;\n' } },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[0] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[0] ?? '',
   });
 
-  await githubCollections.issues.create({
-    owner: 'example',
-    repo: 'app',
+  github.issues.seed({
+    repo: 'example/app',
     number: 13,
     title: 'Split the scanner by token kind',
     body: 'The scanner reads every token kind in one loop.',
@@ -8645,24 +6764,21 @@ test('it lists a deferred finding as open while its issue does not exist', async
   ];
 
   for (const [id, answer] of findings) {
-    const thread = await githubCollections.reviewComments.create({
-      owner: 'example',
-      repo: 'app',
+    const thread = github.reviewComments.seed({
+      repo: 'example/app',
       number: 9,
       path: 'src/scan.ts',
       line: 1,
-      authorLogin: STUB_APP_LOGIN,
-      authorType: 'Bot',
+      author: STUB_APP_LOGIN,
       body: `<!-- noslop:finding {"id":"${id}","title":"Name the separator","path":"src/scan.ts","lens":"correctness","severity":"P3","riskClass":null,"writtenByChange":false} -->`,
     });
 
-    await githubCollections.reviewComments.create({
-      owner: 'example',
-      repo: 'app',
+    github.reviewComments.seed({
+      repo: 'example/app',
       number: 9,
-      body: answer,
-      authorLogin: 'dev',
-      inReplyToID: thread.id,
+      author: 'dev',
+      inReplyTo: thread.id,
+      body: answer ?? '',
     });
   }
 
@@ -8708,17 +6824,14 @@ test('it lists a deferred finding as open when the change wrote its code', async
     { message: 'base', files: { 'src/scan.ts': 'export const zero = 0;\n' } },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[0] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[0] ?? '',
   });
 
-  await githubCollections.issues.create({
-    owner: 'example',
-    repo: 'app',
+  github.issues.seed({
+    repo: 'example/app',
     number: 13,
     title: 'Split the scanner by token kind',
     body: 'The scanner reads every token kind in one loop.',
@@ -8730,24 +6843,21 @@ test('it lists a deferred finding as open when the change wrote its code', async
   ];
 
   for (const [id, writtenByChange] of findings) {
-    const thread = await githubCollections.reviewComments.create({
-      owner: 'example',
-      repo: 'app',
+    const thread = github.reviewComments.seed({
+      repo: 'example/app',
       number: 9,
       path: 'src/scan.ts',
       line: 1,
-      authorLogin: STUB_APP_LOGIN,
-      authorType: 'Bot',
+      author: STUB_APP_LOGIN,
       body: `<!-- noslop:finding {"id":"${id}","title":"Name the separator","path":"src/scan.ts","lens":"correctness","severity":"P3","riskClass":null,"writtenByChange":${writtenByChange}} -->`,
     });
 
-    await githubCollections.reviewComments.create({
-      owner: 'example',
-      repo: 'app',
+    github.reviewComments.seed({
+      repo: 'example/app',
       number: 9,
+      author: 'dev',
+      inReplyTo: thread.id,
       body: 'deferred #13',
-      authorLogin: 'dev',
-      inReplyToID: thread.id,
     });
   }
 
@@ -8793,17 +6903,14 @@ test('it lists a deferred P1, security or risk-class finding as open', async () 
     { message: 'base', files: { 'src/scan.ts': 'export const zero = 0;\n' } },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[0] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[0] ?? '',
   });
 
-  await githubCollections.issues.create({
-    owner: 'example',
-    repo: 'app',
+  github.issues.seed({
+    repo: 'example/app',
     number: 13,
     title: 'Split the scanner by token kind',
     body: 'The scanner reads every token kind in one loop.',
@@ -8817,24 +6924,21 @@ test('it lists a deferred P1, security or risk-class finding as open', async () 
   ];
 
   for (const [id, lens, severity, riskClass] of findings) {
-    const thread = await githubCollections.reviewComments.create({
-      owner: 'example',
-      repo: 'app',
+    const thread = github.reviewComments.seed({
+      repo: 'example/app',
       number: 9,
       path: 'src/scan.ts',
       line: 1,
-      authorLogin: STUB_APP_LOGIN,
-      authorType: 'Bot',
+      author: STUB_APP_LOGIN,
       body: `<!-- noslop:finding {"id":"${id}","title":"Name the separator","path":"src/scan.ts","lens":"${lens}","severity":"${severity}","riskClass":${riskClass},"writtenByChange":false} -->`,
     });
 
-    await githubCollections.reviewComments.create({
-      owner: 'example',
-      repo: 'app',
+    github.reviewComments.seed({
+      repo: 'example/app',
       number: 9,
+      author: 'dev',
+      inReplyTo: thread.id,
       body: 'deferred #13',
-      authorLogin: 'dev',
-      inReplyToID: thread.id,
     });
   }
 
@@ -8901,12 +7005,10 @@ test('it lists a fixed finding as open while the latest review still reports it'
     { message: 'base', files: { 'src/scan.ts': 'export const zero = 0;\n' } },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[0] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[0] ?? '',
   });
 
   const findings = [
@@ -8915,33 +7017,28 @@ test('it lists a fixed finding as open while the latest review still reports it'
   ];
 
   for (const [id, answer] of findings) {
-    const thread = await githubCollections.reviewComments.create({
-      owner: 'example',
-      repo: 'app',
+    const thread = github.reviewComments.seed({
+      repo: 'example/app',
       number: 9,
       path: 'src/scan.ts',
       line: 1,
-      authorLogin: STUB_APP_LOGIN,
-      authorType: 'Bot',
+      author: STUB_APP_LOGIN,
       body: `<!-- noslop:finding {"id":"${id}","title":"Reject an empty separator","path":"src/scan.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":true} -->`,
     });
 
-    await githubCollections.reviewComments.create({
-      owner: 'example',
-      repo: 'app',
+    github.reviewComments.seed({
+      repo: 'example/app',
       number: 9,
-      body: answer,
-      authorLogin: 'dev',
-      inReplyToID: thread.id,
+      author: 'dev',
+      inReplyTo: thread.id,
+      body: answer ?? '',
     });
   }
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${repo.commits[0] ?? ''}","reported":["1111111111111111"],"failedCalls":0,"confirmed":["1111111111111111:1a2b3c4","2222222222222222:5d6e7f8"]} -->`,
   });
 
@@ -8992,27 +7089,7 @@ test('it lists a fixed finding as open with its reason while no fix check has re
   const reviewed = repo.commits[1] ?? '';
   const fix = repo.commits[2] ?? '';
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    baseSha: repo.commits[0] ?? '',
-    headSha: fix,
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: reviewed,
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: fix,
-  });
+  seedFixturePull(repo, { number: 9, baseSHA: repo.commits[0] ?? '', headSHA: fix });
 
   const findings = [
     ['1111111111111111', `fixed ${fix.slice(0, 7)}`],
@@ -9021,33 +7098,28 @@ test('it lists a fixed finding as open with its reason while no fix check has re
   ];
 
   for (const [id, answer] of findings) {
-    const thread = await githubCollections.reviewComments.create({
-      owner: 'example',
-      repo: 'app',
+    const thread = github.reviewComments.seed({
+      repo: 'example/app',
       number: 9,
       path: 'src/scan.ts',
       line: 1,
-      authorLogin: STUB_APP_LOGIN,
-      authorType: 'Bot',
+      author: STUB_APP_LOGIN,
       body: `<!-- noslop:finding {"id":"${id}","title":"Reject an empty separator","path":"src/scan.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":true} -->`,
     });
 
-    await githubCollections.reviewComments.create({
-      owner: 'example',
-      repo: 'app',
+    github.reviewComments.seed({
+      repo: 'example/app',
       number: 9,
-      body: answer,
-      authorLogin: 'dev',
-      inReplyToID: thread.id,
+      author: 'dev',
+      inReplyTo: thread.id,
+      body: answer ?? '',
     });
   }
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${reviewed}","reported":["1111111111111111","2222222222222222","3333333333333333"],"failedCalls":0,"confirmed":[]} -->`,
   });
 
@@ -9107,54 +7179,29 @@ test('it lists a fixed finding as fixed once a fix call confirmed its commit, wh
   const reviewed = repo.commits[1] ?? '';
   const fix = repo.commits[2] ?? '';
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    baseSha: repo.commits[0] ?? '',
-    headSha: fix,
-  });
+  seedFixturePull(repo, { number: 9, baseSHA: repo.commits[0] ?? '', headSHA: fix });
 
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: reviewed,
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: fix,
-  });
-
-  const thread = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const thread = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/scan.ts',
     line: 1,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: '<!-- noslop:finding {"id":"1111111111111111","title":"Reject an empty separator","path":"src/scan.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":true} -->',
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'dev',
+    inReplyTo: thread.id,
     body: `fixed ${fix.slice(0, 7)}`,
-    authorLogin: 'dev',
-    inReplyToID: thread.id,
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${reviewed}","checked":["1111111111111111"],"reported":[],"failedCalls":0,"confirmed":["1111111111111111:${fix.slice(0, 7)}"]} -->`,
   });
 
@@ -9209,60 +7256,35 @@ test('it lists a fixed finding whose fix check skipped its code as too large as 
 
   const fix = (repo.commits[2] ?? '').slice(0, 7);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Fill the scanner table',
     body: 'Fills the scanner table.',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[2] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[2] ?? '',
   });
 
-  for (const sha of [repo.commits[1] ?? '', repo.commits[2] ?? '']) {
-    await githubCollections.pullCommits.create({
-      owner: 'example',
-      repo: 'app',
-      number: 9,
-      sha,
-      files: ['src/table.ts'],
-    });
-  }
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/table.ts',
-    lines: [1],
-  });
-
-  const thread = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const thread = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/table.ts',
     line: 1,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:finding {"id":"1111111111111111","title":"Quote each row with single quotes","path":"src/table.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":true,"head":"${repo.commits[1] ?? ''}"} -->`,
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'dev',
+    inReplyTo: thread.id,
     body: `fixed ${fix}`,
-    authorLogin: 'dev',
-    inReplyToID: thread.id,
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${repo.commits[1] ?? ''}","reported":["1111111111111111"],"failedCalls":0} -->`,
   });
 
@@ -9307,40 +7329,33 @@ test('it prints an unjudged fixed finding with its reason in the text list', asy
     { message: 'base', files: { 'src/scan.ts': 'export const zero = 0;\n' } },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[0] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[0] ?? '',
   });
 
-  const thread = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const thread = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/scan.ts',
     line: 1,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: '<!-- noslop:finding {"id":"1111111111111111","title":"Reject an empty separator","path":"src/scan.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":true} -->',
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'dev',
+    inReplyTo: thread.id,
     body: 'fixed 1a2b3c4',
-    authorLogin: 'dev',
-    inReplyToID: thread.id,
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${repo.commits[0] ?? ''}","reported":[],"failedCalls":0,"unjudged":[{"id":"1111111111111111","commit":"1a2b3c4","reason":"its fix call failed"}]} -->`,
   });
 
@@ -9428,30 +7443,23 @@ test('it refuses escape lines that are no line range', async () => {
 test('it records the dispositions of a pull request in the store when it sets the check', async () => {
   const ctx = await setupTest();
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    headSha: 'b'.repeat(40),
-  });
+  seedStubPull({ number: 9 });
 
-  const thread = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const thread = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    path: 'src/a.ts',
+    author: STUB_APP_LOGIN,
     body: '<!-- noslop:finding {"id":"1111111111111111","title":"Await the write","path":"src/a.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":true} -->',
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: 'dev',
-    inReplyToID: thread.id,
+    author: 'dev',
+    inReplyTo: thread.id,
     body: 'not-a-defect the caller awaits it',
-    createdAt: '2026-10-17T11:00:00.000Z',
+    createdAt: '2026-10-17T11:00:00Z',
   });
 
   await runCLI(
@@ -9473,7 +7481,7 @@ test('it records the dispositions of a pull request in the store when it sets th
       author: 'dev',
       authorIsOwner: false,
       source: 'github',
-      at: '2026-10-17T11:00:00.000Z',
+      at: '2026-10-17T11:00:00Z',
     },
   ]);
 });
@@ -9481,19 +7489,12 @@ test('it records the dispositions of a pull request in the store when it sets th
 test('it sets the check of a pull request again from its replies', async () => {
   const ctx = await setupTest();
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    headSha: 'b'.repeat(40),
-  });
+  seedStubPull({ number: 9 });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${'b'.repeat(40)}","reported":[],"failedCalls":0} -->`,
   });
 
@@ -9506,7 +7507,7 @@ test('it sets the check of a pull request again from its replies', async () => {
 
   expect(code).toBe(0);
   expect(outcome).toMatchObject({ conclusion: 'success' });
-  expect(githubCollections.checkRuns.all()).toMatchObject([{ conclusion: 'success' }]);
+  expect(github.checkRuns.list()).toMatchObject([{ conclusion: 'success' }]);
 });
 
 test('it verifies a pull request review against its head and the config of its base branch', async () => {
@@ -9528,45 +7529,13 @@ test('it verifies a pull request review against its head and the config of its b
     { message: 'Change a', files: { 'src/a.ts': 'export const a = 2;\n' } },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
-    baseRef: 'main',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[1] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[1] ?? '',
   });
 
-  await githubCollections.branches.create({
-    owner: 'example',
-    repo: 'app',
-    name: 'main',
-    sha: repo.commits[0] ?? '',
-  });
-
-  await githubCollections.files.create({
-    owner: 'example',
-    repo: 'app',
-    ref: repo.commits[0] ?? '',
-    path: 'review.json',
-    content: config,
-  });
-
-  await githubCollections.files.create({
-    owner: 'example',
-    repo: 'app',
-    ref: repo.commits[0] ?? '',
-    path: 'rules/taste.md',
-    content: taste,
-  });
-
-  await githubCollections.files.create({
-    owner: 'example',
-    repo: 'shared',
-    ref: 'main',
-    path: 'review.json',
-    content: parent,
-  });
+  github.repos.seed({ fullName: 'example/shared', files: { 'review.json': parent } });
 
   const stub = buildStubAdapter({ light: [{ findings: { correctness: [] } }] });
 
@@ -9614,44 +7583,10 @@ test('it verifies a pull request review whose repo: rules file sits under a syml
     { message: 'Change a', files: { 'src/a.ts': 'export const a = 2;\n' } },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
-    baseRef: 'main',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[1] ?? '',
-  });
-
-  await githubCollections.branches.create({
-    owner: 'example',
-    repo: 'app',
-    name: 'main',
-    sha: repo.commits[0] ?? '',
-  });
-
-  await githubCollections.files.create({
-    owner: 'example',
-    repo: 'app',
-    ref: repo.commits[0] ?? '',
-    path: 'review.json',
-    content: config,
-  });
-
-  await githubCollections.files.create({
-    owner: 'example',
-    repo: 'app',
-    ref: repo.commits[0] ?? '',
-    path: '.agents/skills/style/SKILL.md',
-    content: style,
-  });
-
-  await githubCollections.files.create({
-    owner: 'example',
-    repo: 'app',
-    ref: repo.commits[0] ?? '',
-    path: '.claude/skills',
-    target: '../.agents/skills',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[1] ?? '',
   });
 
   const stub = buildStubAdapter({ light: [{ findings: { correctness: [] } }] });
@@ -9714,36 +7649,10 @@ test.each([
       { message: 'Change a', files: { 'src/a.ts': 'export const a = 2;\n' } },
     ]);
 
-    await githubCollections.pullRequests.create({
-      owner: 'example',
-      repo: 'app',
+    seedFixturePull(repo, {
       number: 9,
-      baseRef: 'main',
-      baseSha: repo.commits[0] ?? '',
-      headSha: repo.commits[1] ?? '',
-    });
-
-    await githubCollections.branches.create({
-      owner: 'example',
-      repo: 'app',
-      name: 'main',
-      sha: repo.commits[0] ?? '',
-    });
-
-    await githubCollections.files.create({
-      owner: 'example',
-      repo: 'app',
-      ref: repo.commits[0] ?? '',
-      path: 'review.json',
-      content: config,
-    });
-
-    await githubCollections.files.create({
-      owner: 'example',
-      repo: 'app',
-      ref: repo.commits[0] ?? '',
-      path: '.claude/skills',
-      target: '../../outside/skills',
+      baseSHA: repo.commits[0] ?? '',
+      headSHA: repo.commits[1] ?? '',
     });
 
     const stub = buildStubAdapter({ light: [{ findings: { correctness: [] } }] });
@@ -9775,27 +7684,10 @@ test('it refuses a result whose head is no longer the head of the pull request',
     { message: 'Change a', files: { 'src/a.ts': 'export const a = 2;\n' } },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[1] ?? '',
-  });
-
-  await githubCollections.branches.create({
-    owner: 'example',
-    repo: 'app',
-    name: 'main',
-    sha: repo.commits[0] ?? '',
-  });
-
-  await githubCollections.files.create({
-    owner: 'example',
-    repo: 'app',
-    ref: repo.commits[0] ?? '',
-    path: 'review.json',
-    content: '{}\n',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[1] ?? '',
   });
 
   const stub = buildStubAdapter({ light: [{ findings: { correctness: [] } }] });
@@ -9807,11 +7699,7 @@ test('it refuses a result whose head is no longer the head of the pull request',
 
   await Bun.write(join(ctx.directory, 'result.json'), ctx.stdout.splice(0).join(''));
 
-  await githubCollections.pullRequests.update((query) => query.where({ number: 9 }), {
-    data(record) {
-      record.headSha = 'c'.repeat(40);
-    },
-  });
+  github.branches.update({ repo: 'example/app', name: 'change-9' }, { sha: 'c'.repeat(40) });
 
   const code = await runCLI(
     ['verify', join(ctx.directory, 'result.json')],
@@ -9832,27 +7720,10 @@ test('it refuses a result when the config on the base branch changed after the r
     { message: 'Change a', files: { 'src/a.ts': 'export const a = 2;\n' } },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[1] ?? '',
-  });
-
-  await githubCollections.branches.create({
-    owner: 'example',
-    repo: 'app',
-    name: 'main',
-    sha: repo.commits[0] ?? '',
-  });
-
-  await githubCollections.files.create({
-    owner: 'example',
-    repo: 'app',
-    ref: repo.commits[0] ?? '',
-    path: 'review.json',
-    content: '{ "lenses": { "correctness": { "model": "stricter-model" } } }\n',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[1] ?? '',
   });
 
   const stub = buildStubAdapter({ light: [{ findings: { correctness: [] } }] });
@@ -9863,6 +7734,13 @@ test('it refuses a result when the config on the base branch changed after the r
   );
 
   await Bun.write(join(ctx.directory, 'result.json'), ctx.stdout.splice(0).join(''));
+
+  github.branches.update(
+    { repo: 'example/app', name: 'main' },
+    {
+      files: { 'review.json': '{ "lenses": { "correctness": { "model": "stricter-model" } } }\n' },
+    },
+  );
 
   const code = await runCLI(
     ['verify', join(ctx.directory, 'result.json')],
@@ -9895,19 +7773,11 @@ test('it reviews a pull request under the config at the tip of its base branch w
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[1] ?? '',
-  });
-
-  await githubCollections.branches.create({
-    owner: 'example',
-    repo: 'app',
-    name: 'main',
-    sha: repo.commits[2] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    baseTip: repo.commits[2] ?? '',
+    headSHA: repo.commits[1] ?? '',
   });
 
   const stub = buildStubAdapter({
@@ -9934,35 +7804,11 @@ test('it verifies the result of a review whose pull request has a base commit be
     { message: 'Use a stricter model', parent: 0, files: { 'review.json': stricter } },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[1] ?? '',
-  });
-
-  await githubCollections.branches.create({
-    owner: 'example',
-    repo: 'app',
-    name: 'main',
-    sha: repo.commits[2] ?? '',
-  });
-
-  await githubCollections.files.create({
-    owner: 'example',
-    repo: 'app',
-    ref: repo.commits[0] ?? '',
-    path: 'review.json',
-    content: '{}\n',
-  });
-
-  await githubCollections.files.create({
-    owner: 'example',
-    repo: 'app',
-    ref: repo.commits[2] ?? '',
-    path: 'review.json',
-    content: stricter,
+    baseSHA: repo.commits[0] ?? '',
+    baseTip: repo.commits[2] ?? '',
+    headSHA: repo.commits[1] ?? '',
   });
 
   const stub = buildStubAdapter({ light: [{ findings: { correctness: [] } }] });
@@ -9993,27 +7839,10 @@ test('it refuses a result when a config change lands on the base branch after th
     { message: 'Use a stricter model', parent: 0, files: { 'review.json': stricter } },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[1] ?? '',
-  });
-
-  await githubCollections.branches.create({
-    owner: 'example',
-    repo: 'app',
-    name: 'main',
-    sha: repo.commits[0] ?? '',
-  });
-
-  await githubCollections.files.create({
-    owner: 'example',
-    repo: 'app',
-    ref: repo.commits[2] ?? '',
-    path: 'review.json',
-    content: stricter,
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[1] ?? '',
   });
 
   const stub = buildStubAdapter({ light: [{ findings: { correctness: [] } }] });
@@ -10025,11 +7854,7 @@ test('it refuses a result when a config change lands on the base branch after th
 
   await Bun.write(join(ctx.directory, 'result.json'), ctx.stdout.splice(0).join(''));
 
-  await githubCollections.branches.update((query) => query.where({ name: 'main' }), {
-    data(record) {
-      record.sha = repo.commits[2] ?? '';
-    },
-  });
+  github.branches.update({ repo: 'example/app', name: 'main' }, { sha: repo.commits[2] ?? '' });
 
   const code = await runCLI(
     ['verify', join(ctx.directory, 'result.json')],
@@ -10054,27 +7879,10 @@ test('it verifies a new review after a config change lands on the base branch', 
     { message: 'Use a stricter model', parent: 0, files: { 'review.json': stricter } },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[1] ?? '',
-  });
-
-  await githubCollections.branches.create({
-    owner: 'example',
-    repo: 'app',
-    name: 'main',
-    sha: repo.commits[0] ?? '',
-  });
-
-  await githubCollections.files.create({
-    owner: 'example',
-    repo: 'app',
-    ref: repo.commits[2] ?? '',
-    path: 'review.json',
-    content: stricter,
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[1] ?? '',
   });
 
   const stub = buildStubAdapter({
@@ -10086,12 +7894,7 @@ test('it verifies a new review after a config change lands on the base branch', 
     ctx.buildContext(repo.path, stub.adapter),
   );
 
-  await githubCollections.branches.update((query) => query.where({ name: 'main' }), {
-    data(record) {
-      record.sha = repo.commits[2] ?? '';
-    },
-  });
-
+  github.branches.update({ repo: 'example/app', name: 'main' }, { sha: repo.commits[2] ?? '' });
   ctx.stdout.splice(0);
 
   await runCLI(
@@ -10119,35 +7922,15 @@ test('it refuses a result when the parent config the base branch extends changed
     { message: 'Change a', files: { 'src/a.ts': 'export const a = 2;\n' } },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[1] ?? '',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[1] ?? '',
   });
 
-  await githubCollections.branches.create({
-    owner: 'example',
-    repo: 'app',
-    name: 'main',
-    sha: repo.commits[0] ?? '',
-  });
-
-  await githubCollections.files.create({
-    owner: 'example',
-    repo: 'app',
-    ref: repo.commits[0] ?? '',
-    path: 'review.json',
-    content: config,
-  });
-
-  await githubCollections.files.create({
-    owner: 'example',
-    repo: 'shared',
-    ref: 'main',
-    path: 'review.json',
-    content: '{ "lenses": { "correctness": { "model": "shared-model" } } }\n',
+  github.repos.seed({
+    fullName: 'example/shared',
+    files: { 'review.json': '{ "lenses": { "correctness": { "model": "shared-model" } } }\n' },
   });
 
   const stub = buildStubAdapter({ light: [{ findings: { correctness: [] } }] });
@@ -10159,10 +7942,8 @@ test('it refuses a result when the parent config the base branch extends changed
 
   await Bun.write(join(ctx.directory, 'result.json'), ctx.stdout.splice(0).join(''));
 
-  await githubCollections.files.update((query) => query.where({ repo: 'shared' }), {
-    data(record) {
-      record.content = '{ "lenses": { "correctness": { "model": "other-model" } } }\n';
-    },
+  github.repos.update('example/shared', {
+    files: { 'review.json': '{ "lenses": { "correctness": { "model": "other-model" } } }\n' },
   });
 
   const code = await runCLI(
@@ -10188,44 +7969,15 @@ test('it verifies a result against the config of the base branch the pull reques
     { message: 'Change a', files: { 'src/a.ts': 'export const a = 2;\n' } },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
-    baseRef: 'release',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[1] ?? '',
+    base: 'release',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[1] ?? '',
   });
 
-  await githubCollections.branches.create({
-    owner: 'example',
-    repo: 'app',
-    name: 'release',
-    sha: repo.commits[0] ?? '',
-  });
-
-  await githubCollections.branches.create({
-    owner: 'example',
-    repo: 'app',
-    name: 'main',
-    sha: 'f'.repeat(40),
-  });
-
-  await githubCollections.files.create({
-    owner: 'example',
-    repo: 'app',
-    ref: repo.commits[0] ?? '',
-    path: 'review.json',
-    content: release,
-  });
-
-  await githubCollections.files.create({
-    owner: 'example',
-    repo: 'app',
-    ref: 'f'.repeat(40),
-    path: 'review.json',
-    content: main,
-  });
+  github.commits.seed({ repo: 'example/app', sha: 'f'.repeat(40), files: { 'review.json': main } });
+  github.branches.seed({ repo: 'example/app', name: 'main', sha: 'f'.repeat(40) });
 
   const stub = buildStubAdapter({ light: [{ findings: { correctness: [] } }] });
 
@@ -10300,27 +8052,10 @@ test('it refuses a result whose config names a rules file outside the repo and n
     { message: 'Change a', files: { 'src/a.ts': 'export const a = 2;\n' } },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[1] ?? '',
-  });
-
-  await githubCollections.branches.create({
-    owner: 'example',
-    repo: 'app',
-    name: 'main',
-    sha: repo.commits[0] ?? '',
-  });
-
-  await githubCollections.files.create({
-    owner: 'example',
-    repo: 'app',
-    ref: repo.commits[0] ?? '',
-    path: 'review.json',
-    content: config,
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[1] ?? '',
   });
 
   const stub = buildStubAdapter({ light: [{ findings: { correctness: [] } }] });
@@ -10406,42 +8141,10 @@ test('it posts a verified review result to its pull request as the App', async (
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[1] ?? '',
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[1] ?? '',
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/total.ts',
-    lines: [2],
-  });
-
-  await githubCollections.branches.create({
-    owner: 'example',
-    repo: 'app',
-    name: 'main',
-    sha: repo.commits[0] ?? '',
-  });
-
-  await githubCollections.files.create({
-    owner: 'example',
-    repo: 'app',
-    ref: repo.commits[0] ?? '',
-    path: 'review.json',
-    content: '{}\n',
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[1] ?? '',
   });
 
   const stub = buildStubAdapter({
@@ -10488,39 +8191,21 @@ test('it posts a verified review result to its pull request as the App', async (
   });
 
   expect(
-    githubCollections.reviewComments
-      .all()
-      .map((comment) => [comment.authorLogin, comment.path, comment.line]),
+    github.reviewComments.list().map((comment) => [comment.author, comment.path, comment.line]),
   ).toStrictEqual([[STUB_APP_LOGIN, 'src/total.ts', 2]]);
 
-  expect(githubCollections.checkRuns.all()).toMatchObject([
-    { name: 'noslop', headSha: repo.commits[1] ?? '', conclusion: 'failure' },
+  expect(github.checkRuns.list()).toMatchObject([
+    { name: 'noslop', sha: repo.commits[1] ?? '', conclusion: 'failure' },
   ]);
 });
 
 test('it refuses to post a result that does not verify and posts nothing', async () => {
   const ctx = await setupTest();
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedStubPull({
     number: 9,
-    headSha: 'c'.repeat(40),
-  });
-
-  await githubCollections.branches.create({
-    owner: 'example',
-    repo: 'app',
-    name: 'main',
-    sha: 'a'.repeat(40),
-  });
-
-  await githubCollections.files.create({
-    owner: 'example',
-    repo: 'app',
-    ref: 'a'.repeat(40),
-    path: 'review.json',
-    content: '{}\n',
+    baseFiles: { 'review.json': '{}\n' },
+    commits: [{ sha: 'b'.repeat(40) }, { sha: 'c'.repeat(40) }],
   });
 
   const result = buildMockReviewResult({
@@ -10541,19 +8226,14 @@ test('it refuses to post a result that does not verify and posts nothing', async
     'noslop: noslop posts only a verified result, so it refuses this one: the result does not verify: it reviews bbbbbbbbbbbb, but the head of the pull request is cccccccccccc',
   );
 
-  expect(githubCollections.issueComments.all()).toStrictEqual([]);
-  expect(githubCollections.checkRuns.all()).toStrictEqual([]);
+  expect(github.issueComments.list()).toStrictEqual([]);
+  expect(github.checkRuns.list()).toStrictEqual([]);
 });
 
 test('it posts a result that does not verify under --no-verify', async () => {
   const ctx = await setupTest();
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    headSha: 'c'.repeat(40),
-  });
+  seedStubPull({ number: 9, commits: [{ sha: 'b'.repeat(40) }, { sha: 'c'.repeat(40) }] });
 
   const result = buildMockReviewResult({
     pullRequest: { owner: 'example', repo: 'app', number: 9 },
@@ -10569,47 +8249,37 @@ test('it posts a result that does not verify under --no-verify', async () => {
 
   expect(code).toBe(0);
 
-  expect(githubCollections.checkRuns.all()).toMatchObject([
-    { name: 'noslop', headSha: 'c'.repeat(40), conclusion: 'success' },
+  expect(github.checkRuns.list()).toMatchObject([
+    { name: 'noslop', sha: 'c'.repeat(40), conclusion: 'success' },
   ]);
 });
 
 test('it posts a fixes-only result with no review count and gives the reason a fix is not fixed', async () => {
   const ctx = await setupTest();
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    headSha: 'c'.repeat(40),
-  });
+  seedStubPull({ number: 9, commits: [{ sha: 'c'.repeat(40) }] });
 
-  const thread = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const thread = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/scan.ts',
     line: 2,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:finding {"id":"1111111111111111","title":"Reject an empty separator","path":"src/scan.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":true,"head":"${'a'.repeat(40)}"} -->`,
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'dev',
+    inReplyTo: thread.id,
     body: 'fixed ccccccc',
-    authorLogin: 'dev',
-    inReplyToID: thread.id,
   });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${'b'.repeat(40)}","base":"${'a'.repeat(40)}","reported":["1111111111111111"],"failedCalls":0,"reviewIDs":["review-a","review-b"]} -->`,
   });
 
@@ -10636,8 +8306,8 @@ test('it posts a fixes-only result with no review count and gives the reason a f
     ctx.buildContext(ctx.directory, buildStubAdapter({}).adapter),
   );
 
-  const summary = githubCollections.issueComments
-    .all()
+  const summary = github.issueComments
+    .list()
     .findLast((comment) => comment.body.includes('<!-- noslop:summary'));
 
   expect(summary?.body).not.toInclude('"reviews"');
@@ -10648,19 +8318,12 @@ test('it posts a fixes-only result with no review count and gives the reason a f
 test('it passes the check with no open finding when the last review read an earlier head', async () => {
   const ctx = await setupTest();
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    headSha: 'b'.repeat(40),
-  });
+  seedStubPull({ number: 9 });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${'a'.repeat(40)}","reported":[],"failedCalls":0} -->`,
   });
 
@@ -10671,20 +8334,15 @@ test('it passes the check with no open finding when the last review read an earl
 
   expect({ code, stderr: ctx.stderr.join('') }).toStrictEqual({ code: 0, stderr: '' });
 
-  expect(githubCollections.checkRuns.all()).toMatchObject([
-    { headSha: 'b'.repeat(40), conclusion: 'success', title: 'No open finding (0)' },
+  expect(github.checkRuns.list()).toMatchObject([
+    { sha: 'b'.repeat(40), conclusion: 'success', title: 'No open finding (0)' },
   ]);
 });
 
 test('it passes the check when the pull request holds no noslop summary and no finding', async () => {
   const ctx = await setupTest();
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    headSha: 'b'.repeat(40),
-  });
+  seedStubPull({ number: 9 });
 
   const code = await runCLI(
     ['check', '--pr', '9', '--repo', 'example/app'],
@@ -10693,27 +8351,20 @@ test('it passes the check when the pull request holds no noslop summary and no f
 
   expect({ code, stderr: ctx.stderr.join('') }).toStrictEqual({ code: 0, stderr: '' });
 
-  expect(githubCollections.checkRuns.all()).toMatchObject([
-    { headSha: 'b'.repeat(40), conclusion: 'success', title: 'No open finding (0)' },
+  expect(github.checkRuns.list()).toMatchObject([
+    { sha: 'b'.repeat(40), conclusion: 'success', title: 'No open finding (0)' },
   ]);
 });
 
 test('it exits 0 and passes the check with no open finding when a call of the review failed', async () => {
   const ctx = await setupTest();
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    headSha: 'b'.repeat(40),
-  });
+  seedStubPull({ number: 9 });
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${'b'.repeat(40)}","reported":[],"failedCalls":1} -->`,
   });
 
@@ -10724,64 +8375,43 @@ test('it exits 0 and passes the check with no open finding when a call of the re
 
   expect({ code, stderr: ctx.stderr.join('') }).toStrictEqual({ code: 0, stderr: '' });
 
-  expect(githubCollections.checkRuns.all()).toMatchObject([
-    { headSha: 'b'.repeat(40), conclusion: 'success', title: 'No open finding (0)' },
+  expect(github.checkRuns.list()).toMatchObject([
+    { sha: 'b'.repeat(40), conclusion: 'success', title: 'No open finding (0)' },
   ]);
 });
 
 test('it fails a read-only check with exit 1 under the job token, and writes nothing to GitHub', async () => {
   const ctx = await setupTest();
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  github.tokens.seed({ token: 'ghp_ci_job', user: 'dev' });
+
+  seedStubPull({
     number: 9,
-    baseRef: 'main',
-    headSha: 'b'.repeat(40),
+    baseFiles: { 'review.json': '{ "github": { "app": "noslop-review" } }\n' },
   });
 
-  await githubCollections.branches.create({
-    owner: 'example',
-    repo: 'app',
-    name: 'main',
-    sha: 'a'.repeat(40),
-  });
-
-  await githubCollections.files.create({
-    owner: 'example',
-    repo: 'app',
-    ref: 'a'.repeat(40),
-    path: 'review.json',
-    content: '{ "github": { "app": "noslop-review" } }\n',
-  });
-
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${'b'.repeat(40)}","reported":["1111111111111111"],"failedCalls":0} -->`,
   });
 
-  const finding = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const finding = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/total.ts',
     line: 2,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:finding {"id":"1111111111111111","title":"Sum every item","path":"src/total.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":true,"head":"${'b'.repeat(40)}"} -->`,
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'dev',
+    inReplyTo: finding.id,
     body: 'I will look at this tomorrow.',
-    authorLogin: 'dev',
-    inReplyToID: finding.id,
   });
 
   const requested = mock<(request: string) => void>();
@@ -10809,8 +8439,8 @@ test('it fails a read-only check with exit 1 under the job token, and writes not
 
   expect(requested).toHaveBeenCalledWith('GET /repos/example/app/pulls/9 token ghp_ci_job');
   expect(requested.mock.calls.flat()).toSatisfyAll((request: string) => request.startsWith('GET '));
-  expect(githubCollections.checkRuns.all()).toStrictEqual([]);
-  expect(githubCollections.reviewComments.all()).toHaveLength(2);
+  expect(github.checkRuns.list()).toStrictEqual([]);
+  expect(github.reviewComments.list()).toHaveLength(2);
 
   const hasStore = await Bun.file(join(ctx.directory, 'data', 'store.sqlite')).exists();
 
@@ -10820,8 +8450,16 @@ test('it fails a read-only check with exit 1 under the job token, and writes not
 test('it fails the check on a fixed finding whose commit no fix check has read, and names the commit', async () => {
   const ctx = await setupTest();
 
+  github.tokens.seed({ token: 'ghp_ci_job', user: 'dev' });
+
   const repo = await createFixtureRepo([
-    { message: 'base', files: { 'src/scan.ts': 'export const zero = 0;\n' } },
+    {
+      message: 'base',
+      files: {
+        'review.json': '{ "github": { "app": "noslop-review" } }\n',
+        'src/scan.ts': 'export const zero = 0;\n',
+      },
+    },
     { message: 'split on a separator', files: { 'src/scan.ts': 'export const one = 1;\n' } },
     { message: 'reject an empty separator', files: { 'src/scan.ts': 'export const two = 2;\n' } },
   ]);
@@ -10829,43 +8467,7 @@ test('it fails the check on a fixed finding whose commit no fix check has read, 
   const reviewed = repo.commits[1] ?? '';
   const fix = repo.commits[2] ?? '';
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    baseRef: 'main',
-    baseSha: repo.commits[0] ?? '',
-    headSha: fix,
-  });
-
-  await githubCollections.branches.create({
-    owner: 'example',
-    repo: 'app',
-    name: 'main',
-    sha: repo.commits[0] ?? '',
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: reviewed,
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: fix,
-  });
-
-  await githubCollections.files.create({
-    owner: 'example',
-    repo: 'app',
-    ref: repo.commits[0] ?? '',
-    path: 'review.json',
-    content: '{ "github": { "app": "noslop-review" } }\n',
-  });
+  seedFixturePull(repo, { number: 9, baseSHA: repo.commits[0] ?? '', headSHA: fix });
 
   const findings = [
     ['1111111111111111', `fixed ${fix.slice(0, 7)}`],
@@ -10873,33 +8475,28 @@ test('it fails the check on a fixed finding whose commit no fix check has read, 
   ];
 
   for (const [id, answer] of findings) {
-    const thread = await githubCollections.reviewComments.create({
-      owner: 'example',
-      repo: 'app',
+    const thread = github.reviewComments.seed({
+      repo: 'example/app',
       number: 9,
       path: 'src/scan.ts',
       line: 1,
-      authorLogin: STUB_APP_LOGIN,
-      authorType: 'Bot',
+      author: STUB_APP_LOGIN,
       body: `<!-- noslop:finding {"id":"${id}","title":"Reject an empty separator","path":"src/scan.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":true} -->`,
     });
 
-    await githubCollections.reviewComments.create({
-      owner: 'example',
-      repo: 'app',
+    github.reviewComments.seed({
+      repo: 'example/app',
       number: 9,
-      body: answer,
-      authorLogin: 'dev',
-      inReplyToID: thread.id,
+      author: 'dev',
+      inReplyTo: thread.id,
+      body: answer ?? '',
     });
   }
 
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${reviewed}","reported":["1111111111111111","2222222222222222"],"failedCalls":0,"confirmed":[]} -->`,
   });
 
@@ -10922,56 +8519,33 @@ test('it fails the check on a fixed finding whose commit no fix check has read, 
 test('it keeps a check read-only when the environment also holds the App keys', async () => {
   const ctx = await setupTest();
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedStubPull({
     number: 9,
-    baseRef: 'main',
-    headSha: 'b'.repeat(40),
+    baseFiles: { 'review.json': '{ "github": { "app": "noslop-review" } }\n' },
   });
 
-  await githubCollections.branches.create({
-    owner: 'example',
-    repo: 'app',
-    name: 'main',
-    sha: 'a'.repeat(40),
-  });
-
-  await githubCollections.files.create({
-    owner: 'example',
-    repo: 'app',
-    ref: 'a'.repeat(40),
-    path: 'review.json',
-    content: '{ "github": { "app": "noslop-review" } }\n',
-  });
-
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${'b'.repeat(40)}","reported":["1111111111111111"],"failedCalls":0} -->`,
   });
 
-  const finding = await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  const finding = github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/total.ts',
     line: 2,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:finding {"id":"1111111111111111","title":"Sum every item","path":"src/total.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":true,"head":"${'b'.repeat(40)}"} -->`,
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
+    author: 'dev',
+    inReplyTo: finding.id,
     body: 'I will look at this tomorrow.',
-    authorLogin: 'dev',
-    inReplyToID: finding.id,
   });
 
   const requested = mock<(request: string) => void>();
@@ -10992,8 +8566,8 @@ test('it keeps a check read-only when the environment also holds the App keys', 
     requested.mock.calls.flat().filter((request: string) => request.includes(' /repos/')),
   ).toSatisfyAll((request: string) => request.startsWith('GET '));
 
-  expect(githubCollections.checkRuns.all()).toStrictEqual([]);
-  expect(githubCollections.reviewComments.all()).toHaveLength(2);
+  expect(github.checkRuns.list()).toStrictEqual([]);
+  expect(github.reviewComments.list()).toHaveLength(2);
 
   const hasStore = await Bun.file(join(ctx.directory, 'data', 'store.sqlite')).exists();
 
@@ -11003,35 +8577,17 @@ test('it keeps a check read-only when the environment also holds the App keys', 
 test('it passes a read-only check with exit 0 under the job token, and writes nothing to GitHub', async () => {
   const ctx = await setupTest();
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  github.tokens.seed({ token: 'ghp_ci_job', user: 'dev' });
+
+  seedStubPull({
     number: 9,
-    baseRef: 'main',
-    headSha: 'b'.repeat(40),
+    baseFiles: { 'review.json': '{ "github": { "app": "noslop-review" } }\n' },
   });
 
-  await githubCollections.branches.create({
-    owner: 'example',
-    repo: 'app',
-    name: 'main',
-    sha: 'a'.repeat(40),
-  });
-
-  await githubCollections.files.create({
-    owner: 'example',
-    repo: 'app',
-    ref: 'a'.repeat(40),
-    path: 'review.json',
-    content: '{ "github": { "app": "noslop-review" } }\n',
-  });
-
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${'b'.repeat(40)}","reported":[],"failedCalls":0} -->`,
   });
 
@@ -11058,42 +8614,30 @@ test('it passes a read-only check with exit 0 under the job token, and writes no
 
   expect(requested).toHaveBeenCalledWith('GET /repos/example/app/pulls/9');
   expect(requested.mock.calls.flat()).toSatisfyAll((request: string) => request.startsWith('GET '));
-  expect(githubCollections.checkRuns.all()).toStrictEqual([]);
+  expect(github.checkRuns.list()).toStrictEqual([]);
 });
 
 test('it exits 0 from a read-only check with no open finding when the last review read an earlier head, and sets no check run', async () => {
   const ctx = await setupTest();
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  github.tokens.seed({ token: 'ghp_ci_job', user: 'dev' });
+
+  seedStubPull({
     number: 9,
-    baseRef: 'main',
-    headSha: 'b'.repeat(40),
+    baseFiles: { 'review.json': '{ "github": { "app": "noslop-review" } }\n' },
   });
 
-  await githubCollections.branches.create({
-    owner: 'example',
-    repo: 'app',
-    name: 'main',
-    sha: 'a'.repeat(40),
-  });
-
-  await githubCollections.files.create({
-    owner: 'example',
-    repo: 'app',
-    ref: 'a'.repeat(40),
-    path: 'review.json',
-    content: '{ "github": { "app": "noslop-review" } }\n',
-  });
-
-  await githubCollections.issueComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.issueComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: `<!-- noslop:summary {"head":"${'c'.repeat(40)}","reported":[],"failedCalls":0} -->`,
+  });
+
+  const requested = mock<(request: string) => void>();
+
+  watchGitHubRequests((request) => {
+    requested(`${request.method} ${new URL(request.url).pathname}`);
   });
 
   const code = await runCLI(
@@ -11106,43 +8650,27 @@ test('it exits 0 from a read-only check with no open finding when the last revie
   );
 
   expect({ code, stderr: ctx.stderr.join('') }).toStrictEqual({ code: 0, stderr: '' });
-  expect(githubCollections.checkRuns.all()).toStrictEqual([]);
+  expect(requested).toHaveBeenCalledWith('GET /repos/example/app/pulls/9');
+  expect(requested.mock.calls.flat()).toSatisfyAll((request: string) => request.startsWith('GET '));
+  expect(github.checkRuns.list()).toStrictEqual([]);
 });
 
 test('it trusts no finding comment in a read-only check when the base config names another App', async () => {
   const ctx = await setupTest();
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  github.tokens.seed({ token: 'ghp_ci_job', user: 'dev' });
+
+  seedStubPull({
     number: 9,
-    baseRef: 'main',
-    headSha: 'b'.repeat(40),
+    baseFiles: { 'review.json': '{ "github": { "app": "example-reviewer" } }\n' },
   });
 
-  await githubCollections.branches.create({
-    owner: 'example',
-    repo: 'app',
-    name: 'main',
-    sha: 'a'.repeat(40),
-  });
-
-  await githubCollections.files.create({
-    owner: 'example',
-    repo: 'app',
-    ref: 'a'.repeat(40),
-    path: 'review.json',
-    content: '{ "github": { "app": "example-reviewer" } }\n',
-  });
-
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
     path: 'src/total.ts',
     line: 2,
-    authorLogin: STUB_APP_LOGIN,
-    authorType: 'Bot',
+    author: STUB_APP_LOGIN,
     body: '<!-- noslop:finding {"id":"1111111111111111","title":"Sum every item","path":"src/total.ts","lens":"correctness","severity":"P2","riskClass":null,"writtenByChange":true} -->',
   });
 
@@ -11164,28 +8692,9 @@ test('it trusts no finding comment in a read-only check when the base config nam
 test('it refuses a read-only check under a token when the base config names no App', async () => {
   const ctx = await setupTest();
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    baseRef: 'main',
-    headSha: 'b'.repeat(40),
-  });
+  github.tokens.seed({ token: 'ghp_ci_job', user: 'dev' });
 
-  await githubCollections.branches.create({
-    owner: 'example',
-    repo: 'app',
-    name: 'main',
-    sha: 'a'.repeat(40),
-  });
-
-  await githubCollections.files.create({
-    owner: 'example',
-    repo: 'app',
-    ref: 'a'.repeat(40),
-    path: 'review.json',
-    content: '{}\n',
-  });
+  seedStubPull({ number: 9, baseFiles: { 'review.json': '{}\n' } });
 
   const code = await runCLI(
     ['check', '--pr', '9', '--repo', 'example/app', '--read-only'],
@@ -11206,12 +8715,7 @@ test('it refuses a read-only check under a token when the base config names no A
 test('it refuses a check without --read-only when the environment holds no App keys, before it asks GitHub anything', async () => {
   const ctx = await setupTest();
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    headSha: 'b'.repeat(40),
-  });
+  seedStubPull({ number: 9 });
 
   const requested = mock<(url: string) => void>();
 
@@ -12344,7 +9848,7 @@ test('it carries a review from a developer machine through the relay and passes 
 
   const appEnv = {
     NOSLOP_GITHUB_APP_ID: '1',
-    NOSLOP_GITHUB_APP_PRIVATE_KEY: buildStubAppKey(),
+    NOSLOP_GITHUB_APP_PRIVATE_KEY: ctx.privateKey,
     NOSLOP_GITHUB_APP_INSTALLATION_ID: '7',
   };
 
@@ -12390,44 +9894,11 @@ test('it carries a review from a developer machine through the relay and passes 
     },
   ]);
 
-  await githubCollections.pullRequests.create({
-    owner: 'example',
-    repo: 'app',
+  seedFixturePull(repo, {
     number: 9,
     title: 'Add one',
-    baseRef: 'main',
-    baseSha: repo.commits[0] ?? '',
-    headSha: repo.commits[1] ?? '',
-  });
-
-  await githubCollections.pullCommits.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    sha: repo.commits[1] ?? '',
-  });
-
-  await githubCollections.pullFiles.create({
-    owner: 'example',
-    repo: 'app',
-    number: 9,
-    path: 'src/total.ts',
-    lines: [2],
-  });
-
-  await githubCollections.branches.create({
-    owner: 'example',
-    repo: 'app',
-    name: 'main',
-    sha: repo.commits[0] ?? '',
-  });
-
-  await githubCollections.files.create({
-    owner: 'example',
-    repo: 'app',
-    ref: repo.commits[0] ?? '',
-    path: 'review.json',
-    content: config,
+    baseSHA: repo.commits[0] ?? '',
+    headSHA: repo.commits[1] ?? '',
   });
 
   const stub = buildStubAdapter({
@@ -12476,7 +9947,7 @@ test('it carries a review from a developer machine through the relay and passes 
   expect({
     code: unreviewed,
     stderr: ctx.stderr.splice(0).join(''),
-    check: githubCollections.checkRuns.all().at(-1)?.title,
+    check: github.checkRuns.list().at(-1)?.title,
   }).toStrictEqual({ code: 0, stderr: '', check: 'No open finding (0)' });
 
   const reviewed = await runCLI(
@@ -12484,9 +9955,7 @@ test('it carries a review from a developer machine through the relay and passes 
     createEnvContext({ ...folders, RELAY_SECRET: 'relay-secret' }),
   );
 
-  const finding = githubCollections.reviewComments.findFirst((query) =>
-    query.where({ authorLogin: STUB_APP_LOGIN, inReplyToID: null }),
-  );
+  const [finding] = github.reviewComments.list({ author: STUB_APP_LOGIN, inReplyTo: null });
 
   expect({ code: reviewed, stderr: ctx.stderr.splice(0).join('') }).toStrictEqual({
     code: 0,
@@ -12495,18 +9964,17 @@ test('it carries a review from a developer machine through the relay and passes 
 
   expect(finding).toMatchObject({ path: 'src/total.ts', line: 2 });
 
-  expect(githubCollections.checkRuns.all().at(-1)).toMatchObject({
-    headSha: repo.commits[1] ?? '',
+  expect(github.checkRuns.list().at(-1)).toMatchObject({
+    sha: repo.commits[1] ?? '',
     conclusion: 'failure',
     title: '1 findings are open.',
   });
 
-  await githubCollections.reviewComments.create({
-    owner: 'example',
-    repo: 'app',
+  github.reviewComments.seed({
+    repo: 'example/app',
     number: 9,
-    authorLogin: 'dev',
-    inReplyToID: finding?.id ?? null,
+    author: 'dev',
+    inReplyTo: finding?.id ?? null,
     body: 'not-a-defect the constant counts down from zero on purpose',
   });
 
@@ -12517,8 +9985,8 @@ test('it carries a review from a developer machine through the relay and passes 
 
   expect({ code: answered, stderr: ctx.stderr.join('') }).toStrictEqual({ code: 0, stderr: '' });
 
-  expect(githubCollections.checkRuns.all().at(-1)).toMatchObject({
-    headSha: repo.commits[1] ?? '',
+  expect(github.checkRuns.list().at(-1)).toMatchObject({
+    sha: repo.commits[1] ?? '',
     conclusion: 'success',
   });
 });
