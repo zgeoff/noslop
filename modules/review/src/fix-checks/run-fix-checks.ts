@@ -10,6 +10,7 @@ import type {
   ReviewAdapter,
   UnjudgedFix,
 } from '@noslop/contract';
+import { isAdminOnlyRisk } from '@noslop/contract';
 import type { Runner } from '@noslop/runner';
 import { buildLimitedRunner } from '@noslop/runner';
 import { z } from 'zod';
@@ -21,7 +22,6 @@ import type { FixGroup } from './collect-fix-groups';
 import { collectFixGroups } from './collect-fix-groups';
 import { findHeadAnchor } from './find-head-anchor';
 import type { FixPart } from './format-fix-part';
-import { isAdminOnlyRisk } from './is-admin-only-risk';
 import { pickFixParts } from './pick-fix-parts';
 import { readLaterHunks } from './read-later-hunks';
 import { runReasonCall } from './run-reason-call';
@@ -390,7 +390,9 @@ async function runFixCheck(input: FixChecksInput, target: FixTarget): Promise<Fi
   const members = [fix, ...target.repeats];
   const ids = members.map((member) => member.id);
 
-  if (members.some((member) => isAdminOnlyRisk(member))) {
+  if (
+    members.some((member) => member.reason?.kind === 'accepted-risk' && isAdminOnlyRisk(member))
+  ) {
     const reason = 'only a repo admin accepts the risk of a security defect or a data loss';
 
     return {

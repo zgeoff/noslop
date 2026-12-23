@@ -37,7 +37,7 @@ would fix if told. Follow these rules for every finding:
 7. Do not report a behaviour the change makes on purpose, as its diff, title or linked issue states.
 8. The pull request body may name risks that it accepts. Report one of them only when the change
    alters whom the failure reaches, or whether they would notice it, from what the body says, and
-   say in `body` what differs.
+   say in the finding's `body` what differs.
 
 Write each finding in this form:
 

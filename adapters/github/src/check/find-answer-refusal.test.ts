@@ -97,3 +97,18 @@ test('it says why a re-check could not judge a reason', () => {
     isUnjudged: true,
   });
 });
+
+test('it says only an admin accepts the risk of a data loss', () => {
+  const ctx = setupTest();
+
+  expect(
+    findAnswerRefusal(
+      { ...ctx.finding, criterion: 'data-loss' },
+      { ...ctx.answer, kind: 'accepted-risk', authorIsOwner: false },
+      ctx.evidence,
+    ),
+  ).toStrictEqual({
+    reason: 'only a repo admin accepts the risk of a security defect or a data loss',
+    isUnjudged: false,
+  });
+});

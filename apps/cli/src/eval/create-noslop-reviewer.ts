@@ -157,7 +157,12 @@ async function runCaseFixChecks(
     calls: run.records.length,
     depth: null,
     fixChecks: [
-      ...run.checks,
+      // a recorded run holds the verdict alone, which is what its loader reads back
+      ...run.checks.map((check) => ({
+        findingID: check.findingID,
+        fixed: check.fixed,
+        reason: check.reason,
+      })),
       ...run.unjudged.map((item) => ({
         findingID: item.findingID,
         fixed: null,

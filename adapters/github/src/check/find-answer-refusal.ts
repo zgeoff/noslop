@@ -1,4 +1,5 @@
 import type { Disposition } from '@noslop/contract';
+import { isAdminOnlyRisk } from '@noslop/contract';
 import { buildAnswerRef } from '../dispositions/build-answer-ref';
 import { findJudgedReason } from '../dispositions/find-judged-reason';
 import type { FindingMarker } from '../markers/finding-marker';
@@ -109,6 +110,10 @@ function findReasonRefusal(
 ): AnswerRefusal | null {
   if (findJudgedReason(disposition) === null) {
     return null;
+  }
+
+  if (disposition.kind === 'accepted-risk' && isAdminOnlyRisk(finding)) {
+    return buildRefusal('only a repo admin accepts the risk of a security defect or a data loss');
   }
 
   const ref = buildAnswerRef(disposition);

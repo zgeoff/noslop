@@ -3455,3 +3455,59 @@ test('it asks a model about a reason against a static finding', async () => {
     },
   ]);
 });
+
+test('it shows the fix call another change than the one the finding asks for, and that such a change counts', async () => {
+  const ctx = await setupTest();
+
+  const repo = await createFixtureRepo([
+    {
+      message: 'base',
+      files: { 'src/scan.ts': 'export const split = (s) => line.split(s);\n' },
+    },
+    {
+      message: 'Fall back to a colon',
+      files: { 'src/scan.ts': 'export const split = (s) => line.split(s || ":");\n' },
+    },
+  ]);
+
+  const stub = buildStubAdapter({
+    'fix-1111111111111111': [{ fixed: true, reason: 'An empty separator is now a colon.' }],
+  });
+
+  await runFixesOnlyReview({
+    runner: ctx.runner,
+    clock: ctx.clock,
+    repoDir: repo.path,
+    repo: 'example/app',
+    pullRequest: { owner: 'example', repo: 'app', number: 9 },
+    head: repo.commits[1] ?? '',
+    mergeBase: repo.commits[0] ?? '',
+    title: 'Scan the header line',
+    body: '',
+    configHash: 'hash',
+    fixes: [
+      {
+        id: '1111111111111111',
+        title: 'Reject an empty separator',
+        lens: 'correctness',
+        path: 'src/scan.ts',
+        line: 1,
+        comment: 'An empty separator splits the line into characters.\n\n**Fix:** Throw on it.',
+        postedHead: null,
+        commit: null,
+      },
+    ],
+    maxFileChars: 10_000,
+    maxCallChars: 1_000_000,
+    adapter: stub.adapter,
+    tempDir: ctx.directory,
+    logger: ctx.logger,
+    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cache: null },
+  });
+
+  expect(stub.requests[0]?.prompt).toIncludeMultiple([
+    '**Fix:** Throw on it.',
+    'line.split(s || ":")',
+    'another change that closes the stated defect counts as fixed',
+  ]);
+});

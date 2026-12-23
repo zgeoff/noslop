@@ -1381,6 +1381,11 @@ test('it answers a free-text reply once with the accepted forms', async () => {
     );
 
   expect(answers).toHaveLength(1);
+
+  // the change wrote the code of this finding, so no deferral is offered
+  expect(answers[0]?.body).toInclude(
+    'Reply with one of these as the first line: `fixed`, `fixed <sha>`, `not-a-defect <reason>` or `accepted-risk <reason>`.',
+  );
 });
 
 test('it fails the check on a finding comment of the App whose marker it cannot read', async () => {

@@ -7,7 +7,7 @@ import { findingSchema } from '../findings/finding';
 import { depthSchema } from './depth';
 import { tokensSchema } from './tokens';
 
-export const REVIEW_OUTPUT_VERSION = 7;
+export const REVIEW_OUTPUT_VERSION = 8;
 const commitSchema = z.string().regex(/^[0-9a-f]{40}$/u);
 
 export const callRecordSchema = z.strictObject({
