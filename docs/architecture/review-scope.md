@@ -11,7 +11,8 @@ flowchart LR
     S["GitHub summary"] --> B
     B --> C["Static evidence"]
     C --> D["Lens calls"]
-    D --> E["Review result"]
+    D --> F["Filter call"]
+    F --> E["Review result"]
     E -->|Publish| S
 ```
 
@@ -54,12 +55,26 @@ another's.
 When a prompt exceeds `thresholds.maxCallChars`, the planner can split it at file boundaries and
 leave out any file that cannot fit on its own. If listing every file as omitted would put the shared
 prompt over the limit, the planner sends one oversized prompt with the remaining files. If the
-design pass's inline prompt exceeds the call limit, noslop sends its non-data hunks in a file.
+inline prompt of the filter pass or the design pass exceeds the call limit, noslop sends its
+non-data hunks in a file.
 
 When a group leaves out a file, the result lists the omission for that group's lenses if another
 planned part keeps the file and reads its kind of hunk. A lens call that fails again after a retry
 contributes no findings. The result lists failed calls and their lenses separately from file
 omissions.
+
+## The filter pass
+
+Lens calls look for problems and never weigh them. After them, one filter call reads every model
+finding with the change, the rules files that apply to it and the repo's vision. It keeps a finding,
+merges it into another that reports the same defect, or drops it because the fix costs more than the
+failure it prevents. It drops a finding the code disproves too. Static findings skip the call and
+stay in the result.
+
+The model alone decides what to drop, whatever the severity of the finding. noslop overrides it only
+when an answer is missing. It keeps a finding that has no verdict or that the model drops without a
+reason. If the filter call fails, noslop keeps every finding. A merge stays within one file, and the
+finding with the highest severity remains. The result lists each dropped finding with its reason.
 
 ## The next review
 
@@ -72,8 +87,7 @@ takes the current head, and it doesn't count as a newer review than one that rea
 summary with failed calls disables incremental selection for the next regular run, even at the same
 head. A failed regular review can carry the earlier lens key without advancing the baseline. That
 key can keep a retry from counting as a first review for the design pass. The failed-call count
-includes only lens, design and fix calls. If a pass that only groups duplicate findings fails, the
-existing findings stay in the result.
+includes only lens, design and fix calls, because a failed filter call loses no finding.
 
 When both keys hold per-file patch identities, noslop selects paths that have different identities
 in the two keys or appear in only one key. The identity includes status and the previous path for a

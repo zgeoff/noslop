@@ -30,18 +30,20 @@ fetch GitHub's commits through `origin` and compares the pull request's merge ba
 request mode, noslop refuses `--base` and `--head` so the result uses the commits GitHub identifies.
 
 Static analysis reads `git diff` and committed file contents. noslop uses both to decide which model
-calls to make and can report static findings without calling a model. The merge pass can combine
-duplicate model findings. Before a pull request has a lens baseline, the optional design pass can
-read the findings the merge pass kept. The result records call failures and some gaps in review
-coverage. [Review scope](review-scope.md) covers what a run reads and what the next run revisits.
+calls to make and can report static findings without calling a model. One
+[filter call](review-scope.md#the-filter-pass) weighs the model findings, drops those not worth
+fixing and merges duplicates. Before a pull request has a lens baseline, the optional design pass
+can read the findings the filter pass kept. The result records the dropped findings, call failures
+and some gaps in review coverage. [Review scope](review-scope.md) covers what a run reads and what
+the next run revisits.
 
 ## The review and posting processes
 
 ```mermaid
 flowchart LR
     CLI[Review process] --> Git[Git diff in the local clone]
-    CLI --> Lens[Lens and design calls in the detached head worktree]
-    CLI --> Fix[Merge and fix calls in the temporary review directory]
+    CLI --> Lens[Lens, filter and design calls in the detached head worktree]
+    CLI --> Fix[Fix calls in the temporary review directory]
     CLI -->|JSON result| Post[Separate posting process]
     CLI -->|Read pull request state| GH[GitHub API]
     CLI -->|Direct reporting| GH
@@ -49,10 +51,10 @@ flowchart LR
     Check[Check process] -->|Read pull request state| GH
 ```
 
-Lens and design calls can read the code around the patch at the reviewed revision. noslop reads
-policy from the pull request's base branch tip, even when the diff starts at an older merge base.
-[Review trust](review-trust.md) covers policy, model access, and how noslop verifies a result before
-posting.
+Lens, filter and design calls can read the code around the patch at the reviewed revision. noslop
+reads policy from the pull request's base branch tip, even when the diff starts at an older merge
+base. [Review trust](review-trust.md) covers policy, model access, and how noslop verifies a result
+before posting.
 
 `noslop review --pr <number> --json` writes the `ReviewResult` to stdout. The result carries the
 target, commits, config hash, and review outcomes, so `noslop verify <file>` and
