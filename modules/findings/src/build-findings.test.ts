@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { BUILT_IN_DEFAULTS } from '@noslop/config';
 import { buildMockChangedFile } from '@noslop/contract/test-utils/build-mock-changed-file';
+import { buildMockModelFinding } from '@noslop/contract/test-utils/build-mock-model-finding';
 import { buildFindings } from './build-findings';
 import { buildFindingID } from './ids/build-finding-id';
 import { splitDismissedFindings } from './split-dismissed-findings';
@@ -56,6 +57,7 @@ test('it keeps a finding on a changed line with its ID, severity and change mark
     ],
     dropped: [],
     ruleQuotes: new Map(),
+    staticIDs: new Set(),
   });
 });
 
@@ -410,6 +412,47 @@ test('it merges 2 findings of one defect into the one with the higher severity',
 
   expect(result.findings.map((finding) => [finding.lens, finding.severity])).toStrictEqual([
     ['correctness', 'P1'],
+  ]);
+});
+
+test('it names the finding that stands for a static one, also when a model finding took its place', () => {
+  const result = buildFindings({
+    raw: [
+      {
+        lens: 'static',
+        callID: null,
+        identity: 'src/a.ts\nwrite',
+        finding: buildMockModelFinding({ title: 'Catch the failed write' }),
+      },
+      {
+        lens: 'correctness',
+        callID: 'correctness',
+        finding: buildMockModelFinding({
+          title: 'Catch the failed write!',
+          criterion: 'data-loss',
+        }),
+      },
+      {
+        lens: 'correctness',
+        callID: 'correctness',
+        finding: buildMockModelFinding({ title: 'Return the total of every item' }),
+      },
+    ],
+    files: [buildMockChangedFile()],
+    rules: [],
+    riskClasses: [],
+    config: BUILT_IN_DEFAULTS,
+  });
+
+  expect(
+    result.findings.map((finding) => [
+      finding.lens,
+      finding.title,
+      result.staticIDs.has(finding.id),
+    ]),
+  ).toStrictEqual([
+    ['correctness', 'Catch the failed write!', true],
+    ['correctness', 'Return the total of every item', false],
   ]);
 });
 

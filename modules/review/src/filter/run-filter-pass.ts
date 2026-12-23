@@ -19,6 +19,7 @@ import { splitFilteredFindings } from './split-filtered-findings';
 export interface FilterPassInput {
   findings: readonly Finding[];
   ruleQuotes: ReadonlyMap<string, string>;
+  staticIDs: ReadonlySet<string>;
   title: string;
   body: string;
   files: readonly ChangedFile[];
@@ -52,7 +53,7 @@ const filterVerdictSchema = z.strictObject({
 const filterOutputSchema = z.strictObject({ verdicts: z.array(filterVerdictSchema) });
 
 export async function runFilterPass(input: FilterPassInput): Promise<FilterPass> {
-  const modelFindings = input.findings.filter((finding) => finding.lens !== 'static');
+  const modelFindings = input.findings.filter((finding) => !input.staticIDs.has(finding.id));
 
   if (!input.config.filterPass.enabled || modelFindings.length === 0) {
     return { kept: [...input.findings], dropped: [], record: null };
@@ -102,7 +103,11 @@ export async function runFilterPass(input: FilterPassInput): Promise<FilterPass>
     );
 
     return {
-      ...splitFilteredFindings(input.findings, result.output.verdicts),
+      ...splitFilteredFindings({
+        findings: input.findings,
+        staticIDs: input.staticIDs,
+        verdicts: result.output.verdicts,
+      }),
       record: {
         ...record,
         model: result.model,

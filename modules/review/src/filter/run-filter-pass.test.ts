@@ -533,6 +533,79 @@ test('it keeps a static finding and never sends it to the filter call', async ()
   expect(stub.requests[1]?.prompt).not.toInclude('queue changes with no version bump');
 });
 
+test('it keeps a model finding that took the place of a static one and never sends it to the filter call', async () => {
+  const ctx = await setupTest();
+
+  const repo = await createFixtureRepo([
+    {
+      message: 'base',
+      files: {
+        'package.json': '{\n  "name": "queue",\n  "version": "1.0.0"\n}\n',
+        'src/queue.ts': 'export const queue: string[] = [];\n',
+      },
+    },
+    {
+      message: 'head',
+      files: {
+        'src/queue.ts': [
+          'export const queue: string[] = [];',
+          '',
+          'export function flush(write: (items: string[]) => void): void {',
+          '  queue.length = 0;',
+          '  write(queue);',
+          '}',
+          '',
+        ].join('\n'),
+      },
+    },
+  ]);
+
+  const id = buildFindingID(
+    'correctness',
+    'src/queue.ts',
+    'data-loss',
+    'queue changes with no version bump',
+  );
+
+  const stub = buildStubAdapter({
+    light: [
+      {
+        findings: {
+          correctness: [
+            buildMockModelFinding({
+              title: 'queue changes with no version bump',
+              criterion: 'data-loss',
+              anchor: { path: 'src/queue.ts', startLine: 1, endLine: 5 },
+            }),
+          ],
+          'naming-shape-and-comments': [],
+          tests: [],
+        },
+      },
+    ],
+    filter: [
+      {
+        verdicts: [{ id, verdict: 'drop', of: null, why: 'The write reads a copy of the queue.' }],
+      },
+    ],
+  });
+
+  const run = await ctx.review({
+    adapter: stub.adapter,
+    repoDir: repo.path,
+    base: repo.commits[0] ?? '',
+    head: repo.commits[1] ?? '',
+    config: { ...BUILT_IN_DEFAULTS, versionBump: ['src/**'] },
+  });
+
+  expect(
+    run.result.findings.map((finding) => [finding.lens, finding.severity, finding.title]),
+  ).toStrictEqual([['correctness', 'P1', 'queue changes with no version bump']]);
+
+  expect(run.result.dropped).toStrictEqual([]);
+  expect(run.result.calls.map((call) => call.id)).toStrictEqual(['light']);
+});
+
 test('it makes no filter call when the config turns the pass off', async () => {
   const ctx = await setupTest();
 

@@ -45,6 +45,10 @@ export interface AssembledFindings {
 
   // the words of the rule each finding quotes, by the ID of the finding
   ruleQuotes: ReadonlyMap<string, string>;
+
+  // each finding that static analysis reports, also when a model finding of the same defect took its
+  // place
+  staticIDs: ReadonlySet<string>;
 }
 
 export function buildFindings(input: AssembleInput): AssembledFindings {
@@ -73,18 +77,22 @@ export function buildFindings(input: AssembleInput): AssembledFindings {
 
   const distinct = collectDistinctFindings(kept);
   const merged = mergeDuplicates(distinct, input.config.thresholds);
-  const findings = buildUniqueIDs(merged);
+  const findings = buildUniqueIDs(merged.map((item) => item.finding));
 
   const ruleQuotes = new Map(
     findings.flatMap((finding, index) => {
       const source = merged[index];
-      const quote = source === undefined ? undefined : quotes.get(source);
+      const quote = source === undefined ? undefined : quotes.get(source.finding);
 
       return quote === undefined ? [] : [[finding.id, quote] as const];
     }),
   );
 
-  return { findings, dropped, ruleQuotes };
+  const staticIDs = new Set(
+    findings.filter((_, index) => merged[index]?.isStatic === true).map((finding) => finding.id),
+  );
+
+  return { findings, dropped, ruleQuotes, staticIDs };
 }
 
 interface HeadFile {
@@ -216,25 +224,36 @@ function collectDistinctFindings(findings: readonly Finding[]): Finding[] {
 
 const SEVERITY_RANK = { P1: 0, P2: 1, P3: 2 } as const;
 
-function mergeDuplicates(findings: readonly Finding[], thresholds: Thresholds): Finding[] {
-  const merged: Finding[] = [];
+interface MergedFinding {
+  finding: Finding;
+  isStatic: boolean;
+}
+
+function mergeDuplicates(findings: readonly Finding[], thresholds: Thresholds): MergedFinding[] {
+  const merged: MergedFinding[] = [];
 
   for (const finding of findings) {
-    const index = merged.findIndex((other) => isSameDefect(other, finding, thresholds));
+    const index = merged.findIndex((other) => isSameDefect(other.finding, finding, thresholds));
     const other = merged[index];
+    const isStatic = finding.lens === 'static';
 
     if (other === undefined) {
-      merged.push(finding);
-    } else if (SEVERITY_RANK[finding.severity] < SEVERITY_RANK[other.severity]) {
-      merged[index] = finding;
+      merged.push({ finding, isStatic });
+    } else {
+      const isWorse = SEVERITY_RANK[finding.severity] < SEVERITY_RANK[other.finding.severity];
+
+      merged[index] = {
+        finding: isWorse ? finding : other.finding,
+        isStatic: other.isStatic || isStatic,
+      };
     }
   }
 
   return merged.toSorted(
     (left, right) =>
-      SEVERITY_RANK[left.severity] - SEVERITY_RANK[right.severity] ||
-      left.anchor.path.localeCompare(right.anchor.path) ||
-      left.anchor.startLine - right.anchor.startLine,
+      SEVERITY_RANK[left.finding.severity] - SEVERITY_RANK[right.finding.severity] ||
+      left.finding.anchor.path.localeCompare(right.finding.anchor.path) ||
+      left.finding.anchor.startLine - right.finding.anchor.startLine,
   );
 }
 

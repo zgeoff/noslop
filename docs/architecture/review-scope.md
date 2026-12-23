@@ -69,7 +69,7 @@ Lens calls look for problems and never weigh them. After them, one filter call r
 finding with the change, the rules files that apply to it and the repo's vision. It keeps a finding,
 merges it into another that reports the same defect, or drops it because the fix costs more than the
 failure it prevents. It drops a finding the code disproves too. Static findings skip the call and
-stay in the result.
+stay in the result. So does a model finding that replaced a static finding of the same defect.
 
 The model alone decides what to drop, whatever the severity of the finding. noslop overrides it only
 when an answer is missing. It keeps a finding that has no verdict or that the model drops without a

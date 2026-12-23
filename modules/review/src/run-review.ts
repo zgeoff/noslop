@@ -245,6 +245,7 @@ async function runFindingPasses(
   const filtered = await runFilterPass({
     findings: assembled.findings,
     ruleQuotes: assembled.ruleQuotes,
+    staticIDs: assembled.staticIDs,
     title: options.title,
     body: options.body,
     files: ctx.change.files,
