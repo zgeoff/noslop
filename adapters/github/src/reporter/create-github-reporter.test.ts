@@ -41,6 +41,7 @@ function setupTest() {
   const privateKey = seedStubApp().privateKey;
   const sleep = mock((delayMs: number) => Promise.resolve(delayMs));
   const recordDispositions = mock(() => Promise.resolve());
+  const recordCommentURLs = mock(() => Promise.resolve());
 
   const loadConnection = () =>
     createGitHubConnection({ appID: 1, privateKey, installationID: 7 }, null, sleep);
@@ -62,6 +63,17 @@ function setupTest() {
   return {
     privateKey,
     loadConnection,
+    createTokenReporter: (token: string) =>
+      createGitHubReporter({
+        readDeferralPolicy: () => Promise.resolve({ baseRef: 'main', issueKeys: [] }),
+        loadConnection: () => createGitHubConnection(null, token),
+      }),
+    recordCommentURLs,
+    linkReporter: createGitHubReporter({
+      readDeferralPolicy: () => Promise.resolve({ baseRef: 'main', issueKeys: [] }),
+      loadConnection,
+      recordCommentURLs,
+    }),
     reporter: createReporter({ baseRef: 'main', issueKeys: [] }),
     createReporter,
     createRecordedReporter,
@@ -606,21 +618,14 @@ test('it links each finding in the summary table to its comment', async () => {
 });
 
 test('it hands the link to each finding comment to the comment link recorder', async () => {
-  const privateKey = seedStubApp().privateKey;
-  const recordCommentURLs = mock(() => Promise.resolve());
-
-  const reporter = createGitHubReporter({
-    readDeferralPolicy: () => Promise.resolve({ baseRef: 'main', issueKeys: [] }),
-    loadConnection: () => createGitHubConnection({ appID: 1, privateKey, installationID: 7 }),
-    recordCommentURLs,
-  });
+  const ctx = setupTest();
 
   seedStubPull({
     number: 5,
     commits: [{ sha: 'b'.repeat(40), files: { 'src/a.ts': 'export const a = 1;\n' } }],
   });
 
-  await reporter.report(
+  await ctx.linkReporter.report(
     buildMockReviewResult({
       pullRequest: { owner: 'example', repo: 'app', number: 5 },
       head: 'b'.repeat(40),
@@ -633,7 +638,7 @@ test('it hands the link to each finding comment to the comment link recorder', a
         }),
       ],
     }),
-    { logger: getLogger(['test']), options: {} },
+    { logger: ctx.logger, options: {} },
   );
 
   const [inline] = github.reviewComments.list();
@@ -642,7 +647,7 @@ test('it hands the link to each finding comment to the comment link recorder', a
     .list()
     .find((comment) => comment.body.includes('<!-- noslop:finding '));
 
-  expect(recordCommentURLs).toHaveBeenCalledExactlyOnceWith(
+  expect(ctx.recordCommentURLs).toHaveBeenCalledExactlyOnceWith(
     { owner: 'example', repo: 'app', number: 5 },
     new Map([
       ['1111111111111111', `https://github.com/example/app/pull/5#discussion_r${inline?.id}`],
@@ -652,14 +657,7 @@ test('it hands the link to each finding comment to the comment link recorder', a
 });
 
 test('it hands the comment links to the recorder before a moved base branch stops the check', async () => {
-  const privateKey = seedStubApp().privateKey;
-  const recordCommentURLs = mock(() => Promise.resolve());
-
-  const reporter = createGitHubReporter({
-    readDeferralPolicy: () => Promise.resolve({ baseRef: 'main', issueKeys: [] }),
-    loadConnection: () => createGitHubConnection({ appID: 1, privateKey, installationID: 7 }),
-    recordCommentURLs,
-  });
+  const ctx = setupTest();
 
   seedStubPull({
     number: 5,
@@ -667,20 +665,20 @@ test('it hands the comment links to the recorder before a moved base branch stop
     commits: [{ sha: 'b'.repeat(40), files: { 'src/a.ts': 'export const a = 1;\n' } }],
   });
 
-  const post = reporter.report(
+  const post = ctx.linkReporter.report(
     buildMockReviewResult({
       pullRequest: { owner: 'example', repo: 'app', number: 5 },
       head: 'b'.repeat(40),
       findings: [buildMockFinding({ id: '1111111111111111' })],
     }),
-    { logger: getLogger(['test']), options: {} },
+    { logger: ctx.logger, options: {} },
   );
 
   await expect(post).rejects.toThrow('the base branch of the pull request moved');
 
   const [inline] = github.reviewComments.list();
 
-  expect(recordCommentURLs).toHaveBeenCalledExactlyOnceWith(
+  expect(ctx.recordCommentURLs).toHaveBeenCalledExactlyOnceWith(
     { owner: 'example', repo: 'app', number: 5 },
     new Map([
       ['1111111111111111', `https://github.com/example/app/pull/5#discussion_r${inline?.id}`],
@@ -2445,10 +2443,8 @@ test('it keys a review on its head when the pull request changes more files than
 });
 
 test('it refuses to post under a token, whose comments no later review trusts', async () => {
-  const reporter = createGitHubReporter({
-    readDeferralPolicy: () => Promise.resolve({ baseRef: 'main', issueKeys: [] }),
-    loadConnection: () => createGitHubConnection(null, 'ghp_reader'),
-  });
+  const ctx = setupTest();
+  const reporter = ctx.createTokenReporter('ghp_reader');
 
   seedStubPull({ number: 5 });
 
@@ -2458,7 +2454,7 @@ test('it refuses to post under a token, whose comments no later review trusts', 
   });
 
   await expect(
-    reporter.report(result, { logger: getLogger(['test']), options: {} }),
+    reporter.report(result, { logger: ctx.logger, options: {} }),
   ).rejects.toThrowWithMessage(
     Error,
     'the github reporter posts as the App: set NOSLOP_GITHUB_APP_ID, NOSLOP_GITHUB_APP_PRIVATE_KEY and NOSLOP_GITHUB_APP_INSTALLATION_ID',

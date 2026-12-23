@@ -11,7 +11,24 @@ import { seedStubPull } from '@noslop/github/test-utils/seed-stub-pull';
 import { readRunFolderPrefix } from '@zgeoff/testing/fs';
 import { verify } from './verify';
 
+async function setupTest() {
+  const directory = await mkdtemp(join(tmpdir(), `${readRunFolderPrefix('')}noslop-verify-`));
+
+  onTestFinished(() => rm(directory, { recursive: true, force: true }));
+
+  return {
+    directory,
+    env: {
+      NOSLOP_GITHUB_APP_ID: '1',
+      NOSLOP_GITHUB_APP_PRIVATE_KEY: seedStubApp().privateKey,
+      NOSLOP_GITHUB_APP_INSTALLATION_ID: '7',
+    },
+  };
+}
+
 test('it reads the pull request as the App whose keys the environment holds', async () => {
+  const ctx = await setupTest();
+
   seedStubPull({
     number: 9,
     baseFiles: { 'review.json': '{}\n' },
@@ -23,13 +40,7 @@ test('it reads the pull request as the App whose keys the environment holds', as
     head: 'b'.repeat(40),
   });
 
-  const env = {
-    NOSLOP_GITHUB_APP_ID: '1',
-    NOSLOP_GITHUB_APP_PRIVATE_KEY: seedStubApp().privateKey,
-    NOSLOP_GITHUB_APP_INSTALLATION_ID: '7',
-  };
-
-  await expect(verify(result, { env })).rejects.toThrowWithMessage(
+  await expect(verify(result, { env: ctx.env })).rejects.toThrowWithMessage(
     Error,
     /^the result does not verify: it reviews bbbbbbbbbbbb, but the head of the pull request is cccccccccccc; /u,
   );
@@ -42,14 +53,12 @@ test('it reads the pull request as the App whose keys the environment holds', as
 });
 
 test('it verifies a result when the base config names the App of the keys', async () => {
-  const directory = await mkdtemp(join(tmpdir(), `${readRunFolderPrefix('')}noslop-verify-`));
+  const ctx = await setupTest();
 
-  onTestFinished(() => rm(directory, { recursive: true, force: true }));
-
-  await Bun.write(join(directory, 'review.json'), '{ "github": { "app": "noslop-review" } }\n');
+  await Bun.write(join(ctx.directory, 'review.json'), '{ "github": { "app": "noslop-review" } }\n');
 
   const loaded = await loadConfig({
-    repoDir: directory,
+    repoDir: ctx.directory,
     readLocalFile: createFileSystem().readText,
   });
 
@@ -64,18 +73,14 @@ test('it verifies a result when the base config names the App of the keys', asyn
     configHash: loaded.hash,
   });
 
-  const env = {
-    NOSLOP_GITHUB_APP_ID: '1',
-    NOSLOP_GITHUB_APP_PRIVATE_KEY: seedStubApp().privateKey,
-    NOSLOP_GITHUB_APP_INSTALLATION_ID: '7',
-  };
-
-  const verified = await verify(result, { env });
+  const verified = await verify(result, { env: ctx.env });
 
   expect(verified).toStrictEqual(result);
 });
 
 test('it refuses a result when the base config names another App than the App of the keys', async () => {
+  const ctx = await setupTest();
+
   seedStubPull({
     number: 9,
     baseFiles: { 'review.json': '{ "github": { "app": "example-reviewer" } }\n' },
@@ -86,13 +91,7 @@ test('it refuses a result when the base config names another App than the App of
     head: 'b'.repeat(40),
   });
 
-  const env = {
-    NOSLOP_GITHUB_APP_ID: '1',
-    NOSLOP_GITHUB_APP_PRIVATE_KEY: seedStubApp().privateKey,
-    NOSLOP_GITHUB_APP_INSTALLATION_ID: '7',
-  };
-
-  await expect(verify(result, { env })).rejects.toThrowWithMessage(
+  await expect(verify(result, { env: ctx.env })).rejects.toThrowWithMessage(
     Error,
     /; the config on main names the App example-reviewer, but the App's keys belong to noslop-review\[bot\]$/u,
   );
