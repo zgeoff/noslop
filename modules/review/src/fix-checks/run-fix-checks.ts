@@ -95,15 +95,7 @@ export async function runFixChecks(options: FixChecksInput): Promise<FixChecksRu
   const hasStaticFix = input.fixes.some((fix) => isStaticRecheck(fix));
 
   const recheck = hasStaticFix
-    ? await runStaticRecheck({
-        ...input.staticCheck,
-        runner: input.runner,
-        repoDir: input.repoDir,
-        mergeBase: input.mergeBase,
-        head: input.head,
-        title: input.title,
-        body: input.body,
-      })
+    ? await runFixRecheck(input, input.head)
     : { findings: [], changeWide: [] };
 
   const diff = input.fixes.some((fix) => !isStaticRecheck(fix))
@@ -150,6 +142,18 @@ export async function runFixChecks(options: FixChecksInput): Promise<FixChecksRu
 // static checks can tell whether a fix holds, and only a model can read a reason
 function isStaticRecheck(fix: AnsweredFix): boolean {
   return fix.lens === 'static' && fix.reason === undefined;
+}
+
+function runFixRecheck(input: FixChecksInput, head: string): Promise<StaticRecheck> {
+  return runStaticRecheck({
+    ...input.staticCheck,
+    runner: input.runner,
+    repoDir: input.repoDir,
+    mergeBase: input.mergeBase,
+    head,
+    title: input.title,
+    body: input.body,
+  });
 }
 
 interface FixCommit {
@@ -374,6 +378,7 @@ async function runFixCheck(input: FixChecksInput, target: FixTarget): Promise<Fi
       line: fix.line,
       postedHead: fix.postedHead,
       recheck: target.recheck,
+      readPostedRecheck: (postedHead) => runFixRecheck(input, postedHead),
     });
 
     return { checks: [{ ...check, answer: toJudgedAnswer(fix) }] };

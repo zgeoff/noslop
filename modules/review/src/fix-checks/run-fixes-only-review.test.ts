@@ -1329,6 +1329,71 @@ test('it rejects the fix of a static finding that the static stage still reports
   ]);
 });
 
+test.each([
+  [
+    'keeps open a fix whose replacement lines bring another static finding',
+    "test('it keeps the separator', () => {\n  expect(split('a:b')).toBe('a:b');\n});\n",
+    false,
+    'the lines that replaced the reported code bring a finding of their own: Test "it splits on the separator" asserts nothing',
+  ],
+  [
+    'confirms a fix whose replaced lines already held the other static finding',
+    "test('it splits on the separator', async () => {\n  split('a:b');\n});\n",
+    true,
+    'the static check no longer reports it at the head',
+  ],
+])('it %s', async (_name, posted, fixed, reason) => {
+  const ctx = await setupTest();
+
+  const header = "import { expect, test } from 'bun:test';\nimport { split } from './scan';\n\n";
+
+  const repo = await createFixtureRepo([
+    { message: 'base', files: { 'src/scan.ts': 'export const split = (line: string) => line;\n' } },
+    { message: 'Test the scanner', files: { 'src/scan.test.ts': `${header}${posted}` } },
+    {
+      message: 'Rewrite the scanner test',
+      files: {
+        'src/scan.test.ts': `${header}test('it splits on the separator', () => {\n  split('a:b');\n});\n`,
+      },
+    },
+  ]);
+
+  const result = await runFixesOnlyReview({
+    runner: ctx.runner,
+    clock: ctx.clock,
+    repoDir: repo.path,
+    repo: 'example/app',
+    pullRequest: { owner: 'example', repo: 'app', number: 9 },
+    head: repo.commits[2] ?? '',
+    mergeBase: repo.commits[0] ?? '',
+    title: 'Test the scanner',
+    body: '',
+    configHash: 'hash',
+    fixes: [
+      {
+        id: '1111111111111111',
+        title: 'Test name claims a behaviour the body skips',
+        lens: 'static',
+        path: 'src/scan.test.ts',
+        line: 4,
+        comment: 'The name claims a split that the body does not check.',
+        postedHead: repo.commits[1] ?? '',
+        commit: null,
+      },
+    ],
+    maxFileChars: 10_000,
+    maxCallChars: 1_000_000,
+    adapter: buildStubAdapter({}).adapter,
+    tempDir: ctx.directory,
+    logger: ctx.logger,
+    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cache: null },
+  });
+
+  expect(result.fixChecks).toStrictEqual([
+    { findingID: '1111111111111111', fixed, reason, answer: { kind: 'fixed', value: '' } },
+  ]);
+});
+
 test('it judges 2 static findings with one title by their places when a fix removes only the first', async () => {
   const ctx = await setupTest();
 
