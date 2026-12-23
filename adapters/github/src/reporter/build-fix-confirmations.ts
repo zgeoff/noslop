@@ -1,7 +1,8 @@
-import type { Disposition, FixCheck, ReviewResult } from '@noslop/contract';
+import type { Disposition, ReviewResult } from '@noslop/contract';
 import type { FixConfirmation } from '../comments/format-summary-comment';
 import { buildAnswerRef } from '../dispositions/build-answer-ref';
 import { findJudgedReason } from '../dispositions/find-judged-reason';
+import { isCheckOf } from '../dispositions/is-check-of';
 import type { FindingMarker } from '../markers/finding-marker';
 
 export interface FixConfirmationsInput {
@@ -43,7 +44,7 @@ export function buildFixConfirmations(input: FixConfirmationsInput): FixConfirma
 
     const check = checks.get(finding.id);
 
-    if (check !== undefined && isCheckOf(check, disposition)) {
+    if (check !== undefined && isCheckOf(check.answer, disposition)) {
       return [
         check.fixed
           ? { ...item, status: 'fixed' }
@@ -68,12 +69,4 @@ export function buildFixConfirmations(input: FixConfirmationsInput): FixConfirma
         : { ...item, status: 'unjudged', failure: reason },
     ];
   });
-}
-
-function isCheckOf(check: FixCheck, disposition: Disposition): boolean {
-  if (check.answer === undefined) {
-    return disposition.kind === 'fixed';
-  }
-
-  return check.answer.kind === disposition.kind && check.answer.value === disposition.value;
 }

@@ -136,8 +136,6 @@ async function runReviewPost(
     result,
   );
 
-  const reported = collectReported(result);
-
   if (!plan.writesSummary) {
     await runCheck(options, connection, { pullRequest: pr, head: result.head }, ctx);
 
@@ -190,6 +188,8 @@ async function runReviewPost(
   }
 
   const dispositions = await readThreadDispositions(client, pr, before.threads);
+
+  const reported = collectReported(result, dispositions);
 
   const confirmations = buildFixConfirmations({
     findings: before.threads.map((thread) => thread.marker),
