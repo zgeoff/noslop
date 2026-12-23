@@ -38,13 +38,26 @@ test('it judges a finding and its repeat with one reason together', () => {
   ]);
 });
 
-test('it judges apart a repeat that only an admin accepts the risk of', () => {
+test('it judges apart an accepted risk that only an admin accepts on its repeat', () => {
   const ctx = setupTest();
-  const later = { ...ctx.later, criterion: 'data-loss' as const };
+  const reason = { kind: 'accepted-risk' as const, text: 'restarts are rare' };
+  const first = { ...ctx.first, reason };
+  const later = { ...ctx.later, reason, criterion: 'data-loss' as const };
 
-  expect(collectFixGroups([ctx.first, later], ctx.grouping)).toStrictEqual([
-    { fix: ctx.first, repeats: [] },
+  expect(collectFixGroups([first, later], ctx.grouping)).toStrictEqual([
+    { fix: first, repeats: [] },
     { fix: later, repeats: [] },
+  ]);
+});
+
+test('it judges a fix of a finding and its repeat together when only one is a data loss', () => {
+  const ctx = setupTest();
+  const { reason: _, ...first } = ctx.first;
+  const later = { ...first, id: '2222222222222222', postedHead: 'b'.repeat(40) };
+  const loss = { ...later, criterion: 'data-loss' as const };
+
+  expect(collectFixGroups([first, loss], ctx.grouping)).toStrictEqual([
+    { fix: first, repeats: [loss] },
   ]);
 });
 

@@ -46,7 +46,7 @@ function isRepeatedFix(first: AnsweredFix, later: AnsweredFix, grouping: FixGrou
     first.lens === later.lens &&
     first.reason?.kind === later.reason?.kind &&
     first.reason?.text === later.reason?.text &&
-    isAdminOnlyRisk(first) === isAdminOnlyRisk(later) &&
+    (first.reason?.kind !== 'accepted-risk' || isAdminOnlyRisk(first) === isAdminOnlyRisk(later)) &&
     first.path === later.path &&
     first.postedHead !== null &&
     later.postedHead !== null &&
