@@ -208,9 +208,9 @@ test('it names the first 20 files the review did not read and counts the rest', 
   expect(body.length).toBeLessThan(10_000);
 });
 
-test('it names the first 20 findings dropped as not worth fixing, cuts a long reason and counts the rest', () => {
+test('it gives each finding dropped as not worth fixing with its whole reason', () => {
   const result = buildMockReviewResult({
-    dropped: Array.from({ length: 300 }, (_, index) => ({
+    dropped: Array.from({ length: 21 }, (_, index) => ({
       lens: 'tests' as const,
       callID: 'light',
       title: `Test setting ${index}`,
@@ -230,9 +230,50 @@ test('it names the first 20 findings dropped as not worth fixing, cuts a long re
     new Map(),
   );
 
-  expect(body).toInclude('<summary>300 findings dropped as not worth fixing</summary>');
-  expect(body.match(/^- Test setting \d+ \(`src\/a\.ts:1`\): w{300}…$/gmu)).toHaveLength(20);
-  expect(body).toInclude('\n- and 280 more\n</details>');
+  expect(body).toInclude('<summary>21 findings dropped as not worth fixing</summary>');
+  expect(body.match(/^- Test setting \d+ \(`src\/a\.ts:1`\): w{900}$/gmu)).toHaveLength(21);
+  expect(body).not.toInclude('left out');
+});
+
+test('it leaves out and counts the dropped findings that would pass the body limit GitHub sets', () => {
+  const result = buildMockReviewResult({
+    findings: Array.from({ length: 200 }, (_, index) =>
+      buildMockFinding({
+        id: (index + 1).toString(16).padStart(16, '0'),
+        title: 't'.repeat(200),
+      }),
+    ),
+    dropped: Array.from({ length: 100 }, (_, index) => ({
+      lens: 'tests' as const,
+      callID: 'light',
+      title: `Test setting ${index}`,
+      anchor: { path: 'src/a.ts', startLine: 1, endLine: 1 },
+      criterion: 'taste-rule' as const,
+      reason: 'not-worth-fixing' as const,
+      rule: null,
+      ruleQuote: null,
+      why: '<'.repeat(900),
+    })),
+  });
+
+  const body = formatSummaryComment(
+    result,
+    { head: 'b'.repeat(40), reported: [], failedCalls: 0, confirmed: [] },
+    { confirmations: [], posted: 0 },
+    new Map(),
+  );
+
+  const listed = body.match(/^- Test setting \d+ \(`src\/a\.ts:1`\): (?:&lt;){900}$/gmu) ?? [];
+
+  expect(listed).not.toBeEmpty();
+  expect(body).toInclude('<summary>100 findings dropped as not worth fixing</summary>');
+
+  expect(body).toInclude(
+    `\n- ${100 - listed.length} left out, because GitHub limits the length of a comment\n</details>`,
+  );
+
+  expect(body.length).toBeLessThanOrEqual(65_536);
+  expect(body).toEndWith('-->');
 });
 
 test('it names each file the review did not read beneath the headline', () => {

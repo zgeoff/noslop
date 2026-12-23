@@ -11,6 +11,7 @@ import { formatPathCode } from '@noslop/contract';
 import { match } from 'ts-pattern';
 import { formatMarker } from '../markers/format-marker';
 import type { SummaryMarker } from '../markers/summary-marker';
+import { COMMENT_MAX_CHARS } from './constants';
 import { formatInertText } from './format-inert-text';
 
 export interface FixConfirmation {
@@ -99,21 +100,23 @@ export function formatSummaryComment(
     }
   }
 
+  const ending = ['', '<details><summary>Review details</summary>', '', formatDetails(result)];
+
+  for (const call of result.failedCalls) {
+    ending.push('', `Failed call \`${call.id}\` (${call.lenses.join(', ')}): ${call.reason}`);
+  }
+
+  ending.push('</details>', formatMarker('summary', marker));
+
   const notWorthFixing = result.dropped.filter((item) => item.reason === 'not-worth-fixing');
 
   if (notWorthFixing.length > 0) {
-    lines.push('', formatNotWorthFixing(notWorthFixing));
+    const room = COMMENT_MAX_CHARS - [...lines, ...ending].join('\n').length;
+
+    lines.push('', formatNotWorthFixing(notWorthFixing, room));
   }
 
-  lines.push('', '<details><summary>Review details</summary>', '', formatDetails(result));
-
-  for (const call of result.failedCalls) {
-    lines.push('', `Failed call \`${call.id}\` (${call.lenses.join(', ')}): ${call.reason}`);
-  }
-
-  lines.push('</details>', formatMarker('summary', marker));
-
-  return lines.join('\n');
+  return [...lines, ...ending].join('\n');
 }
 
 const SEVERITIES: readonly Severity[] = ['P1', 'P2', 'P3'];
@@ -200,37 +203,6 @@ function sortFindings(findings: readonly Finding[]): Finding[] {
   );
 }
 
-const DROPPED_SHOWN = 20;
-const REASON_SHOWN = 300;
-
-function formatNotWorthFixing(dropped: readonly DroppedFinding[]): string {
-  const count = dropped.length === 1 ? '1 finding' : `${dropped.length} findings`;
-  const rest = dropped.length - DROPPED_SHOWN;
-
-  const lines = dropped.slice(0, DROPPED_SHOWN).map((item) => {
-    const title = formatInertText(cutText(item.title, REASON_SHOWN));
-
-    const place = formatPathCode(
-      `${cutText(item.anchor.path, PATH_SHOWN)}:${item.anchor.startLine}`,
-    );
-
-    const why = formatInertText(cutText(item.why ?? 'no reason recorded', REASON_SHOWN));
-
-    return `- ${title} (${place}): ${why}`;
-  });
-
-  if (rest > 0) {
-    lines.push(`- and ${rest} more`);
-  }
-
-  return [
-    `<details><summary>${count} dropped as not worth fixing</summary>`,
-    '',
-    ...lines,
-    '</details>',
-  ].join('\n');
-}
-
 function formatDetails(result: ReviewResult): string {
   const parts = [
     `\`${result.head.slice(0, 12)}\` against \`${result.base.slice(0, 12)}\``,
@@ -243,4 +215,43 @@ function formatDetails(result: ReviewResult): string {
   }
 
   return parts.join(' · ');
+}
+
+// a drop is posted nowhere else on the pull request, so only the room left in the comment limits
+// how many the summary lists
+function formatNotWorthFixing(dropped: readonly DroppedFinding[], maxChars: number): string {
+  const count = dropped.length === 1 ? '1 finding' : `${dropped.length} findings`;
+
+  const lines = dropped.map((item) => {
+    const place = formatPathCode(`${item.anchor.path}:${item.anchor.startLine}`);
+    const why = formatInertText(item.why ?? 'no reason recorded');
+
+    return `- ${formatInertText(item.title)} (${place}): ${why}`;
+  });
+
+  const shown = lines.slice(0, countFittingLines(lines, maxChars));
+  const rest = lines.length - shown.length;
+
+  if (rest > 0) {
+    shown.push(`- ${rest} left out, because GitHub limits the length of a comment`);
+  }
+
+  return [
+    `<details><summary>${count} dropped as not worth fixing</summary>`,
+    '',
+    ...shown,
+    '</details>',
+  ].join('\n');
+}
+
+function countFittingLines(lines: readonly string[], maxChars: number): number {
+  let length = 0;
+
+  const overflow = lines.findIndex((line) => {
+    length += line.length + 1;
+
+    return length > maxChars;
+  });
+
+  return overflow === -1 ? lines.length : overflow;
 }
