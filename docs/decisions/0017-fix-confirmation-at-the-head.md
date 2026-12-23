@@ -1,7 +1,7 @@
 # 0017: Fix confirmation at the head
 
 - Date: 2026-10-21
-- Updated: 2026-11-17
+- Updated: 2026-12-23
 - Decided by: the owner
 - Status: decided
 
@@ -14,7 +14,17 @@ SHA as a hint and ignores unresolved SHAs.
 During a review, noslop checks an unconfirmed fix when its finding is absent from the review. It
 uses a model for model findings and reruns static checks for static findings. Confirmation lasts
 until a review reports the finding again. noslop then leaves the finding open and skips the fix
-check. With `--fixes-only`, noslop checks fixes without running lenses or raising findings.
+check. With `--fixes-only`, noslop judges the answer of each open finding without running lenses or
+raising findings. With no open finding, it calls no model and posts its summary for the current
+head.
+
+A fix check judges the defect the finding states, so another change than the one the finding
+suggests can close it. A fix whose added lines bring a defect of their own stays open.
+
+A model also judges a `not-a-defect` or `accepted-risk` reason from an author who isn't a repository
+admin, against whom the failure reaches, whether they would notice and whether it can be undone for
+an accepted risk. An accepted reason lasts until the author gives another one. A later report of the
+finding leaves it in place, because no lens reads replies.
 
 If required code or diff exceeds the file limit, noslop leaves the fix unjudged and the finding
 open. noslop reports the reason in `noslop findings --json`. The relay can seek an owner override to
@@ -31,10 +41,12 @@ finding is open. An unreviewed push, failed lens call or failed reporter alone l
 unchanged. The check and `noslop findings --json` use the same rules.
 
 - `fixed` requires confirmation. For an open finding, noslop reports any SHA in the answer.
-- `not-a-defect` is always valid.
+- `not-a-defect` from a repository admin is valid at once, and from anyone else requires
+  confirmation.
 - `deferred` requires an existing issue. Authors cannot defer P1, security or risk-class findings,
   or findings in code the pull request added or changed.
-- `accepted-risk` requires a repository administrator.
+- `accepted-risk` from a repository admin is valid at once, and from anyone else requires
+  confirmation. Only an admin accepts a security defect or a data loss.
 
 The relay decides whether to merge. Repositories without a relay can require the check in branch
 rules.
@@ -45,6 +57,8 @@ rules.
   evidence could confirm a fix it never saw.
 - The relay applies each repository's merge rules. If noslop also judged review freshness, the relay
   and noslop would both need special handling for rebases and squashes.
+- An agent with no admin permission can close a finding it can answer, and a full review runs once,
+  so the list of open findings only gets shorter between reviews.
 
 ## Rejected alternatives
 
@@ -59,3 +73,10 @@ rules.
 | Drop the noslop check                      | Repositories without a relay lose their merge gate.                                                          |
 | Fail only on P1 and P2 findings            | A pull request could merge before anyone reads its P3 findings.                                              |
 | Drop `--fixes-only`                        | Once a relay reaches its review limit, confirming fixes would require a review that can raise findings.      |
+| Require an admin for every accepted risk   | An agent with no admin permission could never close a finding it rightly leaves unfixed.                     |
+| Take any `not-a-defect` answer as valid    | Nobody would check the reason.                                                                               |
+
+## Changes
+
+- 2026-12-23: judge reasons from authors who aren't admins in the re-check, and judge each fix
+  against the defect the finding states.

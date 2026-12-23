@@ -83,8 +83,10 @@ flowchart LR
    after replies change. In GitHub Actions, rerun the pull request job if a conversation comment
    triggers a workflow on the default branch. See
    [the GitHub Actions comment event](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#issue_comment).
-   If a finding stays open after a `fixed` reply, run another review through the relay to
-   [confirm the fix](../architecture/finding-dispositions.md#fix-checks).
+   A `fixed` reply needs a re-check, and so does a `not-a-defect` or `accepted-risk` reply from
+   someone who isn't a repository admin. If a finding stays open after one of these, run
+   `noslop review --pr <number> --fixes-only --report webhook` to send
+   [the re-check](../architecture/finding-dispositions.md#fix-checks) through the relay.
 
    The job can pass before the App posts any findings. The App's own `noslop` check run can still
    show the outcome from before the latest reply.

@@ -22,7 +22,8 @@ The base branch is the branch the pull request targets. The head is the commit i
 `noslop review --pr` takes the head and base from GitHub and rejects explicit `--base` and `--head`
 arguments. It looks up `review.json` at the target branch tip because GitHub's base commit for the
 pull request can be older than the tip. The merge base determines where the patch starts. A local
-commit-range review loads policy from the range's base commit.
+commit-range review loads policy from the range's base commit. The section that `vision` names comes
+from the same commit.
 
 Noslop layers the base configuration and its `extends` chain over built-in defaults, so a repository
 can share policy and still supply its own rules. Noslop resolves `repo:` rule paths relative to the

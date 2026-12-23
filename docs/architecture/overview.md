@@ -78,6 +78,6 @@ The GitHub reporter writes the `noslop` check on the head it reads from GitHub.
 `noslop check --repo <owner/name> --pr <number>` recomputes the outcome from GitHub state, writes it
 as the App, and records dispositions in SQLite. The check calls no model. It fails on an open
 finding or an unreadable finding marker in the App's comments. It can pass before a review covers
-the head. `noslop review --pr <number> --fixes-only` can judge proposed fixes without raising new
-findings. [Finding dispositions](finding-dispositions.md) covers which replies count and how a
-review confirms a fix.
+the head. `noslop review --pr <number> --fixes-only` judges the answers to open findings without
+raising new ones. [Finding dispositions](finding-dispositions.md) covers which replies count and how
+a review confirms a fix.

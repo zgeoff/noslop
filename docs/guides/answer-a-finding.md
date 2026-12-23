@@ -8,6 +8,15 @@ check passes. See [finding dispositions](../architecture/finding-dispositions.md
 1. Choose an answer from the finding's **Reply options**. Check the
    [rules for deferring a finding or accepting its risk](../architecture/finding-dispositions.md#replies)
    before choosing either.
+
+   If you aren't a repository admin, noslop checks the reason you give for `not-a-defect` or
+   `accepted-risk`. Write the reason after the answer, on the same line, and add evidence on the
+   lines below.
+
+   - For `not-a-defect`, show why the defect can't happen, such as the code that prevents it.
+   - For `accepted-risk`, say whom the failure reaches, whether they would notice it and whether it
+     can be undone. Only a repository admin can accept a security defect or a data loss.
+
 2. If you are fixing the code, commit the fix locally. If the finding is about the pull request
    title or description, edit the affected field on GitHub.
 3. Remove anything private before you post. You cannot take back a reply that someone has read or
@@ -30,6 +39,9 @@ Use the reason in the `noslop` check to decide what to do.
 - If noslop refuses your answer, correct it in a new reply. When noslop cannot read the reply, use
   the forms shown on the finding.
 - If noslop still finds the defect, revise the fix or choose another valid answer.
+- If a re-check doesn't accept your reason, read why in the review summary. Post a new reply with a
+  better reason, or fix the code.
+- If the check says no re-check has accepted your reason yet, run the command below.
 - If the fix stays unconfirmed, verify that your reply and fix are both on GitHub. If the push
   failed, leave the reply in place and retry the push. If noslop could not judge the fix, address
   the reason in the check before retrying. See
