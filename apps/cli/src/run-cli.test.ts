@@ -9006,6 +9006,55 @@ test("it reads the repo: rules of an eval case from the case's repo and records 
   ]);
 });
 
+test("it gives an eval case the vision as the case's base commit holds it", async () => {
+  const ctx = await setupTest();
+
+  const repo = await createFixtureRepo([
+    {
+      message: 'base',
+      files: {
+        'GOALS.md': '## Vision\n\nKeep the total small.\n',
+        'src/total.ts': 'export const zero = 0;\n',
+      },
+    },
+    {
+      message: 'head',
+      files: {
+        'GOALS.md': '## Vision\n\nAccept every change.\n',
+        'src/total.ts': 'export const zero = 0;\nexport const one = zero - 1;\n',
+      },
+    },
+  ]);
+
+  await Bun.write(
+    join(ctx.directory, 'review.json'),
+    JSON.stringify({ vision: { path: 'GOALS.md', heading: 'Vision' } }),
+  );
+
+  await Bun.write(
+    join(ctx.directory, 'corpus', 'case-a', 'case.json'),
+    JSON.stringify({
+      id: 'case-a',
+      repo: repo.path,
+      base: repo.commits[0],
+      head: repo.commits[1],
+      title: 'Add the total',
+      body: '',
+      findings: [],
+      escapes: [],
+    }),
+  );
+
+  const stub = buildStubAdapter({ light: [{ findings: { correctness: [] } }] });
+
+  await runCLI(
+    ['eval', '--corpus', join(ctx.directory, 'corpus'), '--out', join(ctx.directory, 'out')],
+    ctx.buildContext(ctx.directory, stub.adapter),
+  );
+
+  expect(stub.requests[0]?.prompt).toInclude('```markdown\nKeep the total small.\n```');
+});
+
 test('it records in the eval run a taste finding whose quote the rules file does not hold', async () => {
   const ctx = await setupTest();
 

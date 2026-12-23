@@ -17,7 +17,7 @@ export interface NoslopReviewerOptions {
 
   tempDir: string;
 
-  loadCaseConfig: (caseRepo: string) => Promise<LoadedConfig>;
+  loadCaseConfig: (corpusCase: Case) => Promise<LoadedConfig>;
 }
 
 export function createNoslopReviewer(options: NoslopReviewerOptions): CaseReviewer {
@@ -32,7 +32,7 @@ export function createNoslopReviewer(options: NoslopReviewerOptions): CaseReview
 
       try {
         if (corpusCase.fixes !== undefined) {
-          const fixConfig = await options.loadCaseConfig(corpusCase.repo);
+          const fixConfig = await options.loadCaseConfig(corpusCase);
 
           return await runCaseFixChecks(options, {
             corpusCase,
@@ -42,7 +42,7 @@ export function createNoslopReviewer(options: NoslopReviewerOptions): CaseReview
           });
         }
 
-        const caseConfig = await options.loadCaseConfig(corpusCase.repo);
+        const caseConfig = await options.loadCaseConfig(corpusCase);
 
         const run = await runReview({
           runner: options.ctx.runner,

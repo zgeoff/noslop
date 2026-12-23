@@ -93,7 +93,11 @@ export async function runEvalCommand(values: EvalValues, ctx: CLIContext): Promi
     adapter,
     depth,
     tempDir: workDir,
-    loadCaseConfig: (caseRepo) => loadRepoConfig(ctx, repoDir, { rulesRepoDir: caseRepo }),
+    loadCaseConfig: (corpusCase) =>
+      loadRepoConfig(ctx, repoDir, {
+        rulesRepoDir: corpusCase.repo,
+        visionCommit: corpusCase.base,
+      }),
   });
 
   const done = values.resume ? await loadDoneRuns(join(outDir, 'runs.json'), ctx, caseIDs) : [];

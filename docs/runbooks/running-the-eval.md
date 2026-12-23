@@ -15,7 +15,8 @@ baseline to measure how much two runs can differ on their own. See the
    Mark whether each escape was visible in the diff. When you can, anchor the escape at the case
    head. Add an entry in `silences` when you expect a lens to stay quiet, such as after correcting a
    false alarm. For a fix-check case, use the head the live check judged. Read the code at that head
-   to label the expected verdict. See
+   to label the expected verdict. When the config names a vision, noslop reads it from each case's
+   base commit, as a review does. See
    [finding dispositions](../architecture/finding-dispositions.md).
 
 2. **Check routing before you call a model.** From the checkout with the config you're testing, run

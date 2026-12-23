@@ -9,6 +9,9 @@ export interface RepoConfigOptions {
   rulesRepoDir?: string;
 
   commit?: string;
+
+  // the commit of the rules repo that holds the vision
+  visionCommit?: string;
 }
 
 export function loadRepoConfig(
@@ -17,9 +20,13 @@ export function loadRepoConfig(
   options: RepoConfigOptions = {},
 ): Promise<LoadedConfig> {
   const readGitHubFile = createGitHubFileReader({ loadConnection: ctx.loadGitHubConnection });
+  const visionDir = options.rulesRepoDir ?? repoDir;
 
   return loadConfig({
     repoDir,
+    ...(options.visionCommit === undefined
+      ? {}
+      : { readVisionFile: makeCommitFileReader(ctx.runner, visionDir, options.visionCommit) }),
     readRemoteFile: async (location) => {
       const read = await readGitHubFile(location);
 

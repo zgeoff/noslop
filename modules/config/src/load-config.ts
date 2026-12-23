@@ -24,6 +24,9 @@ export interface LoadConfigOptions {
   readLocalFile: ReadLocalFile;
 
   rulesRepoDir?: string;
+
+  // reads the vision file when it comes from another revision than the other local files
+  readVisionFile?: ReadLocalFile;
 }
 
 export interface LoadedConfig {
@@ -451,8 +454,9 @@ async function readVision(
 
   const inner = requireInnerPath(vision.path, 'vision path');
   const path = join(options.rulesRepoDir ?? options.repoDir, inner);
+  const read = options.readVisionFile ?? options.readLocalFile;
 
-  const text = await options.readLocalFile(path);
+  const text = await read(path);
 
   return text === null ? null : findMarkdownSection(text, vision.heading);
 }
