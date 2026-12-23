@@ -77,6 +77,12 @@ test('it verifies a result by default and posts nothing when it does not verify'
     /^noslop posts only a verified result, so it refuses this one: the result does not verify: /u,
   );
 
+  expect(
+    github.requests.filter(
+      (request) => request.path.startsWith('/repos/') && request.method !== 'GET',
+    ),
+  ).toStrictEqual([]);
+
   expect(github.reviewComments.list()).toStrictEqual([]);
   expect(github.issueComments.list()).toStrictEqual([]);
   expect(github.checkRuns.list()).toStrictEqual([]);
