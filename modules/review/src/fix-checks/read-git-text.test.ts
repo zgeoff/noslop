@@ -19,5 +19,5 @@ test('it throws with the git command that failed', async () => {
 
   const read = readGitText({ runner: createTestRunner(), repoDir: repo.path }, ['show', 'HEAD:b']);
 
-  expect(read).rejects.toThrow('git show HEAD:b failed');
+  await expect(read).rejects.toThrow('git show HEAD:b failed');
 });
