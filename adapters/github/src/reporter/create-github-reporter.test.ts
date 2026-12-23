@@ -2399,11 +2399,28 @@ test('it keys a review on its head when the pull request moved on before the sum
 test('it keys a review on its head when the pull request changes more files than GitHub lists', async () => {
   const ctx = setupTest();
 
-  const files = Object.fromEntries(
-    Array.from({ length: 3001 }, (_, index) => [`src/file-${index}.ts`, 'export const a = 1;\n']),
-  );
+  seedStubPull({
+    number: 5,
+    commits: [
+      {
+        sha: 'b'.repeat(40),
+        files: { 'src/a.ts': 'export const a = 1;\n', 'src/b.ts': 'export const b = 1;\n' },
+      },
+    ],
+  });
 
-  seedStubPull({ number: 5, commits: [{ sha: 'b'.repeat(40), files }] });
+  githubNetwork.use(
+    http.get(`${GITHUB_API_URL}/repos/:owner/:repo/pulls/:number/files`, () =>
+      HttpResponse.json([
+        {
+          filename: 'src/a.ts',
+          status: 'added',
+          sha: '1'.repeat(40),
+          patch: '@@ -0,0 +1 @@\n+export const a = 1;',
+        },
+      ]),
+    ),
+  );
 
   await ctx.reporter.report(
     buildMockReviewResult({
