@@ -1,11 +1,19 @@
-import { expect, test } from 'bun:test';
+import { expect, mock, test } from 'bun:test';
 import { github } from '@noslop/github/test-utils/github-network';
 import { STUB_APP_LOGIN, seedStubApp } from '@noslop/github/test-utils/seed-stub-app';
 import { seedStubPull } from '@noslop/github/test-utils/seed-stub-pull';
+import { watchGitHubRequests } from '@noslop/github/test-utils/watch-github-requests';
 import { check } from './check';
 
 function setupTest() {
+  const requested = mock<(request: string) => void>();
+
+  watchGitHubRequests((request) => {
+    requested(`${request.method} ${new URL(request.url).pathname}`);
+  });
+
   return {
+    requested,
     env: {
       NOSLOP_GITHUB_APP_ID: '1',
       NOSLOP_GITHUB_APP_PRIVATE_KEY: seedStubApp().privateKey,
@@ -42,12 +50,13 @@ test('it sets the check as the App whose keys the environment holds and returns 
 });
 
 test('it returns the outcome under a token with readOnly and sets no check run', async () => {
+  const ctx = setupTest();
+
   seedStubPull({
     number: 9,
     baseFiles: { 'review.json': '{ "github": { "app": "noslop-review" } }\n' },
   });
 
-  github.users.seed({ login: STUB_APP_LOGIN, type: 'Bot' });
   github.tokens.seed({ token: 'ghp_ci_job', user: 'dev' });
 
   github.issueComments.seed({
@@ -68,6 +77,12 @@ test('it returns the outcome under a token with readOnly and sets no check run',
     summary: '',
     open: [],
   });
+
+  expect(ctx.requested).toHaveBeenCalledWith('GET /repos/example/app/pulls/9');
+
+  expect(ctx.requested.mock.calls.flat()).toSatisfyAll((request: string) =>
+    request.startsWith('GET '),
+  );
 
   expect(github.checkRuns.list()).toStrictEqual([]);
 });

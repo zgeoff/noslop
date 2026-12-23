@@ -8640,6 +8640,12 @@ test('it exits 0 from a read-only check with no open finding when the last revie
     body: `<!-- noslop:summary {"head":"${'c'.repeat(40)}","reported":[],"failedCalls":0} -->`,
   });
 
+  const requested = mock<(request: string) => void>();
+
+  watchGitHubRequests((request) => {
+    requested(`${request.method} ${new URL(request.url).pathname}`);
+  });
+
   const code = await runCLI(
     ['check', '--pr', '9', '--repo', 'example/app', '--read-only'],
     ctx.buildContext(
@@ -8650,6 +8656,8 @@ test('it exits 0 from a read-only check with no open finding when the last revie
   );
 
   expect({ code, stderr: ctx.stderr.join('') }).toStrictEqual({ code: 0, stderr: '' });
+  expect(requested).toHaveBeenCalledWith('GET /repos/example/app/pulls/9');
+  expect(requested.mock.calls.flat()).toSatisfyAll((request: string) => request.startsWith('GET '));
   expect(github.checkRuns.list()).toStrictEqual([]);
 });
 

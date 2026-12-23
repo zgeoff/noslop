@@ -60,13 +60,16 @@ test('it verifies a result by default and posts nothing when it does not verify'
   seedStubPull({
     number: 9,
     baseFiles: { 'review.json': '{}\n' },
-    commits: [{ sha: 'b'.repeat(40) }, { sha: 'c'.repeat(40) }],
+    commits: [
+      { sha: 'b'.repeat(40), files: { 'src/a.ts': 'export const a = 1;\n' } },
+      { sha: 'c'.repeat(40) },
+    ],
   });
 
   const result = buildMockReviewResult({
     pullRequest: { owner: 'example', repo: 'app', number: 9 },
     head: 'b'.repeat(40),
-    findings: [buildMockFinding()],
+    findings: [buildMockFinding({ anchor: { path: 'src/a.ts', startLine: 1, endLine: 1 } })],
   });
 
   await expect(sendResult(result, { env: ctx.env })).rejects.toThrowWithMessage(
