@@ -439,6 +439,19 @@ async function runFixCheck(input: FixChecksInput, target: FixTarget): Promise<Fi
     return { tooLargePath: fix.path, unjudged: buildUnjudged(members, reason) };
   }
 
+  const reasonPrompt =
+    fix.reason === undefined
+      ? null
+      : buildReasonCheckPrompt({ ...promptInput, evidence, reason: fix.reason });
+
+  if (reasonPrompt !== null && reasonPrompt.length > input.maxCallChars) {
+    input.logger.warn('the reason check of {id} passes the call limit, so it stays unjudged', {
+      id: fix.id,
+    });
+
+    return { unjudged: buildUnjudged(members, 'its reason check passes the call limit') };
+  }
+
   const lens: CallLens = fix.lens;
   const callID = `fix-${fix.id}`;
   const started = performance.now();
@@ -469,7 +482,7 @@ async function runFixCheck(input: FixChecksInput, target: FixTarget): Promise<Fi
 
   try {
     const result =
-      fix.reason === undefined
+      reasonPrompt === null
         ? await input.adapter.runCall(
             {
               ...request,
@@ -480,7 +493,7 @@ async function runFixCheck(input: FixChecksInput, target: FixTarget): Promise<Fi
           )
         : await runReasonCall(input.adapter, context, {
             ...request,
-            prompt: buildReasonCheckPrompt({ ...promptInput, evidence, reason: fix.reason }),
+            prompt: reasonPrompt,
           });
 
     return {

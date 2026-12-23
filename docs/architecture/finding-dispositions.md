@@ -73,10 +73,11 @@ includes the named commit and the merge base's history excludes it, noslop can u
 find a fix in another file. noslop can include the commit's patch and read each file it changed at
 the head. If a rebase or squash makes the commit reference unusable, noslop can judge the fix from
 the head and the diff from the merge base to the head. It then also shows the model what changed
-since the head that posted the finding, so an older defect doesn't count against the fix. For a
-static finding, noslop reruns the static checks on that change and can use the original location to
-identify a repeat finding. It keeps the finding open when the lines that replaced the reported code
-bring a static finding they didn't hold before.
+since the head that posted the finding, so an older defect doesn't count against the fix. When that
+diff exceeds the file limit, noslop shows none of it. For a static finding, noslop reruns the static
+checks on that change and can use the original location to identify a repeat finding. It keeps the
+finding open when the lines that replaced the reported code bring a static finding they didn't hold
+before.
 
 When noslop can use the named commit, it drops whole pieces of evidence to fit the call. Without a
 usable commit, noslop can use the diff for the file with the finding if the full diff exceeds the

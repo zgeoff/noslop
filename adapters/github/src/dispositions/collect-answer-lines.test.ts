@@ -40,6 +40,17 @@ test.each<[string, string, ReturnType<typeof collectAnswerLines>]>([
       { findingID: '2222222222222222', answer: 'fixed 1a2b3c4' },
     ],
   ],
+  [
+    'an answer in a fenced block as part of the evidence above it',
+    '1111111111111111 not-a-defect the guard runs first\n```text\n1111111111111111 fixed 1a2b3c4\n```\n2222222222222222 fixed',
+    [
+      {
+        findingID: '1111111111111111',
+        answer: 'not-a-defect the guard runs first\n```text\n1111111111111111 fixed 1a2b3c4\n```',
+      },
+      { findingID: '2222222222222222', answer: 'fixed' },
+    ],
+  ],
   ['an id with no answer', '1111111111111111', [{ findingID: '1111111111111111', answer: null }]],
   [
     'a last line that holds an id with no answer',

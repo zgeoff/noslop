@@ -1394,6 +1394,65 @@ test.each([
   ]);
 });
 
+test('it keeps open a fix whose replacement lines hold one more static finding of a title they held before', async () => {
+  const ctx = await setupTest();
+
+  const header = "import { expect, test } from 'bun:test';\nimport { split } from './scan';\n\n";
+  const bare = "test('it splits on the separator', () => {\n  split('a:b');\n});\n";
+
+  const repo = await createFixtureRepo([
+    { message: 'base', files: { 'src/scan.ts': 'export const split = (line: string) => line;\n' } },
+    { message: 'Test the scanner', files: { 'src/scan.test.ts': `${header}${bare}` } },
+    {
+      message: 'Rewrite the scanner test',
+      files: {
+        'src/scan.test.ts': `${header}${bare.replace('a:b', 'c:d')}${bare.replace('a:b', 'e:f')}`,
+      },
+    },
+  ]);
+
+  const result = await runFixesOnlyReview({
+    runner: ctx.runner,
+    clock: ctx.clock,
+    repoDir: repo.path,
+    repo: 'example/app',
+    pullRequest: { owner: 'example', repo: 'app', number: 9 },
+    head: repo.commits[2] ?? '',
+    mergeBase: repo.commits[0] ?? '',
+    title: 'Test the scanner',
+    body: '',
+    configHash: 'hash',
+    fixes: [
+      {
+        id: '1111111111111111',
+        title: 'Test name claims a behaviour the body skips',
+        lens: 'static',
+        path: 'src/scan.test.ts',
+        line: 5,
+        comment: 'The name claims a split that the body does not check.',
+        postedHead: repo.commits[1] ?? '',
+        commit: null,
+      },
+    ],
+    maxFileChars: 10_000,
+    maxCallChars: 1_000_000,
+    adapter: buildStubAdapter({}).adapter,
+    tempDir: ctx.directory,
+    logger: ctx.logger,
+    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cache: null },
+  });
+
+  expect(result.fixChecks).toStrictEqual([
+    {
+      findingID: '1111111111111111',
+      fixed: false,
+      reason:
+        'the lines that replaced the reported code bring a finding of their own: Test "it splits on the separator" asserts nothing',
+      answer: { kind: 'fixed', value: '' },
+    },
+  ]);
+});
+
 test('it judges 2 static findings with one title by their places when a fix removes only the first', async () => {
   const ctx = await setupTest();
 
@@ -3403,6 +3462,62 @@ test('it gives the call of a fix that names no commit the lines changed since th
   );
 });
 
+test('it says it cannot show what changed since a finding was posted when that diff passes the file limit', async () => {
+  const ctx = await setupTest();
+
+  const repo = await createFixtureRepo([
+    { message: 'base', files: { 'src/scan.ts': 'export const zero = 0;\n' } },
+    {
+      message: 'Scan the header line',
+      files: { 'src/scan.ts': 'export const zero = 0;\nexport const separator = "";\n' },
+    },
+    {
+      message: 'Reject an empty separator',
+      files: {
+        'src/scan.ts': 'export const zero = 0;\nexport const separator = ":";\n',
+        'src/table.ts': `export const row = '${'a'.repeat(900)}';\n`,
+      },
+    },
+  ]);
+
+  const stub = buildStubAdapter({
+    'fix-1111111111111111': [{ fixed: true, reason: 'The separator is a colon now.' }],
+  });
+
+  await runFixesOnlyReview({
+    runner: ctx.runner,
+    clock: ctx.clock,
+    repoDir: repo.path,
+    repo: 'example/app',
+    pullRequest: { owner: 'example', repo: 'app', number: 9 },
+    head: repo.commits[2] ?? '',
+    mergeBase: repo.commits[0] ?? '',
+    title: 'Scan the header line',
+    body: '',
+    configHash: 'hash',
+    fixes: [
+      {
+        id: '1111111111111111',
+        title: 'Reject an empty separator',
+        lens: 'correctness',
+        path: 'src/scan.ts',
+        line: 2,
+        comment: 'An empty separator splits the line into single characters.',
+        postedHead: repo.commits[1] ?? '',
+        commit: null,
+      },
+    ],
+    maxFileChars: 800,
+    maxCallChars: 1_000_000,
+    adapter: stub.adapter,
+    tempDir: ctx.directory,
+    logger: ctx.logger,
+    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cache: null },
+  });
+
+  expect(stub.requests[0]?.prompt).toInclude('noslop cannot show it');
+});
+
 test('it judges a reason from a non-admin in a call that shows the reason and keeps its verdict', async () => {
   const ctx = await setupTest();
 
@@ -3462,6 +3577,65 @@ test('it judges a reason from a non-admin in a call that shows the reason and ke
       findingID: '1111111111111111',
       fixed: true,
       reason: 'The separator is a constant colon.',
+      answer: { kind: 'not-a-defect', value: 'the separator is a constant' },
+    },
+  ]);
+});
+
+test('it leaves a reason unjudged, with no call, when its prompt passes the call limit', async () => {
+  const ctx = await setupTest();
+
+  const repo = await createFixtureRepo([
+    { message: 'base', files: { 'src/scan.ts': 'export const zero = 0;\n' } },
+    {
+      message: 'Split the header line',
+      files: { 'src/scan.ts': 'export const separator = ":";\n' },
+    },
+  ]);
+
+  const stub = buildStubAdapter({
+    'fix-1111111111111111': [{ holds: true, reason: 'The separator is a constant colon.' }],
+  });
+
+  const result = await runFixesOnlyReview({
+    runner: ctx.runner,
+    clock: ctx.clock,
+    repoDir: repo.path,
+    repo: 'example/app',
+    pullRequest: { owner: 'example', repo: 'app', number: 9 },
+    head: repo.commits[1] ?? '',
+    mergeBase: repo.commits[0] ?? '',
+    title: 'Scan the header line',
+    body: '',
+    configHash: 'hash',
+    vision: 'Keep the scanner small.',
+    fixes: [
+      {
+        id: '1111111111111111',
+        title: 'Reject an empty separator',
+        lens: 'correctness',
+        path: 'src/scan.ts',
+        line: 1,
+        comment: 'An empty separator splits the line into single characters.',
+        postedHead: null,
+        commit: null,
+        reason: { kind: 'not-a-defect', text: 'the separator is a constant' },
+      },
+    ],
+    maxFileChars: 10_000,
+    maxCallChars: 500,
+    adapter: stub.adapter,
+    tempDir: ctx.directory,
+    logger: ctx.logger,
+    staticCheck: { config: BUILT_IN_DEFAULTS, linkedIssue: null, cache: null },
+  });
+
+  expect(stub.requests).toStrictEqual([]);
+
+  expect(result.unjudgedFixes).toStrictEqual([
+    {
+      findingID: '1111111111111111',
+      reason: 'its reason check passes the call limit',
       answer: { kind: 'not-a-defect', value: 'the separator is a constant' },
     },
   ]);

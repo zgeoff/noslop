@@ -183,15 +183,16 @@ async function readAddedFinding(input: StaticFixCheckInput): Promise<Finding | n
 
   const posted = await input.readPostedRecheck(input.postedHead);
 
-  const held = new Set(
-    posted.findings
-      .filter(
-        (finding) => finding.anchor.path === input.path && isOnLines(finding, replaced.posted),
-      )
-      .map((finding) => finding.title),
+  const held = posted.findings.filter(
+    (finding) => finding.anchor.path === input.path && isOnLines(finding, replaced.posted),
   );
 
-  return candidates.find((finding) => !held.has(finding.title)) ?? null;
+  // two defects can share a title, so one more of a title counts as added
+  return (
+    candidates.find(
+      (finding) => countTitle(candidates, finding.title) > countTitle(held, finding.title),
+    ) ?? null
+  );
 }
 
 // the lines of the hunk that rewrote the line, at the posted head and at this one
@@ -211,4 +212,8 @@ function findReplacedLines(diff: string, line: number): { posted: Lines; head: L
   }
 
   return null;
+}
+
+function countTitle(findings: readonly Finding[], title: string): number {
+  return findings.filter((finding) => finding.title === title).length;
 }

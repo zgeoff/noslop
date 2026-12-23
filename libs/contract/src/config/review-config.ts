@@ -195,7 +195,7 @@ export const visionSchema = z.strictObject({
     .string()
     .min(1)
     .describe(
-      'The text of the markdown heading whose section is the vision, without the `#` marks',
+      'The text of the `#` heading whose section is the vision, without the marks; an underlined heading is not read',
     ),
 });
 

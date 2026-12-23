@@ -57,34 +57,29 @@ async function readSinceDiff(input: FixChecksInput, fix: AnsweredFix): Promise<s
 
   const changed = names.split('\0').filter((name) => name !== '');
 
-  for (const paths of [[...new Set([...changed, fix.path])], [fix.path]]) {
-    const result = await input.runner.run(
-      [
-        'git',
-        '--literal-pathspecs',
-        'diff',
-        '--no-color',
-        '--no-ext-diff',
-        '--no-renames',
-        fix.postedHead,
-        input.head,
-        '--',
-        ...paths,
-      ],
-      { cwd: input.repoDir },
-    );
+  const result = await input.runner.run(
+    [
+      'git',
+      '--literal-pathspecs',
+      'diff',
+      '--no-color',
+      '--no-ext-diff',
+      '--no-renames',
+      fix.postedHead,
+      input.head,
+      '--',
+      ...new Set([...changed, fix.path]),
+    ],
+    { cwd: input.repoDir },
+  );
 
-    // the repo can lack the head that posted the finding
-    if (result.exitCode !== 0) {
-      return null;
-    }
-
-    const diff = result.stdout.trim();
-
-    if (diff.length <= input.maxFileChars) {
-      return diff;
-    }
+  // the repo can lack the head that posted the finding
+  if (result.exitCode !== 0) {
+    return null;
   }
 
-  return null;
+  const diff = result.stdout.trim();
+
+  // a cut diff would show a line a fix added elsewhere as one that was there before
+  return diff.length <= input.maxFileChars ? diff : null;
 }

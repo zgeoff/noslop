@@ -84,7 +84,7 @@
             "heading": {
               "type": "string",
               "minLength": 1,
-              "description": "The text of the markdown heading whose section is the vision, without the `#` marks"
+              "description": "The text of the `#` heading whose section is the vision, without the marks; an underlined heading is not read"
             }
           },
           "required": ["path", "heading"],
