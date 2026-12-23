@@ -121,6 +121,28 @@ test('it confirms a fix that a fix call judged fixed', () => {
   ]);
 });
 
+test('it keeps a refusal to judge one reason off the reason that replaced it', () => {
+  const ctx = setupTest();
+
+  expect(
+    buildFixConfirmations({
+      findings: [ctx.reasonFinding],
+      dispositions: [ctx.reason],
+      confirmed: [],
+      reported: [],
+      result: buildMockReviewResult({
+        unjudgedFixes: [
+          {
+            findingID: '2222222222222222',
+            reason: 'the answer passes the file limit',
+            answer: { kind: 'not-a-defect', value: 'a much longer reason' },
+          },
+        ],
+      }),
+    }),
+  ).toStrictEqual([{ ...ctx.reasonItem, status: 'unjudged' }]);
+});
+
 test("it leaves a fix open with the fix call's reason when the call judged it not fixed", () => {
   expect(
     buildFixConfirmations({

@@ -59,6 +59,10 @@ export const pullRequestRefSchema = z.strictObject({
 
 export type PullRequestRef = z.infer<typeof pullRequestRefSchema>;
 
+// the answer a verdict or a refusal read, so a post never puts it on one that changed during the
+// review; one that names no answer read a `fixed` answer
+const judgedAnswerSchema = z.strictObject({ kind: dispositionKindSchema, value: z.string() });
+
 export const fixCheckSchema = z.strictObject({
   findingID: z.string().regex(/^[0-9a-f]{16}$/u),
 
@@ -66,9 +70,7 @@ export const fixCheckSchema = z.strictObject({
   fixed: z.boolean(),
   reason: z.string().min(1),
 
-  // the answer the check judged, so a post never confirms one that changed during the review; a
-  // result without it judged a `fixed` answer
-  answer: z.strictObject({ kind: dispositionKindSchema, value: z.string() }).optional(),
+  answer: judgedAnswerSchema.optional(),
 });
 
 export type FixCheck = z.infer<typeof fixCheckSchema>;
@@ -76,6 +78,7 @@ export type FixCheck = z.infer<typeof fixCheckSchema>;
 export const unjudgedFixSchema = z.strictObject({
   findingID: z.string().regex(/^[0-9a-f]{16}$/u),
   reason: z.string().min(1),
+  answer: judgedAnswerSchema.optional(),
 });
 
 export type UnjudgedFix = z.infer<typeof unjudgedFixSchema>;

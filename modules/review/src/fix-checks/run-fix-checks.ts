@@ -388,7 +388,6 @@ async function runFixCheck(input: FixChecksInput, target: FixTarget): Promise<Fi
   }
 
   const members = [fix, ...target.repeats];
-  const ids = members.map((member) => member.id);
 
   if (
     members.some((member) => member.reason?.kind === 'accepted-risk' && isAdminOnlyRisk(member))
@@ -440,7 +439,7 @@ async function runFixCheck(input: FixChecksInput, target: FixTarget): Promise<Fi
     const subject = fix.reason === undefined ? 'its code or diff' : 'its code, diff or answer';
     const reason = `${subject} passes the file limit, so no call read it whole`;
 
-    return { tooLargePath: fix.path, unjudged: ids.map((findingID) => ({ findingID, reason })) };
+    return { tooLargePath: fix.path, unjudged: buildUnjudged(members, reason) };
   }
 
   const lens: CallLens = fix.lens;
@@ -512,7 +511,7 @@ async function runFixCheck(input: FixChecksInput, target: FixTarget): Promise<Fi
     return {
       record: { ...record, status: 'failed', durationMs: Math.round(performance.now() - started) },
       failedCall: { id: callID, lenses: [lens], reason },
-      unjudged: ids.map((findingID) => ({ findingID, reason: 'its fix call failed' })),
+      unjudged: buildUnjudged(members, 'its fix call failed'),
     };
   }
 }
@@ -601,4 +600,12 @@ function pickFixCommitEvidence(input: FixChecksInput, target: FixCommitTarget): 
   return picked === null
     ? null
     : { kind: 'fix-commit', commit: target.fixCommit.commit, ...picked };
+}
+
+function buildUnjudged(members: readonly AnsweredFix[], reason: string): UnjudgedFix[] {
+  return members.map((member) => ({
+    findingID: member.id,
+    reason,
+    answer: toJudgedAnswer(member),
+  }));
 }

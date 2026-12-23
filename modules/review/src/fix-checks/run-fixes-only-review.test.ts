@@ -843,6 +843,7 @@ test('it asks nothing about a fix whose file at the head passes the file limit, 
     {
       findingID: '1111111111111111',
       reason: 'its code or diff passes the file limit, so no call read it whole',
+      answer: { kind: 'fixed', value: '' },
     },
   ]);
 });
@@ -1185,7 +1186,11 @@ test('it lists no verdict and records the failed call when the call fails', asyn
   ]);
 
   expect(result.unjudgedFixes).toStrictEqual([
-    { findingID: '1111111111111111', reason: 'its fix call failed' },
+    {
+      findingID: '1111111111111111',
+      reason: 'its fix call failed',
+      answer: { kind: 'fixed', value: '' },
+    },
   ]);
 });
 

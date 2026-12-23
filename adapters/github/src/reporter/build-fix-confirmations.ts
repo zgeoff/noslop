@@ -23,7 +23,7 @@ export function buildFixConfirmations(input: FixConfirmationsInput): FixConfirma
   const checks = new Map((input.result.fixChecks ?? []).map((check) => [check.findingID, check]));
 
   const unjudged = new Map(
-    (input.result.unjudgedFixes ?? []).map((item) => [item.findingID, item.reason]),
+    (input.result.unjudgedFixes ?? []).map((item) => [item.findingID, item]),
   );
 
   return input.findings.flatMap((finding): FixConfirmation[] => {
@@ -61,12 +61,12 @@ export function buildFixConfirmations(input: FixConfirmationsInput): FixConfirma
       return [{ ...item, status: 'fixed' }];
     }
 
-    const reason = unjudged.get(finding.id);
+    const refusal = unjudged.get(finding.id);
 
     return [
-      reason === undefined
-        ? { ...item, status: 'unjudged' }
-        : { ...item, status: 'unjudged', failure: reason },
+      refusal !== undefined && isCheckOf(refusal.answer, disposition)
+        ? { ...item, status: 'unjudged', failure: refusal.reason }
+        : { ...item, status: 'unjudged' },
     ];
   });
 }
