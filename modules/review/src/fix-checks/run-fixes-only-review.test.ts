@@ -3462,11 +3462,11 @@ test('it shows the fix call another change than the one the finding asks for, an
   const repo = await createFixtureRepo([
     {
       message: 'base',
-      files: { 'src/scan.ts': 'export const split = (s) => line.split(s);\n' },
+      files: { 'src/scan.ts': 'export const split = (line, s) => line.split(s);\n' },
     },
     {
       message: 'Fall back to a colon',
-      files: { 'src/scan.ts': 'export const split = (s) => line.split(s || ":");\n' },
+      files: { 'src/scan.ts': 'export const split = (line, s) => line.split(s || ":");\n' },
     },
   ]);
 
