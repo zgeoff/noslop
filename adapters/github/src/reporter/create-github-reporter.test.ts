@@ -8,6 +8,7 @@ import { runGitHubCheck } from '../check/run-github-check';
 import { createGitHubConnection } from '../connection/create-github-connection';
 import type { DeferralPolicy } from '../dispositions/deferral-policy';
 import { buildNetChangeKey } from '../markers/build-net-change-key';
+import { readNetChangeKey } from '../markers/read-net-change-key';
 import { readPullRequestState } from '../pull-request/read-pull-request-state';
 import { buildStubSleep } from '../test-utils/build-stub-sleep';
 import { GITHUB_API_URL, github, githubNetwork } from '../test-utils/github-network';
@@ -2229,12 +2230,25 @@ test('it passes the check at a rebased head whose files hold the reviewed patche
 
   const connection = await ctx.loadConnection();
 
+  const state = await readPullRequestState(connection, {
+    owner: 'example',
+    repo: 'app',
+    number: 5,
+  });
+
+  const rebasedKey = await readNetChangeKey(
+    connection.client,
+    { owner: 'example', repo: 'app', number: 5 },
+    'c'.repeat(40),
+  );
+
   const outcome = await runGitHubCheck(
     connection,
     { owner: 'example', repo: 'app', number: 5 },
     { policy: { baseRef: 'main', issueKeys: [] } },
   );
 
+  expect(state.summary?.marker.key).toStrictEqual(rebasedKey);
   expect(outcome.conclusion).toBe('success');
 });
 
@@ -2243,8 +2257,17 @@ test('it passes the check with no open finding after a rebase and a late commit 
 
   seedStubPull({
     number: 5,
-    baseFiles: { 'src/a.ts': 'const one = 2;\n' },
-    commits: [{ sha: 'b'.repeat(40), files: { 'src/a.ts': 'const one = 1;\n' } }],
+    baseFiles: {
+      'src/a.ts': 'const zero = 0;\nconst half = 0;\nconst third = 0;\nconst one = 2;\n',
+    },
+    commits: [
+      {
+        sha: 'b'.repeat(40),
+        files: {
+          'src/a.ts': 'const zero = 0;\nconst half = 0;\nconst third = 0;\nconst one = 1;\n',
+        },
+      },
+    ],
   });
 
   await ctx.reporter.report(
@@ -2271,26 +2294,66 @@ test('it passes the check with no open finding after a rebase and a late commit 
     repo: 'example/app',
     sha: 'd'.repeat(40),
     parents: ['a'.repeat(40)],
-    files: { 'src/a.ts': 'const zero = 0;\nconst one = 2;\n' },
+    files: {
+      'src/a.ts':
+        'const first = 0;\nconst second = 0;\nconst zero = 0;\nconst half = 0;\nconst third = 0;\nconst one = 2;\n',
+    },
+  });
+
+  github.commits.seed({
+    repo: 'example/app',
+    sha: 'c'.repeat(40),
+    parents: ['d'.repeat(40)],
+    files: {
+      'src/a.ts':
+        'const first = 0;\nconst second = 0;\nconst zero = 0;\nconst half = 0;\nconst third = 0;\nconst one = 1;\n',
+    },
   });
 
   github.commits.seed({
     repo: 'example/app',
     sha: 'e'.repeat(40),
-    parents: ['d'.repeat(40)],
-    files: { 'src/a.ts': 'const zero = 0;\nconst one = 3;\n', 'src/b.ts': 'const name = "b";\n' },
+    parents: ['c'.repeat(40)],
+    files: {
+      'src/a.ts':
+        'const first = 0;\nconst second = 0;\nconst zero = 0;\nconst half = 0;\nconst third = 0;\nconst one = 3;\n',
+      'src/b.ts': 'const name = "b";\n',
+    },
   });
 
   github.branches.update({ repo: 'example/app', name: 'main' }, { sha: 'd'.repeat(40) });
-  github.branches.update({ repo: 'example/app', name: 'change-5' }, { sha: 'e'.repeat(40) });
+  github.branches.update({ repo: 'example/app', name: 'change-5' }, { sha: 'c'.repeat(40) });
 
   const connection = await ctx.loadConnection();
+
+  const state = await readPullRequestState(connection, {
+    owner: 'example',
+    repo: 'app',
+    number: 5,
+  });
+
+  const rebasedKey = await readNetChangeKey(
+    connection.client,
+    { owner: 'example', repo: 'app', number: 5 },
+    'c'.repeat(40),
+  );
+
+  github.branches.update({ repo: 'example/app', name: 'change-5' }, { sha: 'e'.repeat(40) });
+
+  const lateKey = await readNetChangeKey(
+    connection.client,
+    { owner: 'example', repo: 'app', number: 5 },
+    'e'.repeat(40),
+  );
 
   const outcome = await runGitHubCheck(
     connection,
     { owner: 'example', repo: 'app', number: 5 },
     { policy: { baseRef: 'main', issueKeys: [] } },
   );
+
+  expect(state.summary?.marker.key).toStrictEqual(rebasedKey);
+  expect(lateKey).not.toStrictEqual(rebasedKey);
 
   expect(outcome).toStrictEqual({
     conclusion: 'success',
