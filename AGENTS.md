@@ -136,9 +136,9 @@ Before you commit, grep the diff for `sk-ant`, `GOCSPX`, `AGE-SECRET-KEY`, `ops_
 - CI runs the shared checks of zgeoff/tools on each pull request and each push to `main`. They run
   the audit and the docs checks, then each script that `.github/ci.yml` lists. When you change that
   list, change `bun run check` in the same commit.
-- `lint:full` adds the type-aware rules and fails on an unused disable directive. With `TSRS_FAST=1`
-  set, oxlint runs the type-aware rules through `tsrs-lint`, which ships in the `tsrs` package.
-  `lint:full` runs in CI, never in a git hook.
+- `lint:full` adds the type-aware rules and a type check, and fails on an unused disable directive.
+  With `TSRS_FAST=1` set, oxlint runs the type-aware rules through `tsrs-lint`, which ships in the
+  `tsrs` package. `lint:full` runs in CI, never in a git hook.
 - `typecheck` runs `tsrs --fast` once over the whole repo, from the root `tsconfig.json`. In that
   one pass, a global that one package declares reaches every package. `lint:full` checks each file
   under the nearest `tsconfig.json`, so it catches a use of another package's global.
