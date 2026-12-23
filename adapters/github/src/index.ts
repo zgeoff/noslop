@@ -1,9 +1,11 @@
+export * from './dispositions/build-answer-ref';
 export * from './markers/build-net-change-key';
 export * from './connection/build-trusted-connection';
 export * from './pull-request/collect-changed-files';
 export * from './dispositions/collect-dismissed-findings';
 export * from './connection/create-github-connection';
 export * from './dispositions/create-github-disposition-source';
+export * from './dispositions/find-judged-reason';
 export * from './pull-request/create-github-file-reader';
 export * from './reporter/create-github-reporter';
 export type * from './dispositions/deferral-policy';

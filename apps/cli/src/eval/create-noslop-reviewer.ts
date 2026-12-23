@@ -32,7 +32,14 @@ export function createNoslopReviewer(options: NoslopReviewerOptions): CaseReview
 
       try {
         if (corpusCase.fixes !== undefined) {
-          return await runCaseFixChecks(options, { corpusCase, fixes: corpusCase.fixes, tempDir });
+          const fixConfig = await options.loadCaseConfig(corpusCase.repo);
+
+          return await runCaseFixChecks(options, {
+            corpusCase,
+            fixes: corpusCase.fixes,
+            tempDir,
+            vision: fixConfig.vision,
+          });
         }
 
         const caseConfig = await options.loadCaseConfig(corpusCase.repo);
@@ -51,6 +58,7 @@ export function createNoslopReviewer(options: NoslopReviewerOptions): CaseReview
           depth: options.depth,
           configHash: options.loaded.hash,
           rules: caseConfig.rules,
+          vision: caseConfig.vision,
           adapter: options.adapter,
           logger: options.ctx.logger,
           tempDir,
@@ -100,6 +108,7 @@ interface FixCase {
   corpusCase: Case;
   fixes: readonly CaseFix[];
   tempDir: string;
+  vision: string | null;
 }
 
 async function runCaseFixChecks(
@@ -125,7 +134,9 @@ async function runCaseFixChecks(
       comment: fix.comment,
       postedHead: fix.postedHead,
       commit: fix.commit,
+      ...(fix.reason === undefined ? {} : { reason: fix.reason }),
     })),
+    vision: target.vision,
     maxFileChars: config.thresholds.maxFileChars,
     maxCallChars: config.thresholds.maxCallChars,
     adapter: options.adapter,

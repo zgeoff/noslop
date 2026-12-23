@@ -32,6 +32,7 @@ export interface CallBatchInput {
   base: string;
   head: string;
   isIncremental: boolean;
+  vision?: string | null;
 
   parallel: number;
 

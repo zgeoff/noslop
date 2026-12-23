@@ -1,3 +1,4 @@
+import { renderVision } from '@noslop/lenses';
 import { match } from 'ts-pattern';
 import type { FixPart } from './format-fix-part';
 import { formatFixPart } from './format-fix-part';
@@ -23,18 +24,21 @@ export interface FixCheckPromptInput {
   evidence: FixEvidence;
   pullRequestTitle: string;
   body: string;
+
+  vision?: string | null;
 }
 
 export function buildFixCheckPrompt(input: FixCheckPromptInput): string {
   const isFixCommit = input.evidence.kind === 'fix-commit';
 
   const rules = [
-    'Answer `fixed: true` only when the code at the head and the description no longer hold the defect the finding describes. The fix may be in another file, such as a new test that the finding asks for. The fix of a finding about the title or the body is an edit to the description, which the diff never shows.',
+    'Answer `fixed: true` only when the code at the head and the description no longer hold the defect the finding states. Judge that defect alone: the `Fix:` line of the finding is one way to close it, and another change that closes the stated defect counts as fixed. The fix may be in another file, such as a new test that the finding asks for. The fix of a finding about the title or the body is an edit to the description, which the diff never shows.',
     'Answer `fixed: false` when the code or the description still holds the defect, or the diff moves the defect elsewhere.',
     'Judge the defect where the finding places it. When the finding asks that an expected outcome, such as a refused input, come back as a result, and the code at the head returns it as a result, a throw that reports that result at the edge of the program, such as a command that turns it into an exit code, is not the defect.',
     'The pull request may move the code or the test of a fix to another file and reshape it there. Count code or a test that the diff deletes as moved when the diff adds code or a test in another file that does what the deleted lines did, in other lines or not.',
     'Give the reason in one line.',
-    'Report no other defect, however the code or the diff looks.',
+    'When the lines that a fix added bring a defect of their own, answer `fixed: false` and name that defect in the reason.',
+    'Report nothing else: no defect that the fix did not add, however the code or the diff looks.',
     ...(isFixCommit
       ? [
           "The fix commit may fix the defect in a helper that the finding's code calls, or in a file that replaces the finding's file, so judge the defect where the code at the head does that work now. A commit that changes no code the defect runs through leaves it unfixed.",
@@ -56,6 +60,13 @@ export function buildFixCheckPrompt(input: FixCheckPromptInput): string {
     '',
     ...rules.map((rule, index) => `${index + 1}. ${rule}`),
     '',
+    ...formatSubject(input),
+  ].join('\n');
+}
+
+// The finding, its code, the evidence and the description, which each re-check prompt shows.
+export function formatSubject(input: FixCheckPromptInput): string[] {
+  return [
     `## The finding: ${input.title}`,
     '',
     `Lens: ${input.lens}`,
@@ -83,7 +94,10 @@ export function buildFixCheckPrompt(input: FixCheckPromptInput): string {
     `Title: ${input.pullRequestTitle}`,
     '',
     input.body.trim() || 'The body is empty.',
-  ].join('\n');
+    ...(input.vision === undefined || input.vision === null
+      ? []
+      : ['', renderVision(input.vision)]),
+  ];
 }
 
 function formatEvidence(evidence: FixEvidence, path: string): string {

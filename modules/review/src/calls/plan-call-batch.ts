@@ -42,6 +42,7 @@ export function planCallBatch(input: CallBatchPlanInput): CallBatchPlan {
         base: input.base,
         head: input.head,
         isIncremental: input.isIncremental,
+        ...(input.vision === undefined ? {} : { vision: input.vision }),
       },
       data: input.data,
       maxCallChars: input.maxCallChars,

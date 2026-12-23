@@ -28,6 +28,8 @@ export interface FixesOnlyReviewInput {
   clock: Clock;
 
   staticCheck: StaticRecheckOptions;
+
+  vision?: string | null;
 }
 
 export async function runFixesOnlyReview(input: FixesOnlyReviewInput): Promise<ReviewResult> {
@@ -47,6 +49,7 @@ export async function runFixesOnlyReview(input: FixesOnlyReviewInput): Promise<R
     tempDir: input.tempDir,
     logger: input.logger,
     staticCheck: input.staticCheck,
+    vision: input.vision ?? null,
   });
 
   return {

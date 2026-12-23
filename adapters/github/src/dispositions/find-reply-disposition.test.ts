@@ -5,7 +5,7 @@ test.each<[string, string, ReturnType<typeof findReplyDisposition>]>([
   [
     'a one-answer reply for every finding',
     'not-a-defect the guard runs first\n\nThe guard sits in the caller.',
-    { kind: 'not-a-defect', value: 'the guard runs first' },
+    { kind: 'not-a-defect', value: 'the guard runs first\n\nThe guard sits in the caller.' },
   ],
   [
     'the line that names the finding',

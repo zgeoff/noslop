@@ -21,6 +21,7 @@ import type { CLIContext } from '../context/cli-context';
 import { readRepoName } from '../context/read-repo-name';
 import { getStorePath } from '../store/get-store-path';
 import { buildConfiguredAdapter } from './build-configured-adapter';
+import { collectAnsweredFixes } from './collect-answered-fixes';
 import { formatReviewSummary } from './format-review-summary';
 import { readIssueFile } from './read-issue-file';
 import { readTrustedPullRequest } from './read-trusted-pull-request';
@@ -102,6 +103,7 @@ export async function runReviewCommand(values: ReviewValues, ctx: CLIContext): P
         title: change.title,
         body: change.body,
         configHash: loaded.hash,
+        vision: loaded.vision,
         fixes: change.fixes,
         maxFileChars: loaded.config.thresholds.maxFileChars,
         maxCallChars: loaded.config.thresholds.maxCallChars,
@@ -118,7 +120,7 @@ export async function runReviewCommand(values: ReviewValues, ctx: CLIContext): P
       });
 
       for (const check of run.fixChecks ?? []) {
-        ctx.logger.info('the fix of {findingID} holds: {fixed}, {reason}', { ...check });
+        ctx.logger.info('the answer to {findingID} holds: {fixed}, {reason}', { ...check });
       }
 
       result = reviewResultSchema.parse(run);
@@ -134,6 +136,7 @@ export async function runReviewCommand(values: ReviewValues, ctx: CLIContext): P
         config: loaded.config,
         configHash: loaded.hash,
         rules: loaded.rules,
+        vision: loaded.vision,
         adapter,
         logger: ctx.logger,
         tempDir,
@@ -162,7 +165,7 @@ export async function runReviewCommand(values: ReviewValues, ctx: CLIContext): P
       }
 
       for (const check of run.result.fixChecks ?? []) {
-        ctx.logger.info('the fix of {findingID} holds: {fixed}, {reason}', { ...check });
+        ctx.logger.info('the answer to {findingID} holds: {fixed}, {reason}', { ...check });
       }
 
       result = reviewResultSchema.parse(run.result);
@@ -375,32 +378,10 @@ async function readAnsweredFixes(
 ): Promise<AnsweredFix[]> {
   const dispositions = await readThreadDispositions(connection.client, pullRequest, state.threads);
 
-  const latest = new Map(dispositions.map((item) => [item.findingID, item]));
-  const confirmed = new Set(state.summary?.marker.confirmed);
-
-  return state.threads.flatMap((thread): AnsweredFix[] => {
-    const disposition = latest.get(thread.marker.id);
-
-    if (disposition?.kind !== 'fixed') {
-      return [];
-    }
-
-    if (confirmed.has(`${thread.marker.id}:${disposition.value}`)) {
-      return [];
-    }
-
-    return [
-      {
-        id: thread.marker.id,
-        title: thread.marker.title,
-        lens: thread.marker.lens,
-        path: thread.marker.path,
-        line: thread.line,
-        comment: thread.body.replaceAll(/<!-- noslop:[\s\S]*?-->/gu, '').trim(),
-        postedHead: thread.marker.head ?? null,
-        commit: disposition.value === '' ? null : disposition.value,
-      },
-    ];
+  return collectAnsweredFixes({
+    threads: state.threads,
+    dispositions,
+    confirmed: state.summary?.marker.confirmed ?? [],
   });
 }
 

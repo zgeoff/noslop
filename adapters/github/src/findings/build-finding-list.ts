@@ -22,6 +22,8 @@ export function buildFindingList(input: FindingListInput): FindingList {
         severity: finding.severity,
         state: disposition === undefined || refusal !== null ? 'open' : disposition.kind,
         author: disposition?.author ?? null,
+        answer:
+          disposition === undefined ? null : { kind: disposition.kind, text: disposition.value },
         reason: refusal?.reason ?? null,
         unjudged: refusal?.isUnjudged ?? false,
       };

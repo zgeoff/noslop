@@ -7,7 +7,8 @@ export interface ParsedDisposition {
 }
 
 export function parseDisposition(reply: string): ParsedDisposition | null {
-  const firstLine = reply.trim().split('\n', 1)[0]?.trim() ?? '';
+  const [first = '', ...rest] = reply.trim().split(/\r?\n/u);
+  const firstLine = first.trim();
   const match = /^(?<kind>[a-z-]+)(?![\w-])(?<separator>[:.,]?\s*)(?<value>.*)$/u.exec(firstLine);
   const kind = dispositionKindSchema.safeParse(match?.groups?.['kind']);
   const value = match?.groups?.['value']?.trim() ?? '';
@@ -25,7 +26,12 @@ export function parseDisposition(reply: string): ParsedDisposition | null {
     return null;
   }
 
-  return { kind: kind.data, value };
+  if (kind.data === 'deferred') {
+    return { kind: kind.data, value };
+  }
+
+  // the lines below the first hold the evidence that a re-check reads with the reason
+  return { kind: kind.data, value: [value, ...rest].join('\n').trim() };
 }
 
 function findSha(value: string): string | undefined {

@@ -3,10 +3,11 @@ import type { ChangedFile, Slices } from '@noslop/static-stage';
 import { fillOtherLenses } from './fill-other-lenses';
 import { getLensPrompt } from './get-lens-prompt';
 import { LENS_INPUTS } from './lens-inputs';
-import { renderCriteria } from './render-criteria';
-import { renderHunks } from './render-hunks';
-import type { LeftOutFile } from './render-left-out';
-import { renderLeftOut } from './render-left-out';
+import { renderCriteria } from './render/render-criteria';
+import { renderHunks } from './render/render-hunks';
+import type { LeftOutFile } from './render/render-left-out';
+import { renderLeftOut } from './render/render-left-out';
+import { renderVision } from './render/render-vision';
 
 export interface CallPromptInput {
   lenses: readonly LensID[];
@@ -23,6 +24,8 @@ export interface CallPromptInput {
   head: string;
 
   isIncremental: boolean;
+
+  vision?: string | null;
 }
 
 const INCREMENTAL_NOTE = [
@@ -52,6 +55,10 @@ export function buildCallPrompt(input: CallPromptInput): string {
 
     `## Pull request\n\nTitle: ${input.title}\n\n${input.body.trim() || 'The body is empty.'}`,
   ];
+
+  if (input.vision !== undefined && input.vision !== null) {
+    sections.push(renderVision(input.vision));
+  }
 
   if (input.isIncremental) {
     sections.push(INCREMENTAL_NOTE);

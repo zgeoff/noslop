@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { effortSchema } from '../config/effort';
 import { callLensSchema, lensIDSchema } from '../config/lens-id';
+import { dispositionKindSchema } from '../findings/disposition';
 import { droppedFindingSchema } from '../findings/dropped-finding';
 import { findingSchema } from '../findings/finding';
 import { depthSchema } from './depth';
@@ -60,8 +61,14 @@ export type PullRequestRef = z.infer<typeof pullRequestRefSchema>;
 
 export const fixCheckSchema = z.strictObject({
   findingID: z.string().regex(/^[0-9a-f]{16}$/u),
+
+  // whether the answer holds: the fix closes the defect, or the reason is accepted
   fixed: z.boolean(),
   reason: z.string().min(1),
+
+  // the answer the check judged, so a post never confirms one that changed during the review; a
+  // result without it judged a `fixed` answer
+  answer: z.strictObject({ kind: dispositionKindSchema, value: z.string() }).optional(),
 });
 
 export type FixCheck = z.infer<typeof fixCheckSchema>;

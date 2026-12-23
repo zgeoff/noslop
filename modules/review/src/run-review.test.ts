@@ -2369,7 +2369,12 @@ test('it judges a fixed answer whose finding the review no longer reports with a
   });
 
   expect(run.result.fixChecks).toStrictEqual([
-    { findingID: '1111111111111111', fixed: true, reason: 'The separator is a colon now.' },
+    {
+      findingID: '1111111111111111',
+      answer: { kind: 'fixed', value: '' },
+      fixed: true,
+      reason: 'The separator is a colon now.',
+    },
   ]);
 
   expect(run.result.calls.map((call) => call.id)).toStrictEqual(['light', 'fix-1111111111111111']);

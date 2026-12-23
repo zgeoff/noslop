@@ -82,6 +82,9 @@ export interface RunReviewOptions {
   dismissedFindings?: readonly DismissedFinding[];
 
   fixes?: FixCallOptions;
+
+  // the repo's vision section, which every lens call and re-check call reads as context
+  vision?: string | null;
 }
 
 export interface ReviewRun {
@@ -258,6 +261,7 @@ async function runFindingPasses(
   const design = await runDesignPass({
     title: options.title,
     body: options.body,
+    vision: options.vision ?? null,
     findings: merged.findings,
     files: ctx.change.files,
     base: ctx.change.base,
@@ -308,6 +312,7 @@ function runBatch(ctx: PassContext, calls: readonly PlannedCall[]): Promise<Call
     rules: ctx.rules,
     title: ctx.options.title,
     body: ctx.options.body,
+    vision: ctx.options.vision ?? null,
     linkedIssue: ctx.options.linkedIssue,
     base: ctx.change.base,
     head: ctx.change.head,
@@ -336,7 +341,11 @@ function runDroppedFixChecks(
     mergeBase: options.fixes.pullRequestBase,
     title: options.title,
     body: options.body,
-    fixes: options.fixes.answers.filter((fix) => !reported.has(fix.id)),
+
+    // a report of the same ID shows that a fix failed, and says nothing about a reason, which no
+    // lens reads
+    fixes: options.fixes.answers.filter((fix) => fix.reason !== undefined || !reported.has(fix.id)),
+    vision: options.vision ?? null,
     maxFileChars: options.config.thresholds.maxFileChars,
     maxCallChars: options.config.thresholds.maxCallChars,
     adapter: options.adapter,

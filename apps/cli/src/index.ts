@@ -16,6 +16,7 @@ export type {
   DroppedFinding,
   FailedCall,
   Finding,
+  FindingAnswer,
   FindingList,
   FindingState,
   ListedFinding,

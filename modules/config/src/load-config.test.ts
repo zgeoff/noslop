@@ -25,12 +25,20 @@ test('it runs the built-in defaults when the repo has no review.json', async () 
   expect(loaded.sources['thresholds.lightMaxLines']).toBe('built-in');
 });
 
-test('it returns only the config, sources, chain, rules, missing rules and hash', async () => {
+test('it returns only the config, sources, chain, rules, vision, missing rules and hash', async () => {
   const ctx = setupTest();
 
   const loaded = await ctx.loadConfig({ repoDir: ctx.directory });
 
-  expect(loaded).toContainAllKeys(['config', 'sources', 'chain', 'rules', 'missingRules', 'hash']);
+  expect(loaded).toContainAllKeys([
+    'config',
+    'sources',
+    'chain',
+    'rules',
+    'vision',
+    'missingRules',
+    'hash',
+  ]);
 });
 
 test('it merges the repo file over its local parent over the defaults', async () => {
@@ -765,4 +773,45 @@ test.each([
     Error,
     /leaves the folder it is relative to/u,
   );
+});
+
+test('it reads the section of the vision file the config names', async () => {
+  const ctx = setupTest();
+
+  ctx.files.write(
+    join(ctx.directory, 'review.json'),
+    JSON.stringify({ vision: { path: 'GOALS.md', heading: 'Aim' } }),
+  );
+
+  ctx.files.write(join(ctx.directory, 'GOALS.md'), '## Aim\n\nBe small.\n\n## Other\n');
+
+  const loaded = await ctx.loadConfig({ repoDir: ctx.directory });
+
+  expect(loaded.vision).toBe('Be small.');
+});
+
+test.each([
+  ['the config names none', {}, '## Aim\n\nBe small.\n'],
+  ['the file holds no such heading', { vision: { path: 'GOALS.md', heading: 'Aim' } }, '# Other'],
+  ['the repo holds no such file', { vision: { path: 'NONE.md', heading: 'Aim' } }, '## Aim\nx'],
+])('it gives no vision when %s', async (_name, config, goals) => {
+  const ctx = setupTest();
+
+  ctx.files.write(join(ctx.directory, 'review.json'), JSON.stringify(config));
+  ctx.files.write(join(ctx.directory, 'GOALS.md'), goals);
+
+  const loaded = await ctx.loadConfig({ repoDir: ctx.directory });
+
+  expect(loaded.vision).toBeNull();
+});
+
+test('it refuses a vision path outside the repo', async () => {
+  const ctx = setupTest();
+
+  ctx.files.write(
+    join(ctx.directory, 'review.json'),
+    JSON.stringify({ vision: { path: '../GOALS.md', heading: 'Aim' } }),
+  );
+
+  await expect(ctx.loadConfig({ repoDir: ctx.directory })).rejects.toThrow('leaves the folder');
 });

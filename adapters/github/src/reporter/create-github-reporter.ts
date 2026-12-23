@@ -24,10 +24,12 @@ import type { SummaryMarker } from '../markers/summary-marker';
 import type { FindingThread, PullRequestState } from '../pull-request/read-pull-request-state';
 import { readPullRequestState } from '../pull-request/read-pull-request-state';
 import { buildFixConfirmations } from './build-fix-confirmations';
+import { collectReported } from './collect-reported';
 import type { FindingCommentChange } from './collect-thread-resolutions';
 import { findLensHead } from './find-lens-head';
 import { isReplacedReview } from './is-replaced-review';
 import { planReviewPost } from './plan-review-post';
+import { readHasNoOpenFinding } from './read-has-no-open-finding';
 import { readSummaryChange } from './read-summary-change';
 import type { PacedWrite, SkippedReview, SummaryChange } from './types';
 import type { FindingThreadUpdate } from './update-finding-threads';
@@ -197,8 +199,9 @@ async function runReviewPost(
 
   for (const item of confirmations) {
     if (item.failure !== undefined) {
-      ctx.logger.warn('no fix confirmed for {id} in {commit}: {failure}', {
+      ctx.logger.warn('the {kind} answer to {id} {commit} stays unconfirmed: {failure}', {
         id: item.id,
+        kind: item.kind,
         commit: item.commit.slice(0, 12),
         failure: item.failure,
       });
@@ -217,7 +220,14 @@ async function runReviewPost(
     after.threads.map((thread) => [thread.marker.id, toCommentURL(pr, thread)]),
   );
 
-  const reviewed = await readSummaryChange(client, pr, result, before.summary?.marker ?? null);
+  const reviewed = await readSummaryChange(client, pr, result, {
+    previous: before.summary?.marker ?? null,
+    hasNoOpenFinding: await readHasNoOpenFinding(connection, pr, {
+      state: before,
+      result,
+      readDeferralPolicy: options.readDeferralPolicy,
+    }),
+  });
 
   if (reviewed.isBaseMoved) {
     ctx.logger.warn(
@@ -228,7 +238,7 @@ async function runReviewPost(
 
   const unjudged = confirmations.flatMap((item) =>
     item.status === 'unjudged' && item.failure !== undefined
-      ? [{ id: item.id, commit: item.commit, reason: item.failure }]
+      ? [{ id: item.id, commit: item.ref, reason: item.failure }]
       : [],
   );
 
@@ -240,10 +250,12 @@ async function runReviewPost(
     failedCalls: reviewed.failedCalls,
     confirmed: confirmations
       .filter((item) => item.status === 'fixed')
-      .map((item) => `${item.id}:${item.commit}`),
+      .map((item) => `${item.id}:${item.ref}`),
     ...(unjudged.length === 0 ? {} : { unjudged }),
     ...(filed.length === 0 ? {} : { followUps: filed }),
-    startedAt: result.startedAt,
+
+    // a marker with no start time and an empty checked list is one that no review is older than
+    ...(reviewed.isIdle === true ? {} : { startedAt: result.startedAt }),
     ...(reviewed.key === undefined ? {} : { key: reviewed.key }),
   };
 
@@ -257,22 +269,6 @@ async function runReviewPost(
   await options.recordCommentURLs?.(pr, links);
 
   await runCheck(options, connection, { pullRequest: pr, head: result.head }, ctx);
-}
-
-function collectReported(result: ReviewResult): string[] {
-  const rejected = (result.fixChecks ?? []).filter((check) => !check.fixed);
-
-  const answered = result.dropped.flatMap((item) =>
-    item.answeredID === undefined ? [] : [item.answeredID],
-  );
-
-  return [
-    ...new Set([
-      ...result.findings.map((finding) => finding.id),
-      ...rejected.map((check) => check.findingID),
-      ...answered,
-    ]),
-  ];
 }
 
 interface ReviewTarget {
@@ -477,8 +473,11 @@ function collectFindingCommentEdits(
   threads: readonly FindingThread[],
   confirmations: readonly FixConfirmation[],
 ): FindingCommentEdit[] {
+  // an accepted reason closes its finding with no strike, since no code changed
   const findFix = (thread: FindingThread) =>
-    confirmations.find((item) => item.id === thread.marker.id && item.status === 'fixed');
+    confirmations.find(
+      (item) => item.id === thread.marker.id && item.kind === 'fixed' && item.status === 'fixed',
+    );
 
   return threads.flatMap((thread) => {
     const shared = threads.filter(

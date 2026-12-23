@@ -1,16 +1,20 @@
 import type { Finding } from '@noslop/contract';
+import { isDeferrable } from '../check/is-deferrable';
 import type { FindingMarker, FoldedFinding } from '../markers/finding-marker';
 import { formatMarker } from '../markers/format-marker';
+import { formatDispositionForms } from './format-disposition-forms';
 import { formatFindingHeading } from './format-finding-heading';
-
-export const DISPOSITION_FORMS =
-  'Reply with one of these as the first line: `fixed` or `fixed <sha>`, `not-a-defect <reason>`, `deferred <issue>` or `accepted-risk <reason>`.';
 
 export function formatFindingComment(
   finding: Finding,
   head: string,
   folded: readonly Finding[] = [],
 ): string {
+  // one reply answers the whole comment, so it offers a deferral only when each finding takes one
+  const canDeferAll = [finding, ...folded].every((item) =>
+    isDeferrable(toFindingMarker(item, head, [])),
+  );
+
   const lines = [
     formatFindingHeading(finding.severity, finding.lens, finding.title),
     '',
@@ -42,7 +46,7 @@ export function formatFindingComment(
     '',
     '<details><summary>Reply options</summary>',
     '',
-    'Start your reply with one of: `fixed`, `fixed <sha>`, `not-a-defect <reason>`, `deferred <issue>`, `accepted-risk <reason>`.',
+    `Start your reply with one of: ${formatDispositionForms(canDeferAll).join(', ')}.`,
     ...(folded.length === 0
       ? []
       : [
@@ -58,11 +62,6 @@ export function formatFindingComment(
   );
 
   return lines.join('\n');
-}
-
-// a file path comes from the change, so its markup is escaped and no comment or marker can form
-function escapeHTML(text: string): string {
-  return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 }
 
 function toFindingMarker(
@@ -97,4 +96,9 @@ function toFoldedFinding(finding: Finding): FoldedFinding {
     body: finding.body,
     fix: finding.fix ?? null,
   };
+}
+
+// a file path comes from the change, so its markup is escaped and no comment or marker can form
+function escapeHTML(text: string): string {
+  return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 }

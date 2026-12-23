@@ -2,10 +2,11 @@ import type { Finding } from '@noslop/contract';
 import { formatPathCode } from '@noslop/contract';
 import type { ChangedFile } from '@noslop/static-stage';
 import { getLensPrompt } from './get-lens-prompt';
-import { renderCriteria } from './render-criteria';
-import { renderHunks } from './render-hunks';
-import type { LeftOutFile } from './render-left-out';
-import { renderLeftOut } from './render-left-out';
+import { renderCriteria } from './render/render-criteria';
+import { renderHunks } from './render/render-hunks';
+import type { LeftOutFile } from './render/render-left-out';
+import { renderLeftOut } from './render/render-left-out';
+import { renderVision } from './render/render-vision';
 
 export interface DesignPromptInput {
   title: string;
@@ -18,6 +19,8 @@ export interface DesignPromptInput {
   head: string;
 
   hunksFile: string | null;
+
+  vision?: string | null;
 }
 
 export function buildDesignPrompt(input: DesignPromptInput): string {
@@ -27,6 +30,7 @@ export function buildDesignPrompt(input: DesignPromptInput): string {
     '# Input',
     `The pull request runs from commit ${input.base} to commit ${input.head}.`,
     `## Pull request\n\nTitle: ${input.title}\n\n${input.body.trim() || 'The body is empty.'}`,
+    ...(input.vision === undefined || input.vision === null ? [] : [renderVision(input.vision)]),
     renderFindings(
       '## Findings of this review',
       'This review reports no finding.',

@@ -51,12 +51,13 @@ test('it keeps an accepted-risk answer from an account that is not a GitHub user
   expect(outcome).toStrictEqual({
     conclusion: 'failure',
     title: '1 findings are open.',
-    summary: `1 findings are open.\n- \`1111111111111111\` Await the write: only a repo admin gives accepted-risk`,
+    summary: `1 findings are open.\n- \`1111111111111111\` Await the write: no re-check has accepted the reason yet`,
     open: [
       {
         id: '1111111111111111',
         title: 'Await the write',
-        reason: 'only a repo admin gives accepted-risk',
+        reason: 'no re-check has accepted the reason yet',
+        answer: { kind: 'accepted-risk', text: 'one tenant per deploy' },
       },
     ],
   });
@@ -100,6 +101,7 @@ test('it keeps a finding deferred to a deleted issue open', async () => {
         id: '1111111111111111',
         title: 'Await the write',
         reason: 'the issue #12 does not exist or is this pull request',
+        answer: { kind: 'deferred', text: '#12' },
       },
     ],
   });
@@ -150,6 +152,7 @@ test.each([
           id: '1111111111111111',
           title: 'Await the write',
           reason: `the issue ${reference} does not exist or is this pull request`,
+          answer: { kind: 'deferred', text: reference },
         },
       ],
     });

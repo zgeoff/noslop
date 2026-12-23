@@ -47,6 +47,11 @@ export const caseFixSchema = z.strictObject({
   comment: z.string(),
   postedHead: commitSchema.nullable(),
   commit: z.string().min(1).nullable(),
+
+  // the answer a non-admin gave in place of a fix; `fixed` then expects the re-check to accept it
+  reason: z
+    .strictObject({ kind: z.enum(['not-a-defect', 'accepted-risk']), text: z.string().min(1) })
+    .optional(),
   expected: z.enum(['fixed', 'not-fixed']),
 });
 
