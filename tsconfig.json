@@ -1,11 +1,6 @@
 {
   "extends": "./tsconfig.base.json",
-  "include": [
-    "adapters/*/src/**/*.ts",
-    "apps/*/src/**/*.ts",
-    "libs/*/src/**/*.ts",
-    "modules/*/src/**/*.ts",
-    "scripts/**/*.ts",
-    "*.ts"
-  ]
+  // a wildcard skips a dot-named folder
+  "include": ["**/*", ".claude/hooks/*.ts"],
+  "exclude": ["**/dist"]
 }
