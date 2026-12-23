@@ -40,8 +40,8 @@ Use the reason in the `noslop` check to decide what to do.
   the forms shown on the finding.
 - If noslop still finds the defect, revise the fix or choose another valid answer.
 - If the check says a re-check did not accept your reason, post a new reply with a better reason, or
-  fix the code. The review summary of the run that judged it says why. A rerun alone judges the same
-  reason again.
+  fix the code. Find out why in the review summary of the run that judged your reason. A rerun alone
+  judges the same reason again.
 - If the check says no re-check has accepted your reason yet, run the command below.
 - If the fix stays unconfirmed, verify that your reply and fix are both on GitHub. If the push
   failed, leave the reply in place and retry the push. If noslop could not judge the fix, address

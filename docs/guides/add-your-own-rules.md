@@ -70,8 +70,8 @@ in a review.
 
 ## Give the review your repo's vision
 
-Name the `#` heading in a file of your repo whose section states what the repo is for. Add `vision`
-to `review.json` with the file's path from the repo root and the heading's text.
+Pick the section of a file in your repo where you say what the repo is for. Add `vision` to
+`review.json` with the file's path from the repo root and the text of the section's `#` heading.
 
 ```json
 {
