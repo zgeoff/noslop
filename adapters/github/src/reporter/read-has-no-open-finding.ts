@@ -3,6 +3,7 @@ import { readGitHubCheck } from '../check/read-github-check';
 import type { GitHubConnection } from '../connection/create-github-connection';
 import type { ReadDeferralPolicy } from '../dispositions/deferral-policy';
 import type { PullRequestState } from '../pull-request/read-pull-request-state';
+import { isUnjudgingRun } from './is-unjudging-run';
 
 export interface OpenFindingsRun {
   state: PullRequestState;
@@ -17,9 +18,7 @@ export async function readHasNoOpenFinding(
   pr: PullRequestRef,
   run: OpenFindingsRun,
 ): Promise<boolean> {
-  const judged = (run.result.fixChecks ?? []).length + (run.result.unjudgedFixes ?? []).length;
-
-  if (run.result.fixesOnly !== true || judged > 0) {
+  if (!isUnjudgingRun(run.result)) {
     return false;
   }
 

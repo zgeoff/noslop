@@ -346,6 +346,40 @@ test('it leaves the summary of the current head to it when a review of another h
   });
 });
 
+test('it leaves a run that found nothing to judge on the current head over a stale one', () => {
+  const plan = planReviewPost(
+    {
+      summary: {
+        head: 'c'.repeat(40),
+        reported: [],
+        failedCalls: 0,
+        confirmed: [],
+        checked: [],
+        reviewIDs: ['idle-run'],
+      },
+      posted: new Set(),
+      recorded: [],
+      unreadable: 0,
+      currentHead: 'c'.repeat(40),
+    },
+    buildMockReviewResult({
+      reviewID: 'stale-idle-run',
+      head: 'b'.repeat(40),
+      lenses: [],
+      findings: [],
+      fixesOnly: true,
+      fixChecks: [],
+    }),
+  );
+
+  expect(plan).toStrictEqual({
+    writesSummary: false,
+    reviewIDs: ['idle-run'],
+    inline: [],
+    carried: [],
+  });
+});
+
 test('it writes a review of an older head over a run that found nothing to judge', () => {
   const plan = planReviewPost(
     {
