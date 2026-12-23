@@ -13,9 +13,6 @@
     "./post": "./src/send-result.ts",
     "./check": "./src/check.ts"
   },
-  "scripts": {
-    "typecheck": "tsrs --fast --noEmit"
-  },
   "dependencies": {
     "@logtape/logtape": "catalog:",
     "@noslop/claude": "workspace:*",

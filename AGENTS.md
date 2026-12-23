@@ -136,11 +136,13 @@ Before you commit, grep the diff for `sk-ant`, `GOCSPX`, `AGE-SECRET-KEY`, `ops_
 - CI runs the shared checks of zgeoff/tools on each pull request and each push to `main`. They run
   the audit and the docs checks, then each script that `.github/ci.yml` lists. When you change that
   list, change `bun run check` in the same commit.
-- `lint:full` adds the type-aware rules and fails on an unused disable directive. With `TSRS_FAST=1`
-  set, oxlint runs the type-aware rules through `tsrs-lint`, which ships in the `tsrs` package, and
-  `typecheck` runs `tsrs --fast`. `lint:full` runs in CI, never in a git hook.
+- `lint:full` adds the type-aware rules and a type check, and fails on an unused disable directive.
+  With `TSRS_FAST=1` set, oxlint runs the type-aware rules through `tsrs-lint`, which ships in the
+  `tsrs` package. `lint:full` runs in CI, never in a git hook.
+- `typecheck` runs `tsrs --fast` once over the whole repo, from the root `tsconfig.json`. In that
+  one pass, a global that one package declares reaches every package. `lint:full` checks each file
+  under the nearest `tsconfig.json`, so it catches a use of another package's global.
 - lefthook runs oxlint, oxfmt, format-codemod and gitleaks before a commit, and commitlint on the
   message. Before a push it runs boundaries, the docs checks and the package-types check, then the
-  shared pre-push baseline: the format check over the whole tree, typecheck of the packages the
-  branch changes and their dependents, and the type-aware lint, dead-code check and related tests
-  over what the branch changes.
+  shared pre-push baseline: the format check and typecheck over the whole tree, and the type-aware
+  lint, dead-code check and related tests over what the branch changes.
