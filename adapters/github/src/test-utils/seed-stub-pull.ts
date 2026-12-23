@@ -9,8 +9,6 @@ export interface StubPullCommit {
 
 export interface StubPullOptions {
   number: number;
-  title?: string;
-  body?: string;
   user?: string;
   base?: string;
   baseSHA?: string;

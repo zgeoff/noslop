@@ -8,8 +8,6 @@ export const STUB_APP_LOGIN = 'noslop-review[bot]';
 export function seedStubApp(): AppRecord {
   const app = github.apps.seed({ id: 1, slug: 'noslop-review' });
 
-  github.users.seed({ login: STUB_APP_LOGIN, type: 'Bot' });
-
   github.installations.seed({
     id: 7,
     appID: app.id,

@@ -1412,8 +1412,6 @@ test('it trusts no state that another bot posted', async () => {
 
   seedStubPull({ number: 5 });
 
-  github.users.seed({ login: 'other-app[bot]', type: 'Bot' });
-
   github.issueComments.seed({
     repo: 'example/app',
     number: 5,

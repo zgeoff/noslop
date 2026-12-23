@@ -2034,8 +2034,6 @@ test('it reads a summary by the App the config names as an earlier review, with 
     headSHA: repo.commits[2] ?? '',
   });
 
-  github.users.seed({ login: 'example-reviewer[bot]', type: 'Bot' });
-
   github.issueComments.seed({
     repo: 'example/app',
     number: 9,
@@ -2092,8 +2090,6 @@ test('it runs a first review of a pull request when a summary comes from another
     headSHA: repo.commits[2] ?? '',
   });
 
-  github.users.seed({ login: 'impostor-reviewer[bot]', type: 'Bot' });
-
   github.issueComments.seed({
     repo: 'example/app',
     number: 9,
@@ -2144,8 +2140,6 @@ test('it drops a finding answered not-a-defect in a thread of the App the config
     baseSHA: repo.commits[0] ?? '',
     headSHA: repo.commits[1] ?? '',
   });
-
-  github.users.seed({ login: 'example-reviewer[bot]', type: 'Bot' });
 
   const posted = github.reviewComments.seed({
     repo: 'example/app',
@@ -3691,8 +3685,6 @@ test('it confirms a fixed reply under --fixes-only in a thread of the App the co
     baseSHA: repo.commits[0] ?? '',
     headSHA: repo.commits[2] ?? '',
   });
-
-  github.users.seed({ login: 'example-reviewer[bot]', type: 'Bot' });
 
   const thread = github.reviewComments.seed({
     repo: 'example/app',
