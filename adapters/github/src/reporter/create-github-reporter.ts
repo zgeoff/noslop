@@ -189,9 +189,11 @@ async function runReviewPost(
     );
   }
 
+  const dispositions = await readThreadDispositions(client, pr, before.threads);
+
   const confirmations = buildFixConfirmations({
     findings: before.threads.map((thread) => thread.marker),
-    dispositions: await readThreadDispositions(client, pr, before.threads),
+    dispositions,
     confirmed: before.summary?.marker.confirmed ?? [],
     reported,
     result,
@@ -225,6 +227,7 @@ async function runReviewPost(
     hasNoOpenFinding: await readHasNoOpenFinding(connection, pr, {
       state: before,
       result,
+      dispositions,
       readDeferralPolicy: options.readDeferralPolicy,
     }),
   });

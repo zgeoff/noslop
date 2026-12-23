@@ -1,4 +1,4 @@
-import type { PullRequestRef, ReviewResult } from '@noslop/contract';
+import type { Disposition, PullRequestRef, ReviewResult } from '@noslop/contract';
 import { readGitHubCheck } from '../check/read-github-check';
 import type { GitHubConnection } from '../connection/create-github-connection';
 import type { ReadDeferralPolicy } from '../dispositions/deferral-policy';
@@ -7,6 +7,7 @@ import type { PullRequestState } from '../pull-request/read-pull-request-state';
 export interface OpenFindingsRun {
   state: PullRequestState;
   result: ReviewResult;
+  dispositions: readonly Disposition[];
   readDeferralPolicy: ReadDeferralPolicy;
 }
 
@@ -29,7 +30,11 @@ export async function readHasNoOpenFinding(
     return false;
   }
 
-  const outcome = await readGitHubCheck(connection, pr, { policy, state: run.state });
+  const outcome = await readGitHubCheck(connection, pr, {
+    policy,
+    state: run.state,
+    dispositions: run.dispositions,
+  });
 
   return outcome.conclusion === 'success';
 }

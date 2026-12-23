@@ -811,6 +811,66 @@ test('it hands the answers a fixes-only run reads to the disposition recorder', 
   );
 });
 
+test("it reads an author's permission once before the post and once for the check on a fixes-only run that judged nothing", async () => {
+  const ctx = setupTest();
+
+  seedStubPull({
+    number: 5,
+    commits: [
+      { sha: 'b'.repeat(40), files: { 'src/a.ts': 'export const a = 1;\n' } },
+      { sha: 'c'.repeat(40) },
+    ],
+  });
+
+  github.collaborators.seed({ repo: 'example/app', login: 'maintainer', permission: 'admin' });
+
+  await ctx.reporter.report(
+    buildMockReviewResult({
+      pullRequest: { owner: 'example', repo: 'app', number: 5 },
+      head: 'b'.repeat(40),
+      findings: [buildMockFinding({ id: '1111111111111111' })],
+    }),
+    { logger: ctx.logger, options: {} },
+  );
+
+  const [thread] = github.reviewComments.list();
+
+  github.reviewComments.seed({
+    repo: 'example/app',
+    number: 5,
+    author: 'maintainer',
+    inReplyTo: thread?.id ?? null,
+    body: 'not-a-defect the total already skips voided items',
+    createdAt: '2026-03-02T10:00:00Z',
+  });
+
+  const reads: string[] = [];
+
+  watchGitHubRequests((request) => {
+    if (request.url.endsWith('/permission')) {
+      reads.push(request.url.slice(GITHUB_API_URL.length));
+    }
+  });
+
+  await ctx.reporter.report(
+    buildMockReviewResult({
+      pullRequest: { owner: 'example', repo: 'app', number: 5 },
+      base: 'b'.repeat(40),
+      head: 'c'.repeat(40),
+      lenses: [],
+      findings: [],
+      fixesOnly: true,
+      fixChecks: [],
+    }),
+    { logger: ctx.logger, options: {} },
+  );
+
+  expect(reads).toStrictEqual([
+    '/repos/example/app/collaborators/maintainer/permission',
+    '/repos/example/app/collaborators/maintainer/permission',
+  ]);
+});
+
 test('it fails the check when the re-review still finds a fixed finding, and posts it once', async () => {
   const ctx = setupTest();
 
