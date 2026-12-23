@@ -38,6 +38,16 @@ test('it judges a finding and its repeat with one reason together', () => {
   ]);
 });
 
+test('it judges apart a repeat that only an admin accepts the risk of', () => {
+  const ctx = setupTest();
+  const later = { ...ctx.later, criterion: 'data-loss' as const };
+
+  expect(collectFixGroups([ctx.first, later], ctx.grouping)).toStrictEqual([
+    { fix: ctx.first, repeats: [] },
+    { fix: later, repeats: [] },
+  ]);
+});
+
 test('it judges a finding and its repeat apart when their reasons differ', () => {
   const ctx = setupTest();
   const later = { ...ctx.later, reason: { kind: 'not-a-defect' as const, text: 'it never opens' } };
