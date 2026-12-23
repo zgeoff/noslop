@@ -16,6 +16,8 @@ export interface AnswerEvidence {
 
   confirmed: readonly string[];
 
+  rejected: readonly string[];
+
   unjudged: readonly UnjudgedAnswer[];
 
   existingIssues: ReadonlySet<string>;
@@ -124,7 +126,15 @@ function findReasonRefusal(
 
   const unjudged = evidence.unjudged.find((item) => item.id === finding.id && item.commit === ref);
 
-  return unjudged === undefined
-    ? buildRefusal('no re-check has accepted the reason yet')
-    : { reason: `the re-check could not judge the reason: ${unjudged.reason}`, isUnjudged: true };
+  if (unjudged !== undefined) {
+    return {
+      reason: `the re-check could not judge the reason: ${unjudged.reason}`,
+      isUnjudged: true,
+    };
+  }
+
+  // a rerun judges a refused reason again, so the check never sends its reader to one
+  return evidence.rejected.includes(`${finding.id}:${ref}`)
+    ? buildRefusal('a re-check did not accept the reason: post a new reason, or fix the code')
+    : buildRefusal('no re-check has accepted the reason yet');
 }

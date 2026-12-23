@@ -61,6 +61,7 @@ test('it leaves unjudged a fix of a finding the review no longer reports without
         },
       ],
       confirmed: [],
+      rejected: [],
       reported: [],
       result: buildMockReviewResult({ findings: [] }),
     }),
@@ -102,6 +103,7 @@ test('it confirms a fix that a fix call judged fixed', () => {
         },
       ],
       confirmed: [],
+      rejected: [],
       reported: [],
       result: buildMockReviewResult({
         fixChecks: [
@@ -129,6 +131,7 @@ test('it keeps a refusal to judge one reason off the reason that replaced it', (
       findings: [ctx.reasonFinding],
       dispositions: [ctx.reason],
       confirmed: [],
+      rejected: [],
       reported: [],
       result: buildMockReviewResult({
         unjudgedFixes: [
@@ -141,6 +144,21 @@ test('it keeps a refusal to judge one reason off the reason that replaced it', (
       }),
     }),
   ).toStrictEqual([{ ...ctx.reasonItem, status: 'unjudged' }]);
+});
+
+test('it keeps a reason a re-check refused as refused through a review that judges nothing', () => {
+  const ctx = setupTest();
+
+  expect(
+    buildFixConfirmations({
+      findings: [ctx.reasonFinding],
+      dispositions: [ctx.reason],
+      confirmed: [],
+      rejected: [`2222222222222222:${ctx.reasonItem.ref}`],
+      reported: [],
+      result: buildMockReviewResult(),
+    }),
+  ).toStrictEqual([{ ...ctx.reasonItem, status: 'not-fixed' }]);
 });
 
 test("it leaves a fix open with the fix call's reason when the call judged it not fixed", () => {
@@ -169,6 +187,7 @@ test("it leaves a fix open with the fix call's reason when the call judged it no
         },
       ],
       confirmed: ['1111111111111111:abc1234'],
+      rejected: [],
       reported: ['1111111111111111'],
       result: buildMockReviewResult({
         fixChecks: [
@@ -215,6 +234,7 @@ test('it revokes a confirmed fix whose finding the review reports again', () => 
         },
       ],
       confirmed: ['1111111111111111:abc1234'],
+      rejected: [],
       reported: ['1111111111111111'],
       result: buildMockReviewResult(),
     }),
@@ -256,6 +276,7 @@ test('it keeps a fix an earlier fix call confirmed when the review neither judge
         },
       ],
       confirmed: ['1111111111111111:abc1234'],
+      rejected: [],
       reported: [],
       result: buildMockReviewResult(),
     }),
@@ -297,6 +318,7 @@ test('it leaves unjudged a fix whose answer names another sha than the confirmed
         },
       ],
       confirmed: ['1111111111111111:abc1234'],
+      rejected: [],
       reported: [],
       result: buildMockReviewResult(),
     }),
@@ -338,6 +360,7 @@ test('it says why no fix call judged a fix the run lists as unjudged', () => {
         },
       ],
       confirmed: [],
+      rejected: [],
       reported: [],
       result: buildMockReviewResult({
         fixChecks: [],
@@ -389,6 +412,7 @@ test('it gives a fix no file-limit reason when only another call left its file o
         },
       ],
       confirmed: [],
+      rejected: [],
       reported: [],
       result: buildMockReviewResult({
         fixChecks: [],
@@ -442,6 +466,7 @@ test('it lists no finding whose latest answer counts with no re-check', () => {
         },
       ],
       confirmed: ['1111111111111111:abc1234'],
+      rejected: [],
       reported: [],
       result: buildMockReviewResult(),
     }),
@@ -463,6 +488,7 @@ test.each([
       findings: [ctx.reasonFinding],
       dispositions: [ctx.reason],
       confirmed: [],
+      rejected: [],
       reported: [],
       result: buildMockReviewResult({
         fixChecks: [
@@ -486,6 +512,7 @@ test('it keeps an accepted reason through a later review that reports the findin
       findings: [ctx.reasonFinding],
       dispositions: [ctx.reason],
       confirmed: [`2222222222222222:${ctx.reasonItem.ref}`],
+      rejected: [],
       reported: ['2222222222222222'],
       result: buildMockReviewResult(),
     }),
@@ -500,6 +527,7 @@ test('it never confirms a reason from a verdict on the reason it replaced', () =
       findings: [ctx.reasonFinding],
       dispositions: [ctx.reason],
       confirmed: [],
+      rejected: [],
       reported: [],
       result: buildMockReviewResult({
         fixChecks: [

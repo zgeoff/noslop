@@ -24,6 +24,7 @@ function setupTest() {
   const evidence = {
     reported: [],
     confirmed: [],
+    rejected: [],
     unjudged: [],
     existingIssues: new Set<string>(),
     unread: new Set<string>(),
@@ -80,6 +81,27 @@ test('it needs a new verdict for another reason than the accepted one', () => {
       { ...ctx.evidence, confirmed },
     ),
   ).toStrictEqual({ reason: 'no re-check has accepted the reason yet', isUnjudged: false });
+});
+
+test('it says a re-check did not accept the reason it refused, and not the reason that replaced it', () => {
+  const ctx = setupTest();
+  const disposition = { ...ctx.answer, kind: 'not-a-defect' as const, authorIsOwner: false };
+
+  const evidence = {
+    ...ctx.evidence,
+    rejected: [`1111111111111111:${buildAnswerRef(disposition)}`],
+  };
+
+  expect([
+    findAnswerRefusal(ctx.finding, disposition, evidence),
+    findAnswerRefusal(ctx.finding, { ...disposition, value: 'it is never empty' }, evidence),
+  ]).toStrictEqual([
+    {
+      reason: 'a re-check did not accept the reason: post a new reason, or fix the code',
+      isUnjudged: false,
+    },
+    { reason: 'no re-check has accepted the reason yet', isUnjudged: false },
+  ]);
 });
 
 test('it says why a re-check could not judge a reason', () => {

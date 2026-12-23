@@ -195,6 +195,7 @@ async function runReviewPost(
     findings: before.threads.map((thread) => thread.marker),
     dispositions,
     confirmed: before.summary?.marker.confirmed ?? [],
+    rejected: before.summary?.marker.rejected ?? [],
     reported,
     result,
   });
@@ -245,6 +246,10 @@ async function runReviewPost(
       : [],
   );
 
+  const rejected = confirmations.flatMap((item) =>
+    item.status === 'not-fixed' && item.kind !== 'fixed' ? [`${item.id}:${item.ref}`] : [],
+  );
+
   const marker = {
     head: reviewed.head,
     ...buildRunFields(result, before.summary?.marker ?? null, reviewed),
@@ -254,6 +259,7 @@ async function runReviewPost(
     confirmed: confirmations
       .filter((item) => item.status === 'fixed')
       .map((item) => `${item.id}:${item.ref}`),
+    ...(rejected.length === 0 ? {} : { rejected }),
     ...(unjudged.length === 0 ? {} : { unjudged }),
     ...(filed.length === 0 ? {} : { followUps: filed }),
 

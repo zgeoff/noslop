@@ -871,6 +871,74 @@ test("it reads an author's permission once before the post and once for the chec
   ]);
 });
 
+test('it keeps the check saying a reason was not accepted after a later review judged nothing', async () => {
+  const ctx = setupTest();
+
+  seedStubPull({
+    number: 5,
+    commits: [
+      { sha: 'b'.repeat(40), files: { 'src/a.ts': 'export const a = 1;\n' } },
+      { sha: 'c'.repeat(40) },
+    ],
+  });
+
+  await ctx.reporter.report(
+    buildMockReviewResult({
+      pullRequest: { owner: 'example', repo: 'app', number: 5 },
+      head: 'b'.repeat(40),
+      findings: [buildMockFinding({ id: '1111111111111111' })],
+    }),
+    { logger: ctx.logger, options: {} },
+  );
+
+  const [thread] = github.reviewComments.list();
+
+  github.reviewComments.seed({
+    repo: 'example/app',
+    number: 5,
+    author: 'dev',
+    inReplyTo: thread?.id ?? null,
+    body: 'not-a-defect the total already skips voided items',
+    createdAt: '2026-03-02T10:00:00Z',
+  });
+
+  await ctx.reporter.report(
+    buildMockReviewResult({
+      reviewID: 'review-b',
+      pullRequest: { owner: 'example', repo: 'app', number: 5 },
+      base: 'b'.repeat(40),
+      head: 'c'.repeat(40),
+      lenses: [],
+      findings: [],
+      fixesOnly: true,
+      fixChecks: [
+        {
+          findingID: '1111111111111111',
+          fixed: false,
+          reason: 'The reason names no code.',
+          answer: { kind: 'not-a-defect', value: 'the total already skips voided items' },
+        },
+      ],
+    }),
+    { logger: ctx.logger, options: {} },
+  );
+
+  await ctx.reporter.report(
+    buildMockReviewResult({
+      reviewID: 'review-c',
+      pullRequest: { owner: 'example', repo: 'app', number: 5 },
+      base: 'b'.repeat(40),
+      head: 'c'.repeat(40),
+      findings: [],
+    }),
+    { logger: ctx.logger, options: {} },
+  );
+
+  expect(github.checkRuns.list().at(-1)?.summary).toInclude(
+    'a re-check did not accept the reason: post a new reason, or fix the code',
+  );
+});
+
 test('it fails the check when the re-review still finds a fixed finding, and posts it once', async () => {
   const ctx = setupTest();
 

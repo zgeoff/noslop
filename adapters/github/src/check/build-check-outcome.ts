@@ -38,6 +38,7 @@ export function buildCheckOutcome(input: CheckOutcomeInput): CheckOutcome {
   const evidence = {
     reported: input.summary?.reported ?? [],
     confirmed: input.summary?.confirmed ?? [],
+    rejected: input.summary?.rejected ?? [],
     unjudged: input.summary?.unjudged ?? [],
     existingIssues: input.existingIssues,
     unread: input.unread,

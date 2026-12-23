@@ -105,10 +105,11 @@ that changes during a review stays unconfirmed. When posting, it records a fix c
 the ID and the parsed commit hash, or an empty value when the reply has no recognized hash. It
 records a reason confirmation against the ID, the kind of answer and a hash of the reason. It
 carries an earlier confirmation forward when the new summary leaves the finding out, so a new reason
-needs a new verdict. A lens report of the same finding doesn't revoke an accepted reason. The
-reporter reuses a fix confirmation only if the parsed hash stays the same, even if the commit
-disappears. Before confirmation, an ancestry check can show that noslop has yet to read the named
-commit. The fix check determines the verdict.
+needs a new verdict. It records a refused reason the same way, so the check can tell the author to
+post a new reason in place of rerunning the check. A lens report of the same finding doesn't revoke
+an accepted reason. The reporter reuses a fix confirmation only if the parsed hash stays the same,
+even if the commit disappears. Before confirmation, an ancestry check can show that noslop has yet
+to read the named commit. The fix check determines the verdict.
 
 The check and `noslop findings --json` judge the latest replies against the App's summary and the
 live permission and issue evidence. noslop can store replies in SQLite for later use. The check gets

@@ -30,6 +30,9 @@ export const summaryMarkerSchema = z.strictObject({
   failedCalls: z.int().nonnegative(),
   confirmed: z.array(z.string()).default([]),
 
+  // the reasons a re-check refused, each as a finding's ID and its answer
+  rejected: z.array(z.string()).optional(),
+
   unjudged: z.array(unjudgedFixSchema).optional(),
 
   checked: z.array(z.string()).optional(),

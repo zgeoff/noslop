@@ -12,6 +12,8 @@ export interface FixConfirmationsInput {
 
   confirmed: readonly string[];
 
+  rejected: readonly string[];
+
   reported: readonly string[];
   result: ReviewResult;
 }
@@ -19,6 +21,7 @@ export interface FixConfirmationsInput {
 export function buildFixConfirmations(input: FixConfirmationsInput): FixConfirmation[] {
   const latest = new Map(input.dispositions.map((item) => [item.findingID, item]));
   const confirmed = new Set(input.confirmed);
+  const rejected = new Set(input.rejected);
   const reported = new Set(input.reported);
   const checks = new Map((input.result.fixChecks ?? []).map((check) => [check.findingID, check]));
 
@@ -59,6 +62,10 @@ export function buildFixConfirmations(input: FixConfirmationsInput): FixConfirma
 
     if (confirmed.has(`${finding.id}:${item.ref}`)) {
       return [{ ...item, status: 'fixed' }];
+    }
+
+    if (!isFix && rejected.has(`${finding.id}:${item.ref}`)) {
+      return [{ ...item, status: 'not-fixed' }];
     }
 
     const refusal = unjudged.get(finding.id);
