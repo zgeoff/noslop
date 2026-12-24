@@ -162,7 +162,7 @@ function formatSinceDiff(sinceDiff: string | null): string[] {
 
   return [
     ...heading,
-    'A fix can have added only a line this diff adds, and later work can have added others. A defect on any line the diff does not add was there when the finding was posted, so it keeps no finding open unless it is part of what the finding describes.',
+    'A fix can have added only a line this diff adds, and later work can have added others. A defect on any line the diff does not add was there when the finding was posted, so it keeps no finding open unless it is a case of the defect the finding states.',
     '',
     '```diff',
     sinceDiff,
