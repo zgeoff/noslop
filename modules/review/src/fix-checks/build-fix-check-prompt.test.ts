@@ -28,8 +28,9 @@ test("it asks whether the pull request still holds the defect from the finding, 
     3. Judge the defect where the finding places it. When the finding asks that an expected outcome, such as a refused input, come back as a result, and the code at the head returns it as a result, a throw that reports that result at the edge of the program, such as a command that turns it into an exit code, is not the defect.
     4. The pull request may move the code or the test of a fix to another file and reshape it there. Count code or a test that the diff deletes as moved when the diff adds code or a test in another file that does what the deleted lines did, in other lines or not.
     5. Give the reason in one line.
-    6. When the lines that a fix added bring a defect of their own, answer \`fixed: false\` and name that defect in the reason.
-    7. Report nothing else: no defect that the fix did not add, however the code or the diff looks.
+    6. First check the case the finding describes: the inputs, the order of events or the missing test it names. When that case still fails, or that test would still pass with the code it covers broken, answer \`fixed: false\`.
+    7. When that case is closed and something is left, such as a rarer case of the same defect, a gap in what a test checks, or a defect that the lines of the fix brought in, answer \`fixed: false\` and name it only when it breaks what the pull request set out to do in ordinary use, or when the person it reaches would not notice it or could not put it right. Leave anything else, and answer \`fixed: true\`.
+    8. Report nothing else: no defect that is neither what is left of the finding nor brought in by the lines of the fix, however the code or the diff looks.
 
     ## The finding: Reject an empty separator
 
@@ -97,10 +98,11 @@ test('it asks from the parts of the fix commit the author named, and names the p
     3. Judge the defect where the finding places it. When the finding asks that an expected outcome, such as a refused input, come back as a result, and the code at the head returns it as a result, a throw that reports that result at the edge of the program, such as a command that turns it into an exit code, is not the defect.
     4. The pull request may move the code or the test of a fix to another file and reshape it there. Count code or a test that the diff deletes as moved when the diff adds code or a test in another file that does what the deleted lines did, in other lines or not.
     5. Give the reason in one line.
-    6. When the lines that a fix added bring a defect of their own, answer \`fixed: false\` and name that defect in the reason.
-    7. Report nothing else: no defect that the fix did not add, however the code or the diff looks.
-    8. The fix commit may fix the defect in a helper that the finding's code calls, or in a file that replaces the finding's file, so judge the defect where the code at the head does that work now. A commit that changes no code the defect runs through leaves it unfixed.
-    9. A part left out to fit the call is unread, so its absence shows nothing about the fix.
+    6. First check the case the finding describes: the inputs, the order of events or the missing test it names. When that case still fails, or that test would still pass with the code it covers broken, answer \`fixed: false\`.
+    7. When that case is closed and something is left, such as a rarer case of the same defect, a gap in what a test checks, or a defect that the lines of the fix brought in, answer \`fixed: false\` and name it only when it breaks what the pull request set out to do in ordinary use, or when the person it reaches would not notice it or could not put it right. Leave anything else, and answer \`fixed: true\`.
+    8. Report nothing else: no defect that is neither what is left of the finding nor brought in by the lines of the fix, however the code or the diff looks.
+    9. The fix commit may fix the defect in a helper that the finding's code calls, or in a file that replaces the finding's file, so judge the defect where the code at the head does that work now. A commit that changes no code the defect runs through leaves it unfixed.
+    10. A part left out to fit the call is unread, so its absence shows nothing about the fix.
 
     ## The finding: Reject an empty separator
 
@@ -153,7 +155,7 @@ test.each([
   [
     'the lines changed since the finding was posted',
     '+export const limit = 0;',
-    '## What changed since the finding was posted\n\nA fix can have added only a line this diff adds, and later work can have added others. A defect on any line the diff does not add was there when the finding was posted, so it keeps no finding open.\n\n```diff\n+export const limit = 0;\n```',
+    '## What changed since the finding was posted\n\nA fix can have added only a line this diff adds, and later work can have added others. A defect on any line the diff does not add was there when the finding was posted, so it keeps no finding open unless it is a case of the defect the finding states.\n\n```diff\n+export const limit = 0;\n```',
   ],
   [
     'that nothing changed since the finding was posted',
@@ -163,7 +165,7 @@ test.each([
   [
     'that the changes since the finding was posted are not shown',
     null,
-    '## What changed since the finding was posted\n\nnoslop cannot show it, so a defect you cannot tie to the fix keeps no finding open.',
+    '## What changed since the finding was posted\n\nnoslop cannot show it, so a defect you cannot tie to the finding or to the fix keeps no finding open.',
   ],
 ])('it shows %s', (_, sinceDiff, section) => {
   const prompt = buildFixCheckPrompt({
@@ -264,7 +266,7 @@ test('it puts each later report of the finding under it and asks for one verdict
   });
 
   expect(prompt).toInclude(
-    '8. A later review reported the finding again in other words, and the author answered each report with the same fix. Every report below describes the one defect, so give one verdict for all of them.',
+    '9. A later review reported the finding again in other words, and the author answered each report with the same fix. Every report below describes the one defect, so give one verdict for all of them.',
   );
 
   expect(prompt).toInclude(
