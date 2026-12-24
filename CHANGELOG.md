@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.1](https://github.com/zgeoff/noslop/compare/@noslop/cli@0.5.0...@noslop/cli@0.5.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* **review:** weigh what a fix leaves before sending it back ([#566](https://github.com/zgeoff/noslop/issues/566)) ([7de5bfc](https://github.com/zgeoff/noslop/commit/7de5bfcdf718e15664e7e3fd022fd3732b060efb))
+
 ## [0.5.0](https://github.com/zgeoff/noslop/compare/@noslop/cli@0.4.41...@noslop/cli@0.5.0) (2026-12-23)
 
 ### ⚠ BREAKING CHANGES
