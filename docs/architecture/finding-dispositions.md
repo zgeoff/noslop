@@ -65,8 +65,12 @@ used for [review scope](./review-scope.md). With no open finding, it calls no mo
 summary for the current head and passes the check.
 
 A fix check judges the defect the finding states. The finding's `Fix:` line is one way to close it,
-so another change that closes the stated defect counts as fixed. When the lines a fix added bring a
-defect of their own, the check keeps the finding open and says why. It raises no new finding.
+so another change that closes the stated defect counts as fixed. The finding stays open while the
+case it describes still fails, or while the test it asks for would pass with the code broken. Once
+that case is closed, something smaller can be left, such as a rarer case or a defect that the fix's
+own lines brought in. The check then keeps the finding open only when what is left breaks what the
+pull request set out to do in ordinary use, or when the person it reaches wouldn't notice it or
+couldn't put it right. It says what is left, and raises no new finding.
 
 The model judges the finding against the code and pull request description at review time. noslop
 traces the original line to the head and can fall back to the whole file. When the head's history
