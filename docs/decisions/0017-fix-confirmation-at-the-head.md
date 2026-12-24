@@ -19,9 +19,9 @@ raising findings. With no open finding, it calls no model and posts its summary 
 head.
 
 A fix check judges the defect the finding states, so another change than the one the finding
-suggests can close it. When the fix closes that defect and leaves a rarer case, or its lines bring a
-defect of their own, the finding stays open only for a failure that breaks the pull request's
-purpose in ordinary use, that goes unnoticed or that can't be put right.
+suggests can close it. A fix can close that defect and still leave a rarer case, or bring a defect
+of its own in its new lines. A model's finding then stays open only for a failure that breaks the
+pull request's purpose in ordinary use, that goes unnoticed or that can't be put right.
 
 A model also judges a `not-a-defect` or `accepted-risk` reason from an author who isn't a repository
 admin. For an accepted risk, it judges whom the failure reaches, whether they would notice and
@@ -60,7 +60,7 @@ rules.
 - The relay applies each repository's merge rules. If noslop also judged review freshness, the relay
   and noslop would both need special handling for rebases and squashes.
 - A fix nearly always leaves something a model can name. When any remaining flaw kept a finding
-  open, most of the extra rounds went on flaws not worth one.
+  open, most of the extra rounds went on flaws that weren't worth a round.
 - An agent with no admin permission can close a finding it can answer, and a full review runs once,
   so the list of open findings only gets shorter between reviews.
 
@@ -84,5 +84,5 @@ rules.
 
 - 2026-12-23: judge reasons from authors who aren't admins in the re-check, and judge each fix
   against the defect the finding states.
-- 2026-12-24: weigh what a fix leaves or brings in, in place of keeping the finding open for any new
-  defect.
+- 2026-12-24: stop keeping a finding open for any new defect, and weigh what the fix leaves or
+  brings in.

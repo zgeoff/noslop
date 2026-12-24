@@ -68,7 +68,7 @@ A fix check judges the defect the finding states. The finding's `Fix:` line is o
 so another change that closes the stated defect counts as fixed. The finding stays open while the
 case it describes still fails, or while the test it asks for would pass with the code broken. Once
 that case is closed, something smaller can be left, such as a rarer case or a defect that the fix's
-own lines brought in. The check then keeps the finding open only when what is left breaks what the
+own lines brought in. A model then keeps the finding open only when what is left breaks what the
 pull request set out to do in ordinary use, or when the person it reaches wouldn't notice it or
 couldn't put it right. It says what is left, and raises no new finding.
 
