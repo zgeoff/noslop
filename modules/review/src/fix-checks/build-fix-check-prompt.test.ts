@@ -25,12 +25,13 @@ test("it asks whether the pull request still holds the defect from the finding, 
 
     1. Answer \`fixed: true\` only when the code at the head and the description no longer hold the defect the finding states. Judge that defect alone: the \`Fix:\` line of the finding is one way to close it, and another change that closes the stated defect counts as fixed. The fix may be in another file, such as a new test that the finding asks for. The fix of a finding about the title or the body is an edit to the description, which the diff never shows.
     2. Answer \`fixed: false\` when the code or the description still holds the defect, or the diff moves the defect elsewhere.
-    3. Judge the defect where the finding places it. When the finding asks that an expected outcome, such as a refused input, come back as a result, and the code at the head returns it as a result, a throw that reports that result at the edge of the program, such as a command that turns it into an exit code, is not the defect.
-    4. The pull request may move the code or the test of a fix to another file and reshape it there. Count code or a test that the diff deletes as moved when the diff adds code or a test in another file that does what the deleted lines did, in other lines or not.
-    5. Give the reason in one line.
-    6. First check the case the finding describes: the inputs, the order of events or the missing test it names. When that case still fails, or that test would still pass with the code it covers broken, answer \`fixed: false\`.
-    7. When that case is closed and something is left, such as a rarer case of the same defect, a gap in what a test checks, or a defect that the lines of the fix brought in, answer \`fixed: false\` and name it only when it breaks what the pull request set out to do in ordinary use, or when the person it reaches would not notice it or could not put it right. Leave anything else, and answer \`fixed: true\`.
-    8. Report nothing else: no defect that is neither what is left of the finding nor brought in by the lines of the fix, however the code or the diff looks.
+    3. When the pull request no longer changes the code that caused the defect, so that code reads as it does on the base branch, answer \`fixed: true\`, even when the base has the same defect or a milder form of it. Answer \`fixed: false\` when undoing it leaves unsolved a problem that the pull request set out to solve, a smaller one included. The author can have edited the description since, so when the lines removed since the finding was posted did part of that work, answer \`fixed: true\` only if the description says that the work was taken out and how the pull request solves the same problem without it. That review kept finding faults in the work is no such answer.
+    4. Judge the defect where the finding places it. When the finding asks that an expected outcome, such as a refused input, come back as a result, and the code at the head returns it as a result, a throw that reports that result at the edge of the program, such as a command that turns it into an exit code, is not the defect.
+    5. The pull request may move the code or the test of a fix to another file and reshape it there. Count code or a test that the diff deletes as moved when the diff adds code or a test in another file that does what the deleted lines did, in other lines or not.
+    6. Give the reason in one line.
+    7. First check the case the finding describes: the inputs, the order of events or the missing test it names. When that case still fails, or that test would still pass with the code it covers broken, answer \`fixed: false\`.
+    8. When that case is closed and something is left, such as a rarer case of the same defect, a gap in what a test checks, or a defect that the lines of the fix brought in, answer \`fixed: false\` and name it only when it breaks what the pull request set out to do in ordinary use, or when the person it reaches would not notice it or could not put it right. Leave anything else, and answer \`fixed: true\`.
+    9. Report nothing else: no defect that is neither what is left of the finding nor brought in by the lines of the fix, however the code or the diff looks.
 
     ## The finding: Reject an empty separator
 
@@ -95,14 +96,15 @@ test('it asks from the parts of the fix commit the author named, and names the p
 
     1. Answer \`fixed: true\` only when the code at the head and the description no longer hold the defect the finding states. Judge that defect alone: the \`Fix:\` line of the finding is one way to close it, and another change that closes the stated defect counts as fixed. The fix may be in another file, such as a new test that the finding asks for. The fix of a finding about the title or the body is an edit to the description, which the diff never shows.
     2. Answer \`fixed: false\` when the code or the description still holds the defect, or the diff moves the defect elsewhere.
-    3. Judge the defect where the finding places it. When the finding asks that an expected outcome, such as a refused input, come back as a result, and the code at the head returns it as a result, a throw that reports that result at the edge of the program, such as a command that turns it into an exit code, is not the defect.
-    4. The pull request may move the code or the test of a fix to another file and reshape it there. Count code or a test that the diff deletes as moved when the diff adds code or a test in another file that does what the deleted lines did, in other lines or not.
-    5. Give the reason in one line.
-    6. First check the case the finding describes: the inputs, the order of events or the missing test it names. When that case still fails, or that test would still pass with the code it covers broken, answer \`fixed: false\`.
-    7. When that case is closed and something is left, such as a rarer case of the same defect, a gap in what a test checks, or a defect that the lines of the fix brought in, answer \`fixed: false\` and name it only when it breaks what the pull request set out to do in ordinary use, or when the person it reaches would not notice it or could not put it right. Leave anything else, and answer \`fixed: true\`.
-    8. Report nothing else: no defect that is neither what is left of the finding nor brought in by the lines of the fix, however the code or the diff looks.
-    9. The fix commit may fix the defect in a helper that the finding's code calls, or in a file that replaces the finding's file, so judge the defect where the code at the head does that work now. A commit that changes no code the defect runs through leaves it unfixed.
-    10. A part left out to fit the call is unread, so its absence shows nothing about the fix.
+    3. When the pull request no longer changes the code that caused the defect, so that code reads as it does on the base branch, answer \`fixed: true\`, even when the base has the same defect or a milder form of it. Answer \`fixed: false\` when undoing it leaves unsolved a problem that the pull request set out to solve, a smaller one included. The author can have edited the description since, so when the lines removed since the finding was posted did part of that work, answer \`fixed: true\` only if the description says that the work was taken out and how the pull request solves the same problem without it. That review kept finding faults in the work is no such answer.
+    4. Judge the defect where the finding places it. When the finding asks that an expected outcome, such as a refused input, come back as a result, and the code at the head returns it as a result, a throw that reports that result at the edge of the program, such as a command that turns it into an exit code, is not the defect.
+    5. The pull request may move the code or the test of a fix to another file and reshape it there. Count code or a test that the diff deletes as moved when the diff adds code or a test in another file that does what the deleted lines did, in other lines or not.
+    6. Give the reason in one line.
+    7. First check the case the finding describes: the inputs, the order of events or the missing test it names. When that case still fails, or that test would still pass with the code it covers broken, answer \`fixed: false\`.
+    8. When that case is closed and something is left, such as a rarer case of the same defect, a gap in what a test checks, or a defect that the lines of the fix brought in, answer \`fixed: false\` and name it only when it breaks what the pull request set out to do in ordinary use, or when the person it reaches would not notice it or could not put it right. Leave anything else, and answer \`fixed: true\`.
+    9. Report nothing else: no defect that is neither what is left of the finding nor brought in by the lines of the fix, however the code or the diff looks.
+    10. The fix commit may fix the defect in a helper that the finding's code calls, or in a file that replaces the finding's file, so judge the defect where the code at the head does that work now. A commit that changes no code the defect runs through leaves it unfixed.
+    11. A part left out to fit the call is unread, so its absence shows nothing about the fix.
 
     ## The finding: Reject an empty separator
 
@@ -266,7 +268,7 @@ test('it puts each later report of the finding under it and asks for one verdict
   });
 
   expect(prompt).toInclude(
-    '9. A later review reported the finding again in other words, and the author answered each report with the same fix. Every report below describes the one defect, so give one verdict for all of them.',
+    '10. A later review reported the finding again in other words, and the author answered each report with the same fix. Every report below describes the one defect, so give one verdict for all of them.',
   );
 
   expect(prompt).toInclude(
