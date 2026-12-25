@@ -1,7 +1,7 @@
 # 0017: Fix confirmation at the head
 
 - Date: 2026-10-21
-- Updated: 2026-12-24
+- Updated: 2026-12-25
 - Decided by: the owner
 - Status: decided
 
@@ -22,6 +22,10 @@ A fix check judges the defect the finding states, so another change than the one
 suggests can close it. A fix can close that defect and still leave a rarer case, or bring a defect
 of its own in its new lines. A model's finding then stays open only for a failure that breaks the
 pull request's purpose in ordinary use, that goes unnoticed or that can't be put right.
+
+Taking a change back closes the findings it caused, even when the base branch has the same defect.
+An author can't close a finding by dropping work the pull request set out to do, whether or not the
+description admits it, unless the pull request solves the same problem another way.
 
 A model also judges a `not-a-defect` or `accepted-risk` reason from an author who isn't a repository
 admin. For an accepted risk, it judges whom the failure reaches, whether they would notice and
@@ -61,6 +65,8 @@ rules.
   and noslop would both need special handling for rebases and squashes.
 - A fix nearly always leaves something a model can name. When any remaining flaw kept a finding
   open, most of the extra rounds went on flaws that weren't worth a round.
+- A finding blames the pull request for a defect. Once the pull request no longer makes the change
+  that caused it, more rounds only ask the author to fix code that the base branch already has.
 - An agent with no admin permission can close a finding it can answer, and a full review runs once,
   so the list of open findings only gets shorter between reviews.
 
@@ -86,3 +92,5 @@ rules.
   against the defect the finding states.
 - 2026-12-24: stop keeping a finding open for any new defect, and weigh what the fix leaves or
   brings in.
+- 2026-12-25: close a finding when the pull request takes back the change that caused it, and keep
+  it open when that drops work the pull request set out to do.
