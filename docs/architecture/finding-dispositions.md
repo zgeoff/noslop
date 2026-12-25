@@ -74,10 +74,10 @@ couldn't put it right. It says what is left, and raises no new finding.
 
 An author can also close a finding by taking the change back. When the code that caused the defect
 reads as it does on the base branch, the finding closes, even when the base has the same defect. It
-stays open when a problem the pull request set out to solve is then left unsolved. Since the author
-can have edited the description, the model also reads the lines removed since the finding was
-posted. When those lines did part of the work, the finding closes only if the description says that
-the work was taken out and how the pull request solves the same problem without it.
+stays open when a problem the pull request set out to solve is then left unsolved. Because the
+author can have edited the description, the model also reads the lines the fix removed. When those
+lines did part of the work, the finding closes only if the description says that the work was taken
+out and how the pull request solves the same problem without it.
 
 The model judges the finding against the code and pull request description at review time. noslop
 traces the original line to the head and can fall back to the whole file. When the head's history
