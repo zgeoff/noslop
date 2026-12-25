@@ -267,11 +267,47 @@ test('it puts each later report of the finding under it and asks for one verdict
     body: '',
   });
 
-  expect(prompt).toInclude(
-    '10. A later review reported the finding again in other words, and the author answered each report with the same fix. Every report below describes the one defect, so give one verdict for all of them.',
-  );
+  expect(prompt).toMatchInlineSnapshot(`
+    "A reviewer posted the finding below on a pull request, and the author answered that the pull request fixes it.
+    Judge from the finding, its code at the pull request's head, the pull request's diff and its description now whether the pull request still holds the defect. Read no files.
 
-  expect(prompt).toInclude(
-    'The checkout throws for an empty cart, which callers can plan for.\n\n## The same finding, reported again: Return empty-cart refusals as a result\n\nAn empty cart reaches this throw through normal input.\n\n## The code at `src/checkout.ts`',
-  );
+    1. Answer \`fixed: true\` only when the code at the head and the description no longer hold the defect the finding states. Judge that defect alone: the \`Fix:\` line of the finding is one way to close it, and another change that closes the stated defect counts as fixed. The fix may be in another file, such as a new test that the finding asks for. The fix of a finding about the title or the body is an edit to the description, which the diff never shows.
+    2. Answer \`fixed: false\` when the code or the description still holds the defect, or the diff moves the defect elsewhere.
+    3. When the pull request no longer changes the code that caused the defect, so that code reads as it does on the base branch, answer \`fixed: true\`, even when the base has the same defect or a milder form of it. Answer \`fixed: false\` when undoing it leaves unsolved a problem that the pull request set out to solve, a smaller one included. The author can have edited the description since, so when the lines removed since the finding was posted did part of that work, answer \`fixed: true\` only if the description says that the work was taken out and how the pull request solves the same problem without it. That review kept finding faults in the work is no such answer.
+    4. Judge the defect where the finding places it. When the finding asks that an expected outcome, such as a refused input, come back as a result, and the code at the head returns it as a result, a throw that reports that result at the edge of the program, such as a command that turns it into an exit code, is not the defect.
+    5. The pull request may move the code or the test of a fix to another file and reshape it there. Count code or a test that the diff deletes as moved when the diff adds code or a test in another file that does what the deleted lines did, in other lines or not.
+    6. Give the reason in one line.
+    7. First check the case the finding describes: the inputs, the order of events or the missing test it names. When that case still fails, or that test would still pass with the code it covers broken, answer \`fixed: false\`.
+    8. When that case is closed and something is left, such as a rarer case of the same defect, a gap in what a test checks, or a defect that the lines of the fix brought in, answer \`fixed: false\` and name it only when it breaks what the pull request set out to do in ordinary use, or when the person it reaches would not notice it or could not put it right. Leave anything else, and answer \`fixed: true\`.
+    9. Report nothing else: no defect that is neither what is left of the finding nor brought in by the lines of the fix, however the code or the diff looks.
+    10. A later review reported the finding again in other words, and the author answered each report with the same fix. Every report below describes the one defect, so give one verdict for all of them.
+
+    ## The finding: Return the empty-cart refusal as a result
+
+    Lens: failure-handling-and-observability
+
+    The checkout throws for an empty cart, which callers can plan for.
+
+    ## The same finding, reported again: Return empty-cart refusals as a result
+
+    An empty cart reaches this throw through normal input.
+
+    ## The code at \`src/checkout.ts\` at the head, around the finding's lines
+
+    \`\`\`text
+    1: export const checkout = () => ({ kind: "refused" });
+    \`\`\`
+
+    ## The pull request's diff
+
+    \`\`\`diff
+    (the pull request changes no file)
+    \`\`\`
+
+    ## The pull request's description now
+
+    Title: Refuse an empty cart
+
+    The body is empty."
+  `);
 });
