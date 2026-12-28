@@ -204,19 +204,15 @@ test('it adds and removes the worktrees of cases on one repo one at a time', asy
 
   const runner: Runner = {
     run: async (argv, runOptions) => {
-      const isWorktreeCommand = argv.includes('worktree');
+      const step = argv.includes('worktree') ? 1 : 0;
 
-      if (isWorktreeCommand) {
-        worktreeCommands.running += 1;
-        worktreeCommands.most = Math.max(worktreeCommands.most, worktreeCommands.running);
-      }
+      worktreeCommands.running += step;
+      worktreeCommands.most = Math.max(worktreeCommands.most, worktreeCommands.running);
 
       try {
         return await ctx.runner.run(argv, runOptions);
       } finally {
-        if (isWorktreeCommand) {
-          worktreeCommands.running -= 1;
-        }
+        worktreeCommands.running -= step;
       }
     },
   };

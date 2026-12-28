@@ -2,7 +2,7 @@ import type { ReviewWorktreeOptions } from './create-review-worktree';
 import { withWorktreeLock } from './with-worktree-lock';
 
 export async function removeReviewWorktree(options: ReviewWorktreeOptions): Promise<void> {
-  const result = await withWorktreeLock(options.repoDir, () =>
+  const result = await withWorktreeLock(options, () =>
     options.runner.run(['git', 'worktree', 'remove', '--force', options.worktree], {
       cwd: options.repoDir,
     }),
