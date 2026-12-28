@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.3](https://github.com/zgeoff/noslop/compare/@noslop/cli@0.5.2...@noslop/cli@0.5.3) (2026-12-28)
+
+### Bug Fixes
+
+- run one git worktree command per repo at a time
+  ([965bcc4](https://github.com/zgeoff/noslop/commit/965bcc49380e35247bb53c647e1a22b4aa7a58c0))
+
 ## [0.5.2](https://github.com/zgeoff/noslop/compare/@noslop/cli@0.5.1...@noslop/cli@0.5.2) (2026-12-25)
 
 ### Bug Fixes
