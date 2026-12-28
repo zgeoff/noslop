@@ -378,7 +378,7 @@ test('it removes the worktree when its preparation fails', async () => {
   expect(worktrees.stdout.match(/^worktree /gmu)).toHaveLength(1);
 });
 
-test('it adds and removes the worktrees of two reviews of one repo one at a time', async () => {
+test('it adds the worktrees of two reviews of one repo one at a time', async () => {
   const ctx = await setupTest();
 
   const repo = await createFixtureRepo([
