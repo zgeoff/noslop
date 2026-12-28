@@ -204,7 +204,7 @@ test('it adds and removes the worktrees of cases on one repo one at a time', asy
 
   const runner: Runner = {
     run: async (argv, runOptions) => {
-      const step = argv.includes('worktree') ? 1 : 0;
+      const step = Number(argv.includes('worktree'));
 
       worktreeCommands.running += step;
       worktreeCommands.most = Math.max(worktreeCommands.most, worktreeCommands.running);
