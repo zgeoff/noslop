@@ -1,6 +1,6 @@
 import { join, resolve } from 'node:path';
 import type { ReviewFiles } from '@noslop/review';
-import { NO_HOOK_FLAGS, removeAgentConfig } from '@noslop/review';
+import { NO_HOOK_FLAGS, removeAgentConfig, withWorktreeLock } from '@noslop/review';
 import type { Runner } from '@noslop/runner';
 import { runConcurrently } from '@noslop/runner';
 import type { Case } from '../corpus/case';
@@ -43,8 +43,8 @@ async function runCaseReview(
       .catch(() => buildFailedReview());
   }
 
-  const added = await options.runner
-    .run(
+  const added = await withWorktreeLock(corpusCase.repo, () =>
+    options.runner.run(
       [
         'git',
         ...NO_HOOK_FLAGS,
@@ -58,8 +58,8 @@ async function runCaseReview(
       {
         cwd: corpusCase.repo,
       },
-    )
-    .catch(() => null);
+    ),
+  ).catch(() => null);
 
   if (added === null || added.exitCode !== 0) {
     return buildFailedReview();
@@ -74,9 +74,11 @@ async function runCaseReview(
     .then(() => options.reviewer.reviewCase(corpusCase, worktree))
     .catch(() => buildFailedReview());
 
-  await options.runner.run(['git', 'worktree', 'remove', '--force', worktree], {
-    cwd: corpusCase.repo,
-  });
+  await withWorktreeLock(corpusCase.repo, () =>
+    options.runner.run(['git', 'worktree', 'remove', '--force', worktree], {
+      cwd: corpusCase.repo,
+    }),
+  );
 
   return review;
 }

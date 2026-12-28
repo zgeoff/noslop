@@ -5,3 +5,4 @@ export * from './run-review';
 export type * from './types';
 export * from './worktree/constants';
 export * from './worktree/remove-agent-config';
+export * from './worktree/with-worktree-lock';

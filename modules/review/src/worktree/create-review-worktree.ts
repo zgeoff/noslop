@@ -6,6 +6,7 @@ import type { ReviewFiles } from '../types';
 import { NO_HOOK_FLAGS } from './constants';
 import { removeAgentConfig } from './remove-agent-config';
 import { removeReviewWorktree } from './remove-review-worktree';
+import { withWorktreeLock } from './with-worktree-lock';
 
 export interface ReviewWorktreeOptions {
   runner: Runner;
@@ -21,9 +22,11 @@ export interface ReviewWorktreeOptions {
 }
 
 export async function createReviewWorktree(options: ReviewWorktreeOptions): Promise<void> {
-  const result = await options.runner.run(
-    ['git', ...NO_HOOK_FLAGS, 'worktree', 'add', '--detach', options.worktree, options.head],
-    { cwd: options.repoDir },
+  const result = await withWorktreeLock(options.repoDir, () =>
+    options.runner.run(
+      ['git', ...NO_HOOK_FLAGS, 'worktree', 'add', '--detach', options.worktree, options.head],
+      { cwd: options.repoDir },
+    ),
   );
 
   if (result.exitCode !== 0) {
