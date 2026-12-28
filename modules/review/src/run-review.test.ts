@@ -2,14 +2,18 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
+import { setImmediate } from 'node:timers/promises';
 import { getLogger } from '@logtape/logtape';
 import { BUILT_IN_DEFAULTS } from '@noslop/config';
 import type { ReviewAdapter, SpecialChange } from '@noslop/contract';
 import { LENS_IDS } from '@noslop/contract';
 import { buildStubAdapter } from '@noslop/contract/test-utils/build-stub-adapter';
 import { buildFindingID } from '@noslop/findings';
+import { buildCountingRunner } from '@noslop/runner/test-utils/build-counting-runner';
+import { buildHeldRunner } from '@noslop/runner/test-utils/build-held-runner';
 import { createFixtureRepo } from '@noslop/runner/test-utils/create-fixture-repo';
 import { createTestRunner } from '@noslop/runner/test-utils/create-test-runner';
+import { waitFor } from '@zgeoff/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { readRunFolderPrefix } from '@zgeoff/testing/fs';
 import type { RunReviewOptions } from './run-review';
@@ -372,6 +376,70 @@ test('it removes the worktree when its preparation fails', async () => {
   });
 
   expect(worktrees.stdout.match(/^worktree /gmu)).toHaveLength(1);
+});
+
+test('it adds and removes the worktrees of two reviews of one repo one at a time', async () => {
+  const ctx = await setupTest();
+
+  const repo = await createFixtureRepo([
+    { message: 'base', files: { 'src/total.ts': 'export const zero = 0;\n' } },
+    {
+      message: 'head',
+      files: { 'src/total.ts': 'export const zero = 0;\nexport const one = 1;\n' },
+    },
+  ]);
+
+  const lookups = buildCountingRunner(ctx.runner, (argv) => argv.includes('--git-common-dir'));
+  const held = buildHeldRunner(lookups.runner, (argv) => argv.includes('worktree'));
+  const worktreeCommands = buildCountingRunner(held.runner, (argv) => argv.includes('worktree'));
+  const stub = buildStubAdapter({});
+
+  const reviewInto = async (tempDir: string) => {
+    await Bun.write(join(tempDir, '.keep'), '');
+
+    return runReview({
+      runner: worktreeCommands.runner,
+      files: ctx.files,
+      clock: ctx.clock,
+      repoDir: repo.path,
+      repo: 'example/total',
+      base: repo.commits[0] ?? '',
+      head: repo.commits[1] ?? '',
+      config: BUILT_IN_DEFAULTS,
+      configHash: 'hash',
+      rules: null,
+      adapter: stub.adapter,
+      logger: ctx.logger,
+      tempDir,
+      cache: null,
+      title: 'Add one',
+      body: '',
+      linkedIssue: null,
+      pullRequest: null,
+      isPush: false,
+      pastEscapes: [],
+    });
+  };
+
+  const reviews = Promise.all([
+    reviewInto(join(ctx.directory, 'first')),
+    reviewInto(join(ctx.directory, 'second')),
+  ]);
+
+  await waitFor(() => {
+    expect(lookups.readFinished()).toBe(2);
+  });
+
+  await setImmediate();
+
+  held.release();
+
+  const runs = await reviews;
+
+  expect({ peak: worktreeCommands.readPeak(), runs: runs.length }).toStrictEqual({
+    peak: 1,
+    runs: 2,
+  });
 });
 
 test('it removes a submodule folder that the secrets risk class names and runs the calls', async () => {

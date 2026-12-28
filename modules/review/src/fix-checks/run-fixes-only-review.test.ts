@@ -6,11 +6,11 @@ import { getLogger } from '@logtape/logtape';
 import { BUILT_IN_DEFAULTS } from '@noslop/config';
 import { buildStubAdapter } from '@noslop/contract/test-utils/build-stub-adapter';
 import { buildFindingID, buildStaticFindingID } from '@noslop/findings';
+import { buildCountingRunner } from '@noslop/runner/test-utils/build-counting-runner';
 import { createFixtureRepo } from '@noslop/runner/test-utils/create-fixture-repo';
 import { createTestRunner } from '@noslop/runner/test-utils/create-test-runner';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { readRunFolderPrefix } from '@zgeoff/testing/fs';
-import { buildCountingRunner } from '../test-utils/build-counting-runner';
 import { runFixesOnlyReview } from './run-fixes-only-review';
 
 async function setupTest() {

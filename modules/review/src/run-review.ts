@@ -36,6 +36,7 @@ import type { DesignPass } from './run-design-pass';
 import { runDesignPass } from './run-design-pass';
 import type { ReviewFiles } from './types';
 import { createReviewWorktree } from './worktree/create-review-worktree';
+import { readWorktreeLockKey } from './worktree/read-worktree-lock-key';
 import { removeReviewWorktree } from './worktree/remove-review-worktree';
 
 export interface FixCallOptions {
@@ -209,10 +210,13 @@ async function runPasses(ctx: PassContext): Promise<Passes> {
     return runFindingPasses(ctx, [], false);
   }
 
+  const lockKey = await readWorktreeLockKey(ctx.options.runner, ctx.options.repoDir);
+
   const worktree = {
     runner: ctx.options.runner,
     files: ctx.options.files,
     repoDir: ctx.options.repoDir,
+    lockKey,
     worktree: ctx.worktree,
     head: ctx.change.head,
     config: ctx.options.config,

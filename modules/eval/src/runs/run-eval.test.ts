@@ -2,7 +2,7 @@ import { expect, mock, onTestFinished, test } from 'bun:test';
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Runner } from '@noslop/runner';
+import { buildCountingRunner } from '@noslop/runner/test-utils/build-counting-runner';
 import { createFixtureRepo } from '@noslop/runner/test-utils/create-fixture-repo';
 import { createTestRunner } from '@noslop/runner/test-utils/create-test-runner';
 import { readRunFolderPrefix } from '@zgeoff/testing/fs';
@@ -200,22 +200,7 @@ test('it adds and removes the worktrees of cases on one repo one at a time', asy
     { message: 'head', files: { 'a.ts': 'export const a = 2;\n' } },
   ]);
 
-  const worktreeCommands = { running: 0, most: 0 };
-
-  const runner: Runner = {
-    run: async (argv, runOptions) => {
-      const step = Number(argv.includes('worktree'));
-
-      worktreeCommands.running += step;
-      worktreeCommands.most = Math.max(worktreeCommands.most, worktreeCommands.running);
-
-      try {
-        return await ctx.runner.run(argv, runOptions);
-      } finally {
-        worktreeCommands.running -= step;
-      }
-    },
-  };
+  const worktreeCommands = buildCountingRunner(ctx.runner, (argv) => argv.includes('worktree'));
 
   const review: CaseReview = {
     findings: [],
@@ -238,13 +223,13 @@ test('it adds and removes the worktrees of cases on one repo one at a time', asy
       escapes: [],
     })),
     reviewer: { id: 'stub', reviewCase: () => Promise.resolve(review) },
-    runner,
+    runner: worktreeCommands.runner,
     files: ctx.files,
     workDir: ctx.workDir,
     parallel: 4,
   });
 
-  expect({ most: worktreeCommands.most, runs }).toStrictEqual({
+  expect({ most: worktreeCommands.readPeak(), runs }).toStrictEqual({
     most: 1,
     runs: [
       { caseID: 'case-1', review },

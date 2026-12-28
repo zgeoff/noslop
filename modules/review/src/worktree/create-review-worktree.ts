@@ -12,6 +12,7 @@ export interface ReviewWorktreeOptions {
   runner: Runner;
   files: Pick<ReviewFiles, 'remove'>;
   repoDir: string;
+  lockKey: string;
 
   worktree: string;
   head: string;
@@ -22,7 +23,7 @@ export interface ReviewWorktreeOptions {
 }
 
 export async function createReviewWorktree(options: ReviewWorktreeOptions): Promise<void> {
-  const result = await withWorktreeLock(options, () =>
+  const result = await withWorktreeLock(options.lockKey, () =>
     options.runner.run(
       ['git', ...NO_HOOK_FLAGS, 'worktree', 'add', '--detach', options.worktree, options.head],
       { cwd: options.repoDir },

@@ -1,6 +1,11 @@
 import { join, resolve } from 'node:path';
 import type { ReviewFiles } from '@noslop/review';
-import { NO_HOOK_FLAGS, removeAgentConfig, withWorktreeLock } from '@noslop/review';
+import {
+  NO_HOOK_FLAGS,
+  readWorktreeLockKey,
+  removeAgentConfig,
+  withWorktreeLock,
+} from '@noslop/review';
 import type { Runner } from '@noslop/runner';
 import { runConcurrently } from '@noslop/runner';
 import { toSettledResult } from '@zgeoff/std';
@@ -42,10 +47,10 @@ async function runCaseReview(
     return settleReview(options.reviewer.reviewCase(corpusCase, corpusCase.repo));
   }
 
-  const lock = { runner: options.runner, repoDir: corpusCase.repo };
+  const lockKey = await readWorktreeLockKey(options.runner, corpusCase.repo);
 
   const added = await toSettledResult(
-    withWorktreeLock(lock, () =>
+    withWorktreeLock(lockKey, () =>
       options.runner.run(
         [
           'git',
@@ -70,7 +75,7 @@ async function runCaseReview(
 
   const review = await settleReview(reviewWorktree(corpusCase, worktree, options));
 
-  await withWorktreeLock(lock, () =>
+  await withWorktreeLock(lockKey, () =>
     options.runner.run(['git', 'worktree', 'remove', '--force', worktree], {
       cwd: corpusCase.repo,
     }),
