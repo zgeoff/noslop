@@ -1,8 +1,14 @@
 import { join, resolve } from 'node:path';
 import type { ReviewFiles } from '@noslop/review';
-import { NO_HOOK_FLAGS, removeAgentConfig } from '@noslop/review';
+import {
+  NO_HOOK_FLAGS,
+  readWorktreeLockKey,
+  removeAgentConfig,
+  withWorktreeLock,
+} from '@noslop/review';
 import type { Runner } from '@noslop/runner';
 import { runConcurrently } from '@noslop/runner';
+import { toSettledResult } from '@zgeoff/std';
 import type { Case } from '../corpus/case';
 import type { CaseReview, CaseReviewer, CaseRun } from '../types';
 
@@ -38,47 +44,50 @@ async function runCaseReview(
   options: RunEvalOptions,
 ): Promise<CaseReview> {
   if (options.reviewer.needsWorktree === false) {
-    return options.reviewer
-      .reviewCase(corpusCase, corpusCase.repo)
-      .catch(() => buildFailedReview());
+    return settleReview(options.reviewer.reviewCase(corpusCase, corpusCase.repo));
   }
 
-  const added = await options.runner
-    .run(
-      [
-        'git',
-        ...NO_HOOK_FLAGS,
-        'worktree',
-        'add',
-        '--detach',
-        '--force',
-        worktree,
-        corpusCase.head,
-      ],
-      {
-        cwd: corpusCase.repo,
-      },
-    )
-    .catch(() => null);
+  const lockKey = await readWorktreeLockKey(options.runner, corpusCase.repo);
 
-  if (added === null || added.exitCode !== 0) {
+  const added = await toSettledResult(
+    withWorktreeLock(lockKey, () =>
+      options.runner.run(
+        [
+          'git',
+          ...NO_HOOK_FLAGS,
+          'worktree',
+          'add',
+          '--detach',
+          '--force',
+          worktree,
+          corpusCase.head,
+        ],
+        {
+          cwd: corpusCase.repo,
+        },
+      ),
+    ),
+  );
+
+  if (added.status === 'rejected' || added.value.exitCode !== 0) {
     return buildFailedReview();
   }
 
-  const review = await removeAgentConfig({
-    runner: options.runner,
-    files: options.files,
-    worktree,
-    paths: options.reviewer.agentConfigPaths ?? [],
-  })
-    .then(() => options.reviewer.reviewCase(corpusCase, worktree))
-    .catch(() => buildFailedReview());
+  const review = await settleReview(reviewWorktree(corpusCase, worktree, options));
 
-  await options.runner.run(['git', 'worktree', 'remove', '--force', worktree], {
-    cwd: corpusCase.repo,
-  });
+  await withWorktreeLock(lockKey, () =>
+    options.runner.run(['git', 'worktree', 'remove', '--force', worktree], {
+      cwd: corpusCase.repo,
+    }),
+  );
 
   return review;
+}
+
+async function settleReview(review: Promise<CaseReview>): Promise<CaseReview> {
+  const settled = await toSettledResult(review);
+
+  return settled.status === 'fulfilled' ? settled.value : buildFailedReview();
 }
 
 function buildFailedReview(): CaseReview {
@@ -90,4 +99,19 @@ function buildFailedReview(): CaseReview {
     calls: 0,
     depth: null,
   };
+}
+
+async function reviewWorktree(
+  corpusCase: Case,
+  worktree: string,
+  options: RunEvalOptions,
+): Promise<CaseReview> {
+  await removeAgentConfig({
+    runner: options.runner,
+    files: options.files,
+    worktree,
+    paths: options.reviewer.agentConfigPaths ?? [],
+  });
+
+  return options.reviewer.reviewCase(corpusCase, worktree);
 }

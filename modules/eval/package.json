@@ -10,6 +10,7 @@
     "@noslop/contract": "workspace:*",
     "@noslop/review": "workspace:*",
     "@noslop/runner": "workspace:*",
+    "@zgeoff/std": "catalog:",
     "ts-pattern": "catalog:",
     "zod": "catalog:"
   },

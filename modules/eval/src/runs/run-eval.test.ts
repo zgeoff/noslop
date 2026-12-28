@@ -2,6 +2,7 @@ import { expect, mock, onTestFinished, test } from 'bun:test';
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { buildCountingRunner } from '@noslop/runner/test-utils/build-counting-runner';
 import { createFixtureRepo } from '@noslop/runner/test-utils/create-fixture-repo';
 import { createTestRunner } from '@noslop/runner/test-utils/create-test-runner';
 import { readRunFolderPrefix } from '@zgeoff/testing/fs';
@@ -189,6 +190,54 @@ test('it replays cases at once and keeps their order when a later case ends firs
 
   expect(ended).toStrictEqual(['case-2', 'case-1']);
   expect(runs.map((run) => run.caseID)).toStrictEqual(['case-1', 'case-2']);
+});
+
+test('it adds and removes the worktrees of cases on one repo one at a time', async () => {
+  const ctx = await setupTest();
+
+  const repo = await createFixtureRepo([
+    { message: 'base', files: { 'a.ts': 'export const a = 1;\n' } },
+    { message: 'head', files: { 'a.ts': 'export const a = 2;\n' } },
+  ]);
+
+  const worktreeCommands = buildCountingRunner(ctx.runner, (argv) => argv.includes('worktree'));
+
+  const review: CaseReview = {
+    findings: [],
+    failed: false,
+    tokens: { input: 10, cachedInput: 50, cacheWrite: 0, output: 2 },
+    durationMs: 5,
+    calls: 1,
+    depth: 'standard',
+  };
+
+  const runs = await runEval({
+    cases: ['case-1', 'case-2', 'case-3', 'case-4'].map((id) => ({
+      id,
+      repo: repo.path,
+      base: repo.commits[0] ?? '',
+      head: repo.commits[1] ?? '',
+      title: 'feat: head',
+      body: '',
+      findings: [],
+      escapes: [],
+    })),
+    reviewer: { id: 'stub', reviewCase: () => Promise.resolve(review) },
+    runner: worktreeCommands.runner,
+    files: ctx.files,
+    workDir: ctx.workDir,
+    parallel: 4,
+  });
+
+  expect({ most: worktreeCommands.readPeak(), runs }).toStrictEqual({
+    most: 1,
+    runs: [
+      { caseID: 'case-1', review },
+      { caseID: 'case-2', review },
+      { caseID: 'case-3', review },
+      { caseID: 'case-4', review },
+    ],
+  });
 });
 
 test('it hands a reviewer that checks out the head itself the repo and adds no worktree', async () => {
