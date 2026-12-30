@@ -31,7 +31,7 @@ test('it asks to judge an accepted risk by its reach, whether anyone notices and
   ]);
 });
 
-test('it asks whether a not-a-defect reason shows the finding wrong', () => {
+test('it accepts a not-a-defect reason for no defect, a failure nobody meets or only trusted people', () => {
   const ctx = setupTest();
 
   expect(
@@ -39,5 +39,9 @@ test('it asks whether a not-a-defect reason shows the finding wrong', () => {
       ...ctx.input,
       reason: { kind: 'not-a-defect', text: 'jobs persist' },
     }),
-  ).toInclude('show that the finding is wrong');
+  ).toIncludeMultiple([
+    'the defect the finding states does not happen',
+    'nobody would meet it',
+    'ones the owner already trusts with that power',
+  ]);
 });
