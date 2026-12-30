@@ -108,7 +108,9 @@ the check, because no lens reads replies.
 - noslop rejects a non-admin's `accepted-risk` on a security lens finding, a security defect or a
   data loss without a model call. The model also rejects one when the finding states such a failure
   under another criterion.
-- For `not-a-defect`, the reason and its evidence have to show that the finding is wrong.
+- For `not-a-defect`, the reason and its evidence have to show that the defect does not happen, or
+  that nobody would meet it. For a security finding, they have to show that the defect does not
+  happen, or that only people the owner already trusts with the access it takes could cause it.
 
 The model can accept a weak reason. The reason stays in the finding's thread, where the repository
 owner can read it.
