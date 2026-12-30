@@ -31,9 +31,9 @@ A model also judges a `not-a-defect` or `accepted-risk` reason from an author wh
 admin. For an accepted risk, it judges whom the failure reaches, whether they would notice and
 whether it can be undone. A `not-a-defect` reason holds when the defect does not happen, or when
 nobody would meet it. For a security finding, it holds when the defect does not happen, or when only
-people the owner already trusts with that power could cause it. An accepted reason lasts until the
-author gives another one. A later report of the finding leaves it in place, because no lens reads
-replies.
+people the owner already trusts with the access it takes could cause it. An accepted reason lasts
+until the author gives another one. A later report of the finding leaves it in place, because no
+lens reads replies.
 
 If required code or diff exceeds the file limit, noslop leaves the fix unjudged and the finding
 open. noslop reports the reason in `noslop findings --json`. The relay can seek an owner override to
@@ -70,7 +70,9 @@ rules.
   open, most of the extra rounds went on flaws that weren't worth a round.
 - A finding blames the pull request for a defect. Once the pull request no longer makes the change
   that caused it, more rounds only ask the author to fix code that the base branch already has.
-- When noslop refuses a true answer, the author builds a guard against a failure that nobody meets.
+- When noslop refuses the answer that nobody would meet a failure, the author builds a guard for no
+  one. A loss of data that nobody would meet loses nothing, so the answer holds there too. An
+  attacker looks for what nobody meets in ordinary use, so it never closes a security finding.
 - An agent with no admin permission can close a finding it can answer, and a full review runs once,
   so the list of open findings only gets shorter between reviews.
 
@@ -98,5 +100,5 @@ rules.
   brings in.
 - 2026-12-25: close a finding when the pull request takes back the change that caused it, and keep
   it open when that drops work the pull request set out to do.
-- 2026-12-30: accept a `not-a-defect` reason that shows nobody would meet the failure, or that only
-  people the owner already trusts could cause it.
+- 2026-12-30: accept a `not-a-defect` reason that shows nobody would meet the failure or, for a
+  security finding, that only people the owner already trusts could cause it.

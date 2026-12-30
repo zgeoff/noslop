@@ -15,7 +15,7 @@ check passes. See [finding dispositions](../architecture/finding-dispositions.md
 
    - For `not-a-defect`, show why the defect can't happen, such as the code that prevents it, or why
      nobody would meet it. For a security finding, show why the defect can't happen, or that only
-     people the owner already trusts with that power could cause it.
+     people the owner already trusts with the access it takes could cause it.
    - For `accepted-risk`, say whom the failure reaches, whether they would notice it and whether it
      can be undone. Only a repository admin can accept a security defect or a data loss.
 
