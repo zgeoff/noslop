@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.4](https://github.com/zgeoff/noslop/compare/@noslop/cli@0.5.3...@noslop/cli@0.5.4) (2026-12-30)
+
+### Bug Fixes
+
+- **deps:** lock minimatch past its cpu dos advisory
+  ([0d42181](https://github.com/zgeoff/noslop/commit/0d4218101a26b42b667bb5d78dbebef730eef24f))
+
 ## [0.5.3](https://github.com/zgeoff/noslop/compare/@noslop/cli@0.5.2...@noslop/cli@0.5.3) (2026-12-28)
 
 ### Bug Fixes
