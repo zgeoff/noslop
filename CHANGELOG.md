@@ -2,10 +2,11 @@
 
 ## [0.5.5](https://github.com/zgeoff/noslop/compare/@noslop/cli@0.5.4...@noslop/cli@0.5.5) (2026-12-30)
 
-
 ### Bug Fixes
 
-* **review:** accept a reason that nobody would meet the failure ([#587](https://github.com/zgeoff/noslop/issues/587)) ([835b3ad](https://github.com/zgeoff/noslop/commit/835b3ad157ca10504446cc14e0d166f83b828cd2))
+- **review:** accept a reason that nobody would meet the failure
+  ([#587](https://github.com/zgeoff/noslop/issues/587))
+  ([835b3ad](https://github.com/zgeoff/noslop/commit/835b3ad157ca10504446cc14e0d166f83b828cd2))
 
 ## [0.5.4](https://github.com/zgeoff/noslop/compare/@noslop/cli@0.5.3...@noslop/cli@0.5.4) (2026-12-30)
 
