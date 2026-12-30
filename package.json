@@ -1,6 +1,6 @@
 {
   "name": "noslop",
-  "version": "0.5.3",
+  "version": "0.5.4",
   "private": true,
   "description": "A reviewer for pull requests that coding agents write",
   "license": "MIT",
