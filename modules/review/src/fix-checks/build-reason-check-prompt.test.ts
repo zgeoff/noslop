@@ -41,7 +41,9 @@ test('it accepts a not-a-defect reason for no defect, a failure nobody meets or 
     }),
   ).toIncludeMultiple([
     'the defect the finding states does not happen',
-    'nobody would meet it',
+    'for a finding about anything but security, nobody would meet it',
     'ones the owner already trusts with that power',
+    'A stranger is never one of them, and neither is one user who gets at what belongs to another',
+    'A bare assertion shows nothing',
   ]);
 });

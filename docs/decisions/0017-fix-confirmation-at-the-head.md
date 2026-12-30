@@ -30,9 +30,10 @@ description admits it, unless the pull request solves the same problem another w
 A model also judges a `not-a-defect` or `accepted-risk` reason from an author who isn't a repository
 admin. For an accepted risk, it judges whom the failure reaches, whether they would notice and
 whether it can be undone. A `not-a-defect` reason holds when the defect does not happen, or when
-nobody would meet it. For a security finding, it also holds when only people the owner already
-trusts with that power could cause the failure. An accepted reason lasts until the author gives
-another one. A later report of the finding leaves it in place, because no lens reads replies.
+nobody would meet it. For a security finding, it holds when the defect does not happen, or when only
+people the owner already trusts with that power could cause it. An accepted reason lasts until the
+author gives another one. A later report of the finding leaves it in place, because no lens reads
+replies.
 
 If required code or diff exceeds the file limit, noslop leaves the fix unjudged and the finding
 open. noslop reports the reason in `noslop findings --json`. The relay can seek an owner override to

@@ -11,7 +11,7 @@ export function buildReasonCheckPrompt(input: ReasonCheckPromptInput): string {
   const rules = [
     ...match(input.reason.kind)
       .with('not-a-defect', () => [
-        'Answer `holds: true` only when the reason and its evidence show one of these: the defect the finding states does not happen; nobody would meet it, because it needs something that neither the finding, the code nor everyday use shows happening; or, for a security finding, the only people who could do what it says are ones the owner already trusts with that power, such as an admin, or an agent or a service that uses the access its owner gave it. A stranger is never one of them, and neither is one user who gets at what belongs to another.',
+        'Answer `holds: true` only when the reason and its evidence show one of these: the defect the finding states does not happen; for a finding about anything but security, nobody would meet it, because it needs something that neither the finding, the code nor everyday use shows happening; or, for a security finding, the only people who could do what it says are ones the owner already trusts with that power, such as an admin, or an agent or a service that uses the access its owner gave it. A stranger is never one of them, and neither is one user who gets at what belongs to another.',
         'Check each claim against the code and the diff below. A claim about code that is not shown counts only when the reason names where that code is and what it does, and nothing shown contradicts it. A bare assertion shows nothing.',
       ])
       .with('accepted-risk', () => [
